@@ -1,0 +1,74 @@
+﻿# Chauri Tune (English)
+
+Free, open-source (GNU GPL v3) Windows optimizer, with no ads. Made by **Chauri**. Version {VERSION}.
+
+Community, help and new versions: **[Chauri Tune on Discord](https://discord.gg/ek6TN52VF)** (the community speaks Spanish).
+
+Chauri Tune leaves Windows 10 and 11 optimized right after a fresh install, and keeps it fast day to day: privacy, performance, processor and power plans, graphics card (NVIDIA, AMD and Intel), services, startup programs, games, health checks, a live resource monitor with RAMMap-style memory tools, backup and repairs. Every tweak explains what it changes, and almost everything can be undone with one click.
+
+## How to use it
+
+1. Extract the whole .zip into a folder (do not run it from inside the .zip).
+2. Double-click **Iniciar-ChauriTune.bat** ("Start Chauri Tune"). Windows asks for administrator permission, because it changes system settings.
+3. Start with the **My PC** tab: answer a few questions and optimize with one button, or choose a profile and review everything in **Tweaks** before applying.
+
+It opens in **simulation mode** the first time: you can try everything without changing anything. Before the first real change it offers to create a restore point.
+
+The other files in the folder:
+
+- **Rescate-ChauriTune.bat** ("Rescue"): undoes every change Chauri Tune recorded, without opening the window.
+- **Autoprueba-ChauriTune.bat** ("Self-test"): goes through the whole tool in simulation mode and leaves a report on the Desktop.
+
+## Day-to-day features
+
+- **Deep cleanup** (Tools): measures and deletes what Windows and drivers leave behind (crash reports, driver installer leftovers, old logs, old driver versions, old restore points, Windows.old). **Largest files** shows the 30 biggest files on the drive.
+- **Automatic tasks:** weekly temp cleanup, monthly deep cleanup, weekly health check and restore point, monthly review, low disk space alert, automatic light/dark theme, and an alert if a Windows update undid your optimizations.
+- **Repairs:** DISM/SFC, network reset, Windows Update reset, icon cache, Store cache, chkdsk scan, time sync, search index rebuild, print queue, Compact OS.
+
+## Requirements
+
+Windows 11, or Windows 10 version 1809 or later (build 17763 or higher, including LTSC 2019 and LTSC 2021), and Windows PowerShell 5.1 (included in Windows). On Windows 10 the tweaks for features that only exist in Windows 11 are hidden. Windows 7 and 8.1 are not supported.
+
+## Safety
+
+- It does not connect to the internet on its own. It only does when you click something that needs it (installing programs with winget, the network test, opening a website).
+- It does not disable or modify Windows Defender (it does not add exclusions either), the firewall or Windows Update.
+- Advanced tweaks are never checked automatically.
+- Each change saves the previous value so it can be undone from the **History** tab.
+- Removing preinstalled apps and deep cleanup cannot be undone from the tool; they are marked that way. Removed apps can be reinstalled for free from the Microsoft Store.
+
+### If Windows or the antivirus stops it
+
+- **SmartScreen ("Windows protected your PC"):** click "More info" > "Run anyway".
+- **The files are blocked:** right-click the .zip > Properties > check "Unblock" before extracting.
+- **The antivirus flags it:** this sometimes happens with scripts that change Windows settings and ask for administrator rights. Do not disable your antivirus: check the SHA-256 fingerprint below, or upload the .zip to [VirusTotal](https://www.virustotal.com). The code is a single text file you can read.
+
+### Verify the file was not modified
+
+SHA-256 fingerprint of `ChauriTune.ps1` (English version {VERSION}):
+
+```
+{HASH}
+```
+
+In PowerShell: `Get-FileHash .\ChauriTune.ps1 -Algorithm SHA256`. If it does not match the fingerprint published by the author, do not run it.
+
+## About the English version
+
+The English version is built automatically from the same code as the Spanish one, with the texts from `idiomas/en.json`, so both always have the same features and fixes. File names (`Iniciar-ChauriTune.bat`, etc.), command-line parameters (`-Perfil`, `-Aplicar`, `-Listar`) and the names of the power plans it creates in Windows ("Optimizador Máximo", etc.) stay in Spanish.
+
+Command line (PowerShell as administrator, without opening the window):
+
+```
+.\ChauriTune.ps1 -Ayuda                        (help)
+.\ChauriTune.ps1 -Listar                       (list tweaks and their status)
+.\ChauriTune.ps1 -Perfil gaming                (simulates: shows what it would do)
+.\ChauriTune.ps1 -Perfil gaming -Aplicar       (applies for real)
+.\ChauriTune.ps1 -DeshacerUltima               (undo the last optimization)
+```
+
+Profiles: `recomendados`, `basico`, `gaming`, `produccion` (content creation), `trabajo` (work), `minimo`.
+
+## License
+
+GNU General Public License version 3 (see LICENSE.txt). It is free software: you can use, study, modify and share it. If you distribute a copy or a modified version, it must stay open source, under this same license and with credit to the author, and modified versions must use a different name: "Chauri Tune" is the name of the original project. Versions up to 7.6 were released under the MIT license and remain under it.

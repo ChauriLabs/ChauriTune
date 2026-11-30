@@ -1,0 +1,12 @@
+{
+ "title Chauri Tune - Autoprueba": "title Chauri Tune - Self-test",
+ "title Chauri Tune - Rescate (deshacer todo)": "title Chauri Tune - Rescue (undo everything)",
+ "        echo No se pudieron obtener permisos de administrador.": "        echo Could not get administrator permissions.",
+ "        echo Hace clic derecho sobre este archivo y elegi \"Ejecutar como administrador\".": "        echo Right-click this file and choose \"Run as administrator\".",
+ "    echo No encuentro ChauriTune.ps1 en la misma carpeta que este archivo.": "    echo ChauriTune.ps1 was not found in the same folder as this file.",
+ "    echo Ponelos juntos y volve a ejecutar.": "    echo Put them together and run it again.",
+ "echo Autoprueba de Chauri Tune: recorre toda la herramienta en modo simulacion.": "echo Chauri Tune self-test: goes through the whole tool in simulation mode.",
+ "echo No cambia nada en tu sistema. Al terminar deja un informe en el Escritorio.": "echo It does not change anything in your system. When it finishes it leaves a report on the Desktop.",
+ "echo  RESCATE: se van a deshacer TODOS los cambios que Chauri Tune registro.": "echo  RESCUE: ALL the changes Chauri Tune recorded will be undone.",
+ "echo  Cerra esta ventana si no queres continuar.": "echo  Close this window if you do not want to continue."
+}

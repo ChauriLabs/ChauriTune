@@ -1,0 +1,107 @@
+# Palabras sueltas que sí son texto visible. El extractor ignora las palabras sueltas sin acento
+# (casi siempre son claves internas); acá se habilitan solo en las líneas que coinciden con la expresión.
+# Formato: palabra<TAB>expresión regular sobre la línea del script
+Aceptar	\[string\[\]\]\$Botones = @\('Aceptar'\)
+Cancelar	Dialogo|\.Content = 'Cancelar'
+Optimizar	Dialogo .*@\('Optimizar'
+Aplicar	Dialogo .*@\('Aplicar'
+Activar	Dialogo .*'Activar'
+Cerrar	Dialogo .*'Cerrar'
+Guardar	\.Content = 'Guardar'
+Deshacer	\.Content = 'Deshacer'
+Siguiente	'Siguiente'
+Mostrar	Poner-TextoBoton \$c\.BtnPlegarLog 'Mostrar'
+Ocultar	Poner-TextoBoton \$c\.BtnPlegarLog 'Ocultar'
+Empezar	Poner-TextoBoton \$c\.BtnAsistente 'Empezar'
+Listo	\$st\.Paso\.Text = 'Listo'
+Salir	\$menu\.Items\.Add\('Salir'\)
+Sistema	E = 'Sistema'|= 0xE770
+Equipo	E = 'Equipo'|'Equipo' = 0xE7F8
+Procesador	E = 'Procesador'|'Procesador' = 0xE9D9
+Pantalla	E = 'Pantalla'|'Pantalla' = 0xE7F4
+Disco	E = 'Disco'|'Disco' = 0xEDA2
+Fecha	\$fmt -f 'Fecha'
+Juego	\$fmt -f 'Fecha'
+Etiqueta	\$fmt -f 'Fecha'
+Tirones	\$fmt -f 'Fecha'
+Ahora	'Sensor', 'Ahora'
+Destino	\$fmt -f 'Destino'
+Promedio	\$fmt -f 'Destino'
+Jitter	\$fmt -f 'Destino'
+detenido	\$est = 'detenido'
+desactivado	.
+activado	.
+protegido	.
+Detenidos	'Detenidos'\)
+Desactivado	@\('off', 'Desactivado'\)
+Todos	@\('', 'Todos'\)
+Protegidos	@\('prot', 'Protegidos'\)
+Todas	@\('', 'Todas'
+Cambio	celda 'Cambio'
+vez	'vez' \} else \{ 'veces'
+veces	'vez' \} else \{ 'veces'
+avanzado	'avanzado' \} else \{ 'avanzados'
+avanzados	'avanzado' \} else \{ 'avanzados'
+errores	'error' \} else \{ 'errores'
+presente	\$tpmTxt = 'presente'
+desconocido	4 \{ 'desactivado' \} default \{ 'desconocido'
+Recomendado	'Recomendado para tu equipo' \} else \{ 'Recomendado'
+instalado	Nueva-Pastilla 'instalado'
+deshabilitado	Nueva-Pastilla 'deshabilitado'
+servicios	Svc = @\(0xE912, 'servicios'\)
+registro	Reg = @\(0, 'registro'\)|^\s*'registro'\s+= '
+servicio	^\s*'servicio'\s+= '
+afinidad	^\s*'afinidad'\s+= '
+latencia	^\s*'latencia'\s+= '
+Navegadores	\(App 'Navegadores'|'Navegadores' = 0x
+Utilidades	\(App 'Utilidades'|'Utilidades' = 0x
+Multimedia	\(App 'Multimedia'|'Multimedia' = 0x
+Desarrollo	\(App 'Desarrollo'|'Desarrollo' = 0x
+Juegos	\(App 'Juegos'|'Juegos' = 0xE7FC; *$|'Acceso remoto' = 0xE703; 'Juegos'
+Trabajo	\$perf \+= 'Trabajo'
+Estado	Write-Host .*'Estado', 'Recom|SvcTitulos = 
+Nombre	Write-Host .*'Recom\.', 'Nombre'
+Inicio	SvcTitulos = 
+Nota	SvcTitulos = 
+Modificada: {0}	TxtMemMod\.Text
+Libre: {0}	TxtMemLibre\.Text
+Lee {0} · escribe {1}	TxtMonDiscoDet
+Programa	AppendLine\(\('\{0,-34\}
+Memoria	AppendLine\(\('\{0,-34\} \{1,7\}
+Bajada	AppendLine\(\('\{0,-34\} \{1,12\}
+Subida	AppendLine\(\('\{0,-34\} \{1,12\}
+Ptos UDP	AppendLine\(\('\{0,-34\} \{1,12\}
+Actualizado {0:HH:mm:ss}	TxtMonEstado
+Sistema (Windows)	\$n = 'Sistema
+Escribir memoria modificada	\$nombres = @\{ 2 =
+Liberar memoria	Dialogo "Se crea en el Escritorio
+Crear acceso directo	Dialogo "Se crea en el Escritorio
+Quitar acceso directo "Liberar memoria"	BtnMemAcceso
+Crear acceso directo "Liberar memoria"	BtnMemAcceso
+Liberar memoria (Chauri Tune).lnk	NombreAccesoMem
+Pausar	BtnMonPausa
+Reanudar	BtnMonPausa
+nombre	\$no = @\{ nombre = 'nombre'
+uso	\$no = @\{ nombre = 'nombre'
+Nombre	BtnDesOrdNombre
+Nombre (A-Z)	BtnDesOrdNombre
+Nombre (Z-A)	BtnDesOrdNombre
+OPTIMIZAR	\$Script:GruposTab
+PROGRAMAS	\$Script:GruposTab
+SISTEMA	\$Script:GruposTab
+JUEGOS Y RENDIMIENTO	\$Script:GruposTab
+Revisar	chip\.Text
+Bien	chip\.Text
+Ir a:	tIdx\.Text
+Paso {0} · {1}	\$numTxt
+Navegadores	\$Script:NombresCatApps\[
+Juegos	\$Script:NombresCatApps\[
+Multimedia	\$Script:NombresCatApps\[
+Trabajo	\$Script:NombresCatApps\[
+Ajuste	Tipo = 'Ajuste'
+programas descargar winget instalar apps	Palabras|'Instalar' = 
+fps rendimiento presentmon medir partida	'Medir FPS' = '
+limpiar temporales red dns brillo herramientas	'Herramientas' = '
+Desactivar Copilot (IA)	priv-ia.*Nombre
+Error inesperado (Chauri Tune sigue abierto): {0}	Error inesperado \(Chauri
+Copiar	\$tx\.Text = 'Copiar'

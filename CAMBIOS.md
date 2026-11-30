@@ -1,0 +1,483 @@
+﻿# Chauri Tune: historial de cambios
+
+## Cambios en la versión 7.7 (desde la 7.6)
+
+- Compatible con Windows 10 desde la versión 1809 (incluidas la LTSC 2019, la LTSC 2021 y la 22H2). Se ocultan solos los 18 ajustes de funciones que solo existen en Windows 11 (menú contextual, Widgets, Inicio, Galería, Snap, etc.); en la 1809 / LTSC 2019 se ocultan además HAGS y el almacenamiento reservado, que esa versión no tiene. Todo lo demás funciona igual: ajustes, asistente, perfiles, Historial, Salud, Instalar, Desinstalar, Servicios y Juegos.
+- Los textos que nombraban "Windows 11" ahora dicen la versión que tenés.
+- Windows 10, después de probarlo en una 22H2: "Fondo nítido en la pantalla de inicio de sesión" vuelve a verse (esa opción existe desde Windows 10 1903), así que se ocultan exactamente 18 ajustes y no 19.
+- Windows 10: "Quitar apps preinstaladas" no podía quitar las apps de fábrica (Clima, Obtener ayuda, Solitaire, Visor 3D, Películas y TV, etc.): Windows 10 devolvía el error 0x80070002. Ahora, si falla, las quita usuario por usuario y comprueba que no hayan quedado instaladas. El error, cuando lo hay, ocupa una sola línea en el registro.
+- Windows 10: con el tema Oscuro o Medianoche, la barra de título de la ventana quedaba blanca hasta salir de pantalla completa. Ahora cambia de color al momento, también al cambiar de tema.
+- Windows 10: más textos dicen "Windows 10" (Hyper-V, pantalla de bloqueo, BitLocker, barras de desplazamiento, la pregunta de Copilot del asistente) y la guía ya no pide "actualizar Windows 11 a 24H2". Con procesadores Intel de núcleos P y E avisa que Windows 10 no los aprovecha como Windows 11.
+- Windows 10: VALORANT y League of Legends ya no dicen que sin Secure Boot "no van a iniciar" (en Windows 10 Vanguard no lo exige). Ahora explican lo que pide Riot: con la Seguridad basada en virtualización (VBS) activada hacen falta TPM 2.0 y BIOS en modo UEFI, y si la PC no los tiene (error VAN 9005), la solución es desactivar VBS.
+- Arreglo: después de usar el modo simple, al volver al avanzado el modo simulación quedaba desmarcado (y así se guardaba para la próxima vez). Ahora vuelve como estaba y se guarda lo que elegiste en el modo avanzado.
+- Arreglo: sin driver de video (adaptador básico de Microsoft) "Tu equipo" mostraba la pantalla "a 1 Hz" y avisaba que estaba a 60 Hz. Ahora muestra solo la resolución.
+- La elección de modo dice cuántos ajustes hay de verdad en tu Windows (189 en Windows 11; en Windows 10, sin los que son solo de Windows 11), en vez de un "155" fijo.
+- Plurales: "1 app detectada" y "1 mejora activa" en vez de "1 apps" y "1 mejoras".
+- Windows 10, probado de nuevo en una 22H2 limpia: el ajuste "Desactivar Copilot y Recall" se llama "Desactivar Copilot (IA)", porque Recall no existe en Windows 10.
+- Los .bat (Iniciar, Autoprueba y Rescate) ya no muestran dos veces el aviso "¿Querés abrir este archivo?" cuando el .zip no se desbloqueó: el segundo quedaba escondido detrás de otras ventanas y parecía que no pasaba nada.
+- Autoprueba: el informe lista solo los errores y avisos que aparecieron durante la prueba (antes incluía los de todo el día), y el monitor de recursos tiene más tiempo para su primera lectura, que en una máquina recién encendida puede tardar.
+- Encabezado: con la ventana angosta (por ejemplo una notebook con Chauri Tune a medio tamaño), los botones de arriba a la derecha pasan a una segunda fila en vez de quedar cortados, y siempre dejan lugar para el nombre y la frase.
+- Para desarrolladores: `tests/Verificar.ps1` revisa que el script no descargue ni ejecute nada de internet (Invoke-WebRequest, Invoke-Expression, WebClient, etc.). Lo único permitido es la prueba de velocidad y el ping de "Red para jugar", que corren solo cuando los pedís.
+- Los carteles de ayuda que aparecen al pasar el mouse (servicios, ajustes, botones) ahora usan los colores del tema (Claro, Oscuro o Medianoche) en vez del fondo blanco de Windows, el texto largo se acomoda en varias líneas en vez de cortarse y el cartel queda visible mientras el mouse esté encima.
+- El modo simulación ahora queda como lo dejaste: si cerrás Chauri Tune con "Modo simulación" desmarcado, la próxima vez se abre desmarcado (la primera vez sigue arrancando en simulación). En ese caso el registro lo avisa al abrir, y el resumen antes de aplicar dice que los cambios se aplican de verdad (y, si también está desmarcado "Ofrecer punto de restauración", que tampoco se va a crear el punto).
+- Arreglo: los perfiles (Gaming, Producción, etc.) y "Marcar recomendados" podían dejar marcadas dos opciones que se excluyen entre sí (por ejemplo, "Reducir animaciones" y "Efectos visuales: equilibrado"), y al aplicar saltaba el aviso. Ahora queda marcada una sola: la que pide el perfil.
+- Perfil Gaming más completo: suma que Windows no frene Discord, OBS ni el navegador mientras jugás (PC de escritorio), que no baje el volumen del juego cuando hablás, sin notificaciones emergentes, sin compresión de memoria (con 16 GB o más), menos servicios de diagnóstico en segundo plano y sin informe de errores. Usa "Efectos visuales: equilibrado" en lugar de solo "Reducir animaciones". Ninguno de estos cambia los FPS por sí solo: hacen que la PC esté más libre y no te interrumpa mientras jugás.
+- Desinstalar, "Los que no usás": ya no muestra juegos que sí usás. El uso ahora se calcula con cuatro registros (Prefetch, el registro de actividad de Windows, lo que abrís desde Inicio o el Escritorio, y Steam con la última vez que jugaste y las horas jugadas). Lo que no tiene ningún registro de uso ya no se sugiere para desinstalar.
+- Desinstalar: nuevo filtro **"Lo que más usás"**, de más a menos según horas de uso (Steam y Windows) y uso reciente.
+- Desinstalar: arreglada la fecha de instalación de algunos programas que la guardan al revés (por ejemplo Discord mostraba "2026-20-07"). Las fechas ahora se ven como día/mes/año.
+- Perfil **Mínimo** más útil: pasa de 4 a 15 ajustes, solo de privacidad y lo esencial (sin tocar servicios, energía, apps ni el aspecto de Windows).
+- Packs de Instalar actualizados: Gaming suma Libre Hardware Monitor (lo usa el monitor de temperaturas) y CrystalDiskInfo; Producción suma HandBrake, Audacity, Krita, ShareX, VLC y Visual C++ de 32 bits; Trabajo suma Notepad++, Greenshot y Visual C++ de 32 bits.
+- **Pestaña Monitor (nueva, modo avanzado):** procesador, memoria, placa de video (uso y memoria de video), disco y red en vivo, con un gráfico de los últimos 60 segundos en cada uno. Abajo, los programas que más consumen (ordenables por procesador, memoria o disco y red, con el uso de la placa de video de cada uno) y la **red por programa**: qué programas bajan y suben datos ahora, para encontrar la descarga que te sube el ping. Corre solo mientras la pestaña está abierta.
+- **Funciones de RAMMap:** desglose de la memoria (en uso, modificada, en espera y libre) y botones para vaciar la memoria en espera, la de prioridad baja, los conjuntos de trabajo y la memoria modificada. Cada uno explica qué hace de verdad: vaciar la memoria en espera no acelera la PC, solo sirve si algún juego da tirones con la memoria libre agotada.
+- **Acceso directo "Liberar memoria":** desde la pestaña Monitor se crea en el Escritorio. Vacía la memoria en espera con un doble clic, sin abrir Chauri Tune y sin el cartel de permisos (usa una tarea de Windows), y avisa cuánto liberó. Se quita desde el mismo botón.
+- **Limpieza automática de memoria (como ISLC):** opcional y desactivada de fábrica. Mientras uno de tus juegos está abierto, si la memoria libre baja del límite y la memoria en espera pasa el suyo, la vacía (como mucho una vez por minuto).
+- La autoprueba ahora también prueba el monitor de recursos.
+- **Limpieza de memoria con Chauri Tune cerrado:** opción nueva en la pestaña Monitor. Una tarea de Windows arranca al iniciar sesión y vacía la memoria en espera mientras jugás, sin abrir nada. Lo que hace queda anotado en `C:\ProgramData\ChauriTune\memoria.log`.
+- Desinstalar, "Los que no usás": ahora reconoce cada programa por la ruta exacta de su .exe en el registro de Prefetch (antes un "update.exe" de otro programa podía hacer creer que lo usabas). Incluye las apps de la Tienda, como Xbox, y muestra lo que no tiene ningún uso registrado desde que se instaló hace más de 90 días.
+- La barra de título de la ventana y de los mensajes toma el color del tema (en Windows 11; en Windows 10 queda oscura).
+- **Pantalla completa** con F11 o con el botón nuevo arriba a la derecha (F11, Esc o el mismo botón para salir), y un botón para minimizar que sirve también en pantalla completa.
+- Limpieza automática de memoria: recomienda los valores según tu RAM (memoria libre menor a 1 GB con 8 GB, 2 GB con 16, 4 GB con 32 y 8 GB con 64 o más; memoria en espera mayor a 1 GB) y los usa de entrada. Botón "Usar los valores recomendados" para volver a ellos.
+- Los botones de vaciar memoria tienen todos su ícono.
+- "Los que no usás": los actualizadores, reportes de errores y servicios que corren solos en segundo plano ya no cuentan como uso (hacían parecer usado cualquier programa con actualizador automático). En las apps de la Tienda cuenta solo lo que abriste vos. El registro de actividad dice cuántos quedaron afuera y por qué.
+- La pantalla de carga ya aparece con el ícono de Chauri Tune en la barra de tareas (antes mostraba el de PowerShell hasta que terminaba de cargar).
+- **Pestañas mejor marcadas:** la elegida se ve con el color de acento (texto, borde y una línea abajo), las demás se iluminan al pasar el mouse, y están separadas en cuatro grupos: tu PC, programas, juegos y rendimiento, y herramientas.
+- **Batería de mouse, teclado y auriculares Bluetooth** (pestaña Monitor), con aviso opcional cuando un dispositivo baja del límite que elijas. Los que usan receptor USB propio no le informan la batería a Windows, así que no aparecen.
+- **Modo partida** (pestaña Juegos): elegís qué programas cerrar antes de jugar (navegador, launchers, OneDrive, Teams...), los cierra con un botón y después los vuelve a abrir. Lo que marcás queda recordado.
+- **Brillo de los monitores** (pestaña Herramientas): una barra por monitor para cambiar el brillo sin tocar sus botones (monitores con DDC/CI y pantallas de notebook).
+- "Los que no usás": ahora elegís cuántos días sin uso (5, 10, 15, 30, 60 o 90). Queda recordado.
+- Aviso de batería Bluetooth con Chauri Tune cerrado: opción nueva en la pestaña Monitor. Una tarea de Windows arranca al iniciar sesión, revisa cada 10 minutos y avisa con una notificación cuando un dispositivo baja del porcentaje que elegiste.
+- **Apps sin telemetría (Ajustes, se deshacen desde Historial):** Google Chrome, Firefox, Visual Studio Code y Adobe Acrobat Reader, siempre con las políticas oficiales de cada fabricante. El ajuste de Brave ahora también apaga sus estadísticas de uso y el segundo plano. La pregunta "¿Qué navegadores usás?" suma Firefox.
+- **Buscador general (Ctrl + K o el botón "Buscar" de arriba):** desde cualquier pestaña encontrás pestañas, secciones de Herramientas y Configuración, ajustes, programas para instalar, accesos y reparaciones, y características de Windows; Enter te lleva directo y marca dónde quedó. Se agranda o achica arrastrando la esquina (recuerda el tamaño) y se abre debajo del encabezado, sin taparlo.
+- **Encabezado:** la frase del programa y los datos de Windows van en dos líneas, así no se cortan al lado de los botones.
+- **Desinstalar:** al abrir "Más opciones" o "Restos" la lista de programas ya no desaparece (los desplegables se desplazan solos).
+- **Asistente:** Firefox tiene su ícono en la pregunta de navegadores.
+- **Desinstalar:** el uso de cada programa ("abierto N veces · último uso") va en una segunda línea y se lee completo, y dice "abierto 1 vez" en vez de "1 veces". Fechas de uso más confiables: League of Legends (y otros que anotan su carpeta con "/") ya se reconocen, los juegos también cuentan su propio registro de partidas, se descartan fechas imposibles, y si SysMain o Prefetch están desactivados se avisa que Windows dejó de anotar los programas abiertos: esas fechas se muestran como "último uso conocido" y no se sugiere quitar algo por eso. La columna Instalado se completa aunque el instalador no anote la fecha (se usa cuándo se creó su carpeta), y aparecen los íconos de Discord, VirtualBox, Python y otros instalados con MSI.
+- **Apoyar el proyecto:** enlaces a Cafecito (desde Argentina) y Ko-fi (desde otros países); la versión en inglés muestra solo Ko-fi. Abren el navegador: Chauri Tune no se conecta a nada.
+- **Lo que tenía WinUtil (Chris Titus) y faltaba, sin romper las reglas de Chauri Tune:** porcentaje de batería junto al reloj y notebook sin internet mientras está suspendida (solo se recomiendan en notebooks), menú de recuperación clásico con F8, seis DNS más (Quad9, Cloudflare con bloqueo de malware y para la familia, AdGuard sin publicidad y para la familia, OpenDNS), DirectPlay para juegos viejos, el Reproductor de Windows Media clásico y el cliente NFS en Características, once accesos a paneles clásicos (Panel de control, Conexiones de red, Opciones de energía, Sonido, Propiedades del sistema, Administración de equipos y más) y 70 programas nuevos en Instalar (152 en total, todos con su id verificado en el repositorio oficial de winget; se corrigió el de AnyDesk, que había cambiado).
+- **Ctrl + F busca en la pestaña que estás viendo** (Ajustes, Instalar, Desinstalar, Inicio o Servicios). Antes siempre llevaba a Ajustes.
+- **Pestaña nueva "Mis apps" (en PROGRAMAS, también en modo simple):** una tarjeta por cada app que tenés instalada (navegadores, Discord, Spotify, Steam, Epic, EA app, Ubisoft, Battle.net, G HUB, Zoom, Telegram, WhatsApp, VS Code, Acrobat, Office, Dropbox, Google Drive), con lo que se puede optimizar en cada una: sin telemetría (los mismos ajustes de la pestaña Ajustes), que no arranque con Windows, sin aceleración por hardware (Discord y Spotify) y limpiar caché (Discord con sus versiones viejas, Steam, EA app y Epic). Lo que solo se puede cambiar dentro de la app (el overlay y los widgets de Discord, la caché de canciones de Spotify) aparece como paso "a mano". Filtros por categoría, orden por más usadas, nombre o caché más pesada, y los resultados se ven en cada tarjeta. Todo se deshace desde la misma pestaña, salvo la caché, que cada app arma de nuevo sola.
+- **Instalar:** se suman Opera GX, Google Drive, Dropbox y Logitech G HUB (Battle.net no: su instalador no tiene modo silencioso y se queda colgado; se baja de la página de Blizzard). Spotify y WhatsApp ahora se instalan desde la Microsoft Store: el instalador clásico de Spotify no se deja instalar con permisos de administrador y el código anterior de WhatsApp ya no existe en winget.
+- **Abre más rápido:** los juegos y la guía personalizada se arman apenas aparece la ventana, en vez de antes (no se ven en la pestaña con la que arranca). En la máquina de prueba la ventana aparece unos 0,7 segundos antes. No cambia ningún ajuste ni resultado.
+- **Íconos nuevos.** Chauri Tune: una "C" blanca que también es un velocímetro, con la aguja verde arriba. "Liberar memoria": el mismo velocímetro con la aguja abajo, sobre un módulo de RAM. Los tamaños chicos (barra de tareas, bandeja, Explorador) van simplificados para que se lean bien. Si ya tenías los accesos directos creados, se actualizan solos al abrir Chauri Tune.
+- El botón de minimizar de arriba a la derecha aparece solo en pantalla completa, donde no está la barra de título de Windows.
+- Los menús para filtrar la lista de Servicios (Estado, Inicio y Nota) usan los colores del tema; antes salían con fondo blanco.
+- Si borrás a mano el acceso directo "Liberar memoria" del Escritorio, Chauri Tune lo nota: el botón vuelve a decir "Crear" y la tarea de Windows que quedó sola se quita.
+- Pantallas con menos altura (notebooks): el panel de la izquierda en Ajustes e Historial ahora se desplaza entero, así "Ir a una categoría" y "Categoría" siempre se pueden ver.
+- Desinstalar: el orden (Nombre, Tamaño, Más recientes) funciona en cualquier vista, también en "Lo que más usás". Las categorías se combinan con "Lo que más usás" y "Los que no usás" (por ejemplo, Juegos que no usás) y "Todo" vuelve a la lista completa. Los botones elegidos quedan resaltados. Tocar otra vez el orden elegido lo invierte: Nombre A-Z o Z-A, Tamaño "Más pesados" o "Más livianos", y Más recientes o Más antiguos.
+- Barras de desplazamiento más anchas y con una parte para agarrar de tamaño mínimo: en las listas largas (como Ajustes) ya no queda una manija diminuta.
+- Limpieza automática de memoria (pestaña Monitor): opción nueva "Aunque no haya ningún juego abierto". Con ella vacía la memoria en espera cada vez que la memoria libre baja del valor elegido, sin necesidad de tener un juego abierto (también con la tarea de Windows, con Chauri Tune cerrado). Sin marcarla, sigue actuando solo mientras jugás.
+- Interfaz renovada:
+  - Menú lateral en lugar de pestañas: las secciones van a la izquierda, agrupadas (Optimizar, Programas, Juegos y rendimiento, Sistema) como en Configuración de Windows 11. Ya no se parten en dos filas. En ventanas angostas (notebooks) el menú muestra solo los íconos y el nombre aparece al pasar el mouse.
+  - Selector "Simple | Avanzado" arriba, que muestra en qué modo estás (antes el botón se podía leer al revés).
+  - Mi PC arranca con una tarjeta principal más grande, con un ícono que muestra el estado (rayo antes de optimizar, tilde verde después) y el botón principal bien visible.
+  - "Crear punto de restauración" pasa a botón gris, para que no compita con la acción principal.
+  - La franja de modo real es más fina y neutra; se pinta de amarillo solo con la simulación activa.
+  - El registro de actividad arranca plegado en modo simple y en pantallas bajas (se ve la última línea; "Mostrar" lo abre).
+  - Ajustes: las descripciones ocupan dos renglones como máximo (el texto completo se ve al pasar el mouse), así entran más ajustes por pantalla. "Guardar como perfil", "Exportar" e "Importar" quedan juntos en el menú "Mis perfiles", y se quitó "Ninguno" porque hacía lo mismo que "Desmarcar todo".
+  - El perfil de Ajustes y el pack de Instalar que marcaste quedan resaltados en azul, igual que los filtros de Desinstalar, así se ve qué tenés elegido. Se apaga al desmarcar todo o al marcar con otro criterio.
+  - La pantalla de carga muestra el logo de Chauri Tune al lado del nombre.
+  - Mi PC en modo simple resume el estado en una frase ("Tu Windows hoy: 62 mejoras activas y 6 a medio aplicar").
+  - Salud: el chequeo se muestra como tarjetas, una por sección (discos, dispositivos, memoria, programas que se cerraron, estabilidad), con su estado en verde o amarillo y un resumen arriba ("Todo en orden" o "Hay 4 cosas para revisar"). En pantallas anchas van en dos columnas. "Ver como texto" muestra el informe de siempre, que es el que se copia.
+  - Abajo del menú lateral figura la versión y, cuando se cargan los enlaces de apoyo, el botón "Apoyar el proyecto".
+  - Herramientas, Configuración y Monitor: cada sección va en su propio recuadro. En Herramientas, una fila de atajos fija arriba lleva directo a cada herramienta.
+  - Mi guía se muestra como tarjetas: un recuadro por paso, numerado, con casilleros para ir tildando, el estado actual en verde y amarillo y los datos del equipo en columnas. Se puede guardar como PDF (Chauri Tune arma el archivo solo: no necesita impresoras ni la cola de impresión) o como TXT, y "Ver como texto" muestra la versión de siempre.
+  - Resumen antes de aplicar: dice cuántos cambios hay de cada tema (Privacidad, Rendimiento, Servicios...). En modo simple es una versión corta, con el detalle técnico plegado.
+  - La categoría elegida en "Ir a una categoría" (Ajustes), y en Historial queda con recuadro azul; en los atajos de Herramientas, resaltada en azul.
+  - Pantallas de 768 px de alto (1366 x 768): el menú lateral junta las secciones y deja solo un espacio entre grupos, así entran todas sin desplazar. "Desmarcar todo" pasa a la fila de perfiles de Ajustes para que todo entre en una línea.
+  - Salud muestra al abrir el último chequeo guardado, y marca "Sin datos" (en gris) cuando Windows no deja leer algo, en vez de "Bien".
+  - Al elegir una categoría o un atajo, la sección queda arriba de todo (antes quedaba pegada abajo).
+  - Historial en modo simple muestra cada cambio sin las rutas del registro (el detalle sigue en modo avanzado).
+  - Instalar: "Buscar" pasa a la fila de los packs, así no se corta en pantallas angostas.
+  - "Abrir sin pedir permiso cada vez" cambia a "Volver a pedir permiso al abrir" cuando está activado.
+  - Historial: cada cambio tiene su casilla para elegir varios y deshacerlos juntos ("Deshacer seleccionados"), y "Limpiar selección" quita las marcas.
+  - Monitor: las cinco tarjetas (procesador, memoria, placa de video, disco y red) van siempre en una fila y se reparten el ancho.
+  - Juegos: además de Steam y Epic, detecta los juegos de Riot (League of Legends, VALORANT) y los que figuran en los programas instalados de Windows (EA app con EA SPORTS FC, Battle.net, Ubisoft y otros), en cualquier disco. EA SPORTS FC, Call of Duty, Battlefield 6, Minecraft y Marvel Rivals ahora muestran su ícono; si no se encuentra el .exe, se usa el ícono que Windows tiene registrado para el juego.
+- Los desplegables (días sin uso en Desinstalar y semanas en Pausar Windows Update) usan los colores del tema y quedan a la misma altura que los botones de al lado.
+- Tema Claro: el encabezado y la barra de título de la ventana ahora también son claros (antes quedaban azul oscuro).
+- Las listas (por ejemplo la de Desinstalar) ya no se ponen blancas mientras cargan: mantienen el color del tema.
+- "Los que no usás": si un programa tiene fecha de último uso, manda esa fecha aunque se haya reinstalado hace poco. Si Windows se instaló hace menos de 30 días, avisa que todavía no hay historial suficiente.
+- **Licencia nueva: GNU GPL v3** (antes MIT). Para vos no cambia nada: sigue siendo gratis y de código abierto, y funciona exactamente igual. Lo que cambia es que si alguien distribuye una copia o una versión modificada, tiene que dejarla abierta, con la misma licencia y tu crédito, y no puede llamarla "Chauri Tune".
+- **Versión en inglés:** se descarga aparte (`ChauriTune-7.7-English.zip`). No es otro programa: se arma automáticamente desde este mismo código con los textos de `idiomas/en.json`, así las dos versiones tienen siempre las mismas funciones y arreglos. Los nombres de los planes de energía que crea en Windows quedan en español en las dos.
+- Para traductores: `python3 idiomas/textos.py extraer en` actualiza la lista de textos y `python3 idiomas/textos.py armar en salida.ps1` arma el script traducido (revisa marcadores, variables y que el mismo texto se traduzca igual en el código y en la ventana).
+- **Quitar apps preinstaladas** ya no saca las apps que usás: si abriste alguna vez una de la lista (Spotify, Netflix, etc.), se deja y el registro lo avisa. Se reconoce con lo que Windows anota de cada app (registro de actividad, lo que abrís desde Inicio y Prefetch). El resumen antes de aplicar tampoco las lista.
+- Mis apps: la fecha de uso ahora combina Prefetch con el registro de actividad de Windows, lo que abrís desde Inicio y los programas abiertos en ese momento. Antes, con SysMain o Prefetch desactivados, las apps que usás a diario figuraban "sin datos de uso" o con una fecha vieja; lo que solo tiene una fecha del Prefetch congelado se muestra como "último uso conocido".
+- Mis apps: Google Drive ahora muestra su ícono (antes se detectaba por un .bat y quedaba sin logo).
+- Desinstalar: los programas cuyo ícono registrado es el del instalador (Adobe Acrobat, por ejemplo) ahora muestran el ícono del programa.
+- Desinstalar: las columnas Editor, Tamaño, Instalado y Tipo ahora van centradas, con sus títulos.
+- Pantalla completa: además de minimizar, ahora hay una X en el encabezado para cerrar Chauri Tune (sin barra de título no había cómo, salvo saliendo con F11 o Esc).
+- La pantalla de carga usa el tema con el que cerraste Chauri Tune (Claro, Oscuro o Medianoche). La primera vez sigue el modo de Windows: claro u oscuro.
+- Herramientas, analizador de espacio: terminaba de medir pero no mostraba ninguna barra. En Windows PowerShell 5.1 la lista de carpetas llegaba como un solo elemento; ahora se lee bien y, si la carpeta está vacía o no se puede leer, lo avisa en el registro. Mientras mide, en lugar de la lista anterior muestra "Midiendo…", así se nota que está trabajando. "Subir un nivel" estando en la raíz del disco (C:\) cerraba Chauri Tune con un error; ahora avisa que no hay un nivel más arriba.
+- Si un botón falla por algo no previsto, el error se anota en el registro y Chauri Tune sigue abierto (antes se cerraba la ventana). Las verificaciones automáticas revisan que no vuelva a pasar.
+- Ajuste nuevo en Privacidad: "Desactivar el reconocimiento de voz en línea y la personalización de escritura" (lo mismo que Configuración > Privacidad y seguridad > Voz y > Personalización de entrada manuscrita y escritura). Se recomienda si no usás el dictado por voz (Win + H).
+- **Limpieza profunda** (Herramientas): mide y borra lo que Windows y los drivers dejan y no borran solos. Informes de cuelgues y errores (LiveKernelReports, minidumps, MEMORY.DMP, informes de errores de Windows y de las apps), restos de instaladores de drivers (C:\NVIDIA y C:\AMD) y registros de instalación de más de 30 días vienen marcados. Versiones viejas de drivers (queda la más nueva; las que están en uso Windows no deja borrarlas), puntos de restauración viejos (queda el más nuevo) y la instalación anterior de Windows (Windows.old, con el Liberador de espacio de Windows) hay que marcarlos a mano. "Ver cuánto ocupan" muestra el tamaño de cada cosa y avisa cuántos GB hay en Descargas de hace más de 3 meses (eso no lo borra). Todo pide confirmación y en modo simulación solo muestra qué haría.
+- Analizador de espacio: botón **Archivos más grandes**, con los 30 archivos de más de 100 MB que más ocupan. Tocás uno y se abre en el Explorador; no borra nada.
+- **Salud** avisa cuántos informes de cuelgues hay guardados y cuánto ocupan, y si pasan de 1 GB sugiere borrarlos y revisar el driver que se cuelga.
+- **Aviso de programas nuevos en el inicio:** al abrir Chauri Tune, si desde la última vez se agregó algún programa que arranca con Windows, lo dice en el registro.
+- **Tareas automáticas nuevas:** revisión mensual (una notificación con cuánto espacio se puede liberar y si hay programas nuevos en el inicio; no borra nada) y punto de restauración semanal.
+- **Reparaciones nuevas:** revisar el disco (chkdsk /scan, sin reiniciar), sincronizar la hora, reconstruir el índice de búsqueda y vaciar la cola de impresión.
+- **Personalización, 7 ajustes nuevos (opcionales):** barra de tareas sin agrupar (cada ventana con su nombre, Windows 11 23H2 o posterior), Alt + Tab sin las pestañas de Edge, desactivar "agitar para minimizar", casillas para seleccionar archivos en el Explorador, color de énfasis en las barras de título, menú Inicio con más lugar para las apps ancladas (Windows 11 22H2 o posterior) y abrir las carpetas en un proceso aparte (si una carpeta se cuelga, no se cae la barra de tareas). En total son 187 ajustes en Windows 11 y 167 en Windows 10.
+- **Más tareas automáticas**, para que Chauri Tune trabaje solo día a día: limpieza profunda mensual (solo lo seguro), aviso al iniciar sesión si al disco de Windows le queda poco espacio (menos del 10 % o de 15 GB) y tema automático (Windows claro de 8:00 a 20:00 y oscuro de noche).
+- **Reparaciones:** comprimir y descomprimir los archivos de Windows (Compact OS, la función de Windows que libera entre 2 y 5 GB en discos chicos).
+- La autoprueba (Autoprueba-ChauriTune.bat) también recorre la limpieza profunda, el aviso de programas de inicio y las reparaciones nuevas, en simulación.
+- **Comunidad en Discord:** botón nuevo abajo del menú lateral (arriba de "Apoyar el proyecto") y en Configuración > Apoyar el proyecto. Abre la invitación al servidor en el navegador: Chauri Tune no se conecta a nada.
+- **Simuladores en Tus juegos:** ahora detecta y da consejos para Le Mans Ultimate, F1 (23 / 24 / 25), Assetto Corsa (AC, Competizione y EVO), iRacing y Euro / American Truck Simulator, con sus ajustes de Windows recomendados (entre ellos, la suspensión selectiva de USB desactivada para que el volante y los pedales no se desconecten). Antes aparecían solo en "También detecté".
+- **Abre más rápido:** la ventana aparece unos 2,5 segundos antes y queda lista para usar unos 5 segundos antes (medido en una PC con i5-11600KF: de 17 a 12 segundos). El Historial, la lista de programas de Instalar, la lista de juegos y la guía personalizada se arman recién cuando abrís su pestaña (los juegos se siguen detectando al abrir); las tareas automáticas se revisan con la consulta que ya se hace en paralelo al arrancar, y la parte en C# del programa se guarda ya compilada en `C:\ProgramData\ChauriTune` (archivo `nativo-....dll`, armado en tu PC a partir del código del script; solo se usa si su dueño es Administradores y nadie más puede modificarlo). No cambia nada de lo que hace el programa.
+- **Corrección importante en los planes de energía:** Chauri Tune leía las opciones de energía con un comando que no muestra las ocultas, así que nunca las aplicaba ni las revisaba. Afectaba al modo Boost, la preferencia energética (EPP), el estacionamiento de núcleos, la sensibilidad a la latencia y el ahorro de energía del USB 3 y del SATA. Además, "Apagar el disco duro tras" tenía mal su identificador y tampoco se aplicaba. Ahora todo se aplica. Si ya habías creado uno de los planes de Chauri Tune, "Revisar estado" lo muestra "en parte" con la lista de lo que le falta: volvé a aplicarlo y se completa.
+- **Revisión del estado más precisa:** los planes de Chauri Tune se revisan también por sus valores, no solo por el nombre. "Plan de energía: Máximo rendimiento" y "Que Windows no apague la placa de red" ya no quedan sin estado. Las opciones que se excluyen entre sí (como los tres niveles de efectos visuales) ya no aparecen todas "en parte" a la vez: si una está en efecto, las otras figuran sin aplicar. Después de actualizar, esta revisión más precisa no se confunde con optimizaciones "perdidas".
+- **Los planes de energía llevan el nombre de Chauri Tune:** "Chauri Tune Máximo (Intel)", "Chauri Tune Gaming (AMD Ryzen)", "Chauri Tune Trabajo y producción", etc. (antes empezaban con "Optimizador"). Los que ya tenías se siguen reconociendo igual y toman el nombre nuevo cuando volvés a aplicarlos.
+- **3 ajustes nuevos (opcionales):** "Que la PC suspendida no se despierte sola" (temporizadores de activación y mantenimiento automático; las actualizaciones se instalan igual mientras la PC está encendida), "No guardar el historial de búsqueda en esta PC" y, solo en Windows 10, "Quitar 'Noticias e intereses' de la barra de tareas". Ahora son 189 ajustes en Windows 11 y 170 en Windows 10.
+- **Arreglos:** "Quitar OneDrive" ya no da error si OneDrive ya estaba desinstalado. Si al desinstalar un programa su desinstalador ya no existe (se borró la carpeta a mano), Chauri Tune lo explica y sugiere "Probar con winget" o "Forzar eliminación". Deshacer el ahorro de energía de la placa de red aplicado con versiones viejas funciona también en los Windows que ya no tienen la opción que se usaba antes.
+- **La carpeta de datos se llama `C:\ProgramData\ChauriTune`** (antes `OptimizadorChauri`). La primera vez que abrís esta versión se renombra sola: el respaldo para deshacer, el registro y la configuración quedan igual, y se actualizan las tareas de Windows de Chauri Tune y los accesos directos que la usaban. Si no se puede renombrar en ese momento (por ejemplo, porque algo la tiene abierta), sigue usando la anterior y lo intenta la próxima vez. Las tareas siguen en la carpeta "OptimizadorChauri" del Programador de tareas.
+- **Revisión de seguridad antes de la beta:**
+  - Las limpiezas (temporales, cachés de shaders, caché de apps, restos de instaladores de drivers) ya no entran a enlaces de carpeta (junctions o enlaces simbólicos): si alguno apunta a otra carpeta, se quita solo el enlace y su destino no se toca. Antes, un enlace dentro de TEMP o de una caché hacía que se borraran archivos de la carpeta a la que apuntaba.
+  - "Buscar restos de programas" ya no puede ofrecer borrar la carpeta de datos de Chauri Tune.
+  - La configuración se guarda de forma segura (primero en un archivo temporal), así los avisos de memoria y de batería que corren de fondo no se apagan solos si la leen justo cuando la ventana la está guardando.
+- **Ajustes más precisos:**
+  - "Bloq Num activado al iniciar" conserva el valor interno que usa Windows en vez de reemplazarlo.
+  - "Barra de tareas sin agrupar" también se aplica en la barra de tareas de los otros monitores.
+  - "Planificador multimedia optimizado para juegos" ya no lo marca el asistente: no hay mejoras medidas en Windows 10 y 11, así que queda como opcional, igual que dice la guía de ajustes de internet.
+  - "Desactivar VBS" explica qué hacer si después de reiniciar sigue activa (bloqueo UEFI, Hyper-V o WSL 2).
+  - Los recomendados de "Optimizar ahora" en modo simple tienen en cuenta las placas de video dedicadas AMD e Intel Arc, no solo NVIDIA.
+  - Deshacer el DNS funciona aunque el adaptador de red haya cambiado de nombre (también para los DNS cambiados con versiones anteriores).
+  - Deshacer ya no marca como error los casos en que Windows no deja borrar una clave de políticas que quedó vacía (pasaba con "Desactivar Widgets"): el valor ya se había restaurado bien.
+  - "Optimizaciones para juegos en ventana" ya no borra otras preferencias de DirectX guardadas en el mismo lugar (por ejemplo, Auto HDR): cambia solo lo suyo.
+  - "Programas de inicio sin retardo" también quita la espera a que la PC esté desocupada, que Windows 11 24H2 y posteriores agregan.
+  - "No reiniciar solo con la sesión abierta" dejó de ser recomendado: Microsoft la considera una política vieja y Windows 11 no la respeta. Para evitar reinicios, lo que funciona son las horas activas.
+  - En la versión en inglés quedaban algunos textos en español ("Actualizar todo" y la etiqueta "Opcional: a gusto"); ya están traducidos. Las descripciones de los DNS ya no hablan de "los dos" DNS.
+- **Copiar las guías:** el botón "Copiar" de cada guía (y del glosario) ahora está arriba, a la vista apenas la abrís, y también aparece en "Ver qué cambia" de cada ajuste. El texto se puede seleccionar con el mouse para copiar solo una parte.
+- **Ajustes, más cómodo:** después de aplicar o deshacer de verdad, los ajustes que usaste quedan desmarcados, así la próxima selección empieza de cero (en modo simulación quedan marcados, para que puedas aplicar lo mismo de verdad). Y la rueda del mouse desplaza la lista aunque el mouse esté en el espacio vacío a los costados (en pantallas anchas), en todas las pestañas.
+- **Abre todavía más rápido:** las consultas lentas a Windows (enlace PCIe de la placa de video, VBS, bcdedit, plan de energía, placas de red y las revisiones de compresión de memoria, BitLocker, Teredo y TRIM) se hacen en paralelo mientras carga. La pestaña Inicio se arma recién cuando la abrís, y la ventana se arma con menos trabajo por cada elemento. En la PC de prueba (i5-11600KF), "Revisar estado" termina unos 2 segundos antes. No cambia nada de lo que hace el programa.
+
+## Cambios en la versión 7.6 (desde la 7.5)
+
+- Mi PC: el aviso de problemas después de optimizar ya no cuenta los errores de hardware corregidos que ya pasaban antes de optimizar (no los causó la optimización; siguen en Salud). Nuevo botón "Ocultar este aviso": vuelve a aparecer solo si hay problemas nuevos.
+- Si no se puede identificar el dispositivo de un error PCI Express, sus datos quedan en el registro de actividad para mejorar la detección.
+
+## Cambios en la versión 7.5 (desde la 7.4)
+
+- Errores de hardware: ahora se identifica bien el dispositivo (antes podía mostrar un número de posición como "8086:0001") y también qué está enchufado en esa ranura (por ejemplo, la placa de video o el SSD NVMe). Los errores graves dicen de qué componente son. Mi PC muestra de qué fue el error, no solo la cantidad.
+- Ajustes: "Marcar recomendados para mi PC" ya no marca los que están en efecto. El filtro "Marcados por vos" se actualiza solo al usar un perfil, los recomendados o "Desmarcar todo".
+- Antes y después: las columnas dicen "Antes: el ..." y "Después: el ...".
+
+## Cambios en la versión 7.4 (desde la 7.3)
+
+- Salud: los errores de hardware (WHEA) ahora dicen de qué son (conexión PCI Express, procesador o memoria), qué dispositivo los generó, cuántas veces y qué probar. Nuevo botón "Copiar informe".
+- Ajustes: ya no se marcan ajustes solos al abrir la pestaña. Nuevo filtro "Marcados por vos" en la barra lateral para revisar lo que tildaste antes de aplicar.
+- Antes y después: las fechas de las columnas ya no se cortan.
+- Instalar: los packs pasan a su propia fila.
+- Configuración (y las pestañas que son una sola lista): la barra de desplazamiento queda pegada al borde y el texto usa todo el ancho.
+- Mi PC: "1 error" en singular en el aviso de problemas después de optimizar.
+- Perfiles (Básico, Gaming, Producción, Trabajo) al día: incluyen todo lo que dice "Recomendado" para tu equipo (igual que el asistente), así los ajustes nuevos entran solos. Se suman el Asistente de compatibilidad (Gaming y Producción), más tiempo para el driver de video (Producción) y el atajo del Narrador (todos).
+
+## Cambios en la versión 7.3 (desde la 7.2)
+
+- Abrir sin el cartel de permisos: en Configuración, "Abrir sin pedir permiso cada vez". Windows lo pide una sola vez y después el acceso directo del Escritorio abre Chauri Tune directo. Se desactiva desde el mismo botón.
+- Ajustes nuevos de rendimiento y estabilidad: compresión de memoria (16 GB o más), Asistente para la compatibilidad de programas, experiencias entre dispositivos, nombres cortos 8.3, monitor de uso de datos NDU (avanzado), modo de energía "Mejor rendimiento" de Windows 11 y más tiempo antes de reiniciar el driver de video (renders pesados).
+- Mouse y teclado: la velocidad del puntero 6 de 11 ahora es un ajuste aparte. Se suman desactivar la Iluminación dinámica (si usás el programa RGB de tu marca) y el atajo del Narrador.
+- Mi PC avisa si el monitor está conectado a la placa madre en vez de a la placa de video, si la notebook tiene dos placas de video (y cómo usar la potente en cada juego) y si la velocidad del puntero no está en 6 de 11.
+- Desinstalar: los juegos y programas cuyo instalador no informa el tamaño (como EA SPORTS FC) se miden en su carpeta en segundo plano. Si no se puede, dice "sin dato" y explica el motivo.
+
+## Cambios en la versión 7.2 (desde la 7.1)
+
+- Corregido: los discos sanos aparecían como "no saludables (0)" en Mi PC. Era un error de lectura, no un problema de los discos. Con el mismo arreglo, el tipo de disco (SSD, NVMe o HDD), los dispositivos (Bluetooth, impresora, lector de tarjetas, placa de video) y el estado de las tareas programadas se leen siempre bien.
+- Historial: barra lateral como la de Ajustes, con buscador, filtro por tipo (se pueden deshacer o no), por fecha (hoy, 7 días, 30 días) y por categoría.
+- Servicios: tocando los títulos Estado, Inicio o Nota se filtra la lista (por ejemplo, solo los que están en ejecución o solo los que cambiaste vos).
+- Barra de tareas: Chauri Tune muestra su propio ícono y ya no se agrupa con PowerShell (aunque PowerShell esté anclado). El acceso directo del Escritorio se puede anclar y abre en el mismo botón.
+- Los ajustes de mouse (sin aceleración, velocidad 6 de 11), teclado y transparencias se aplican al instante, sin cerrar sesión.
+- Ajuste nuevo (opcional, Rendimiento): agrupar los servicios de Windows para tener menos procesos svchost.
+
+## Cambios en la versión 7.1 (desde la 7.0)
+
+- Ícono nuevo: la "C" es un velocímetro con una "T" adentro. Aparece en la barra de título, en la barra de tareas, al lado de "Chauri Tune" arriba a la izquierda y en el acceso directo del Escritorio (si ya lo tenías, se actualiza solo).
+- El ícono va adentro del script, así se ve igual en todas las PC y no depende de fuentes ni de internet.
+- Descripción nueva: "Optimizá Windows 11 al instalarlo y mantenelo rápido día a día".
+
+## Cambios en la versión 7.0 (desde la 6.8)
+
+- **Nuevo nombre: Chauri Tune** (antes "Optimizador by Chauri"). Cambian el título, la ventana y los archivos: ahora se abre con `Iniciar-ChauriTune.bat` y el script es `ChauriTune.ps1`. Tu respaldo, tu historial y tus tareas automáticas siguen en el mismo lugar (`C:\ProgramData\OptimizadorChauri`), así que podés deshacer lo que aplicaste con versiones anteriores. Si tenías el acceso directo viejo en el Escritorio, se reemplaza solo por uno llamado "Chauri Tune".
+- **Filtro por estado en Ajustes:** en la barra lateral, "Mostrar según el estado" con Todos, En efecto, En parte y Sin aplicar, cada uno con su cantidad.
+
+## Cambios en la versión 6.8 (desde la 6.7)
+
+- **Tus propios perfiles:** en Ajustes, "Guardar como perfil" guarda lo que tenés marcado con el nombre que quieras y aparece como un botón más al lado de Gaming, Producción, etc. "Exportar" lo guarda en un archivo para llevarlo a otra PC o compartirlo, e "Importar" lo suma a tus perfiles. Con clic derecho sobre un perfil tuyo lo exportás o lo borrás. Los archivos de "Guardar selección" de versiones anteriores se pueden importar.
+- **Se quitó el Perfil Chauri.**
+- **Barras de desplazamiento más visibles** en todos los temas (sobre todo en Medianoche): más anchas, con un riel de fondo y el control resaltado al pasar el mouse.
+
+## Cambios en la versión 6.7 (desde la 6.6)
+
+- **Inicio: ahora aparecen las apps de la Tienda** que arrancan con Windows (el Teams nuevo, WhatsApp, Spotify, etc.), igual que en el Administrador de tareas. Antes no figuraban, por eso Teams parecía "volver a activarse" y no aparecía al activarlo desde el Administrador de tareas. Al desactivarlas quedan como "deshabilitadas por el usuario", y así la app no puede volver a activarse sola.
+- **Mi PC con los pasos numerados:** "1. Optimizá respondiendo unas preguntas", "2. O elegí un perfil a mano" y "3. Tu guía personalizada" (antes el 1 arrancaba con "O elegí...").
+- **Guías y drivers:** ninguna guía se abre sola al entrar.
+- **Barra lateral de Ajustes más ancha y visible**, en un recuadro, con letra más grande y los íconos en color (se nota mejor en el tema Medianoche).
+
+## Cambios en la versión 6.6 (desde la 6.5)
+
+- **Diseño adaptable a la pantalla:** el contenido de cada pestaña ya no queda pegado a la izquierda. Se centra y puede ocupar hasta 1280 píxeles, así aprovecha mejor los monitores grandes.
+- **Registro de actividad a la derecha en pantallas anchas:** con la ventana ancha (por ejemplo, pantalla completa en 1920 o más), el registro pasa a una columna a la derecha, con los botones debajo del título. Con la ventana angosta (notebooks, 1366, 1280) queda abajo como siempre. Se acomoda solo al cambiar el tamaño de la ventana, y "Ocultar" lo achica a una línea abajo en cualquiera de los dos casos.
+
+## Cambios en la versión 6.5 (desde la 6.4)
+
+- **Arranca mucho más rápido:** en una máquina virtual de prueba la ventana pasó de estar lista en unos 15 segundos a unos 9, y la revisión completa de unos 23 a unos 12. Las consultas lentas a Windows (procesador, discos, dispositivos, red, tareas programadas, apps) se hacen en paralelo mientras carga el resto; si alguna falla o tarda, se hace como antes. Además, la última optimización y las tareas automáticas se revisan en una sola pasada en vez de una por ajuste.
+- **Antes y después automático:** al optimizar con "Optimizar ahora" se guarda cómo estaba la PC y, después de reiniciar, al abrir Chauri Tune se mide el "después" y se muestra la comparación (con el botón para crear la imagen para compartir).
+- **Acceso directo en el Escritorio** con ícono propio (un velocímetro de colores dibujado por el programa, sin descargar nada). Se ofrece una sola vez, la primera vez que lo abrís, y se puede volver a crear desde Configuración.
+- Los diálogos aparecen sobre la ventana que tenés al frente (por ejemplo, sobre el asistente) y no se salen de la pantalla al abrir el detalle.
+
+## Cambios en la versión 6.4 (desde la 6.3.1) · pensada para quien no sabe de PC
+
+- **Confirmación corta y en palabras simples** en "Optimizar ahora" y en el modo simple: cuántas mejoras se aplican, qué apps se quitan y qué revisar. El detalle técnico (registro, servicios, tareas) queda plegado en **Ver detalle**.
+- **No se advierte lo que ya respondiste:** si en el asistente dijiste que no usás VPN, Xbox, Bluetooth, impresora o carpetas compartidas, el resumen ya no te avisa sobre eso.
+- **Números claros:** el asistente y el resumen aclaran cuántos ajustes ya estaban activos en tu Windows y cuántos se aplican de verdad; la última optimización dice cuántos cambios podés deshacer.
+- **Mi PC muestra que la PC ya está optimizada** (con la cantidad de mejoras activas) y el botón pasa a **Volver a responder**.
+- **Reiniciar ahora / Más tarde** al terminar de optimizar, de aplicar ajustes que lo necesitan y de deshacer la última optimización.
+- **Diálogos con los colores del tema** en lugar de las ventanas blancas de Windows, con el texto seleccionable para copiarlo.
+- **Modo simple sin modo simulación:** no aparece el cartel amarillo y "Aplicar seleccionados" funciona igual que "Optimizar ahora" (una confirmación y un punto de restauración).
+- **El reinicio del Explorador vuelve a abrir las carpetas que tenías abiertas** (y la ventana de Chauri Tune vuelve al frente); se avisa antes.
+- **La consola negra de fondo se oculta apenas aparece la pantalla de carga.**
+- **Arranque más rápido y más claro:** la consulta de activación de Windows (la más lenta) corre en paralelo mientras carga el resto; la pantalla de carga explica qué hace y la revisión inicial muestra su avance ("Revisando tu Windows: 80 de 155...").
+- **LEEME:** qué hacer si Windows o el antivirus no te dejan abrirlo (SmartScreen, desbloquear el .zip, verificar la huella).
+
+## Cambios en la versión 6.3.1 (desde la 6.3)
+
+- **Buscadores más tolerantes** (Ajustes, Instalar, Inicio, Servicios y Desinstalar): no importan las tildes ("telemetria" encuentra "telemetría"), los espacios ("one drive" encuentra "OneDrive") ni el orden de las palabras ("chrome google").
+
+## Cambios en la versión 6.3 (desde la 6.2) · segunda ronda de pruebas en Windows real
+
+Probado en la máquina virtual: Windows arranca bien después de optimizar y reiniciar, y la optimización queda puesta. También se probaron el asistente avanzado (18 preguntas, incluidas las de opción múltiple), "Deshacer todo" desde Historial (deja solo lo que no se puede deshacer), los tres temas y las pestañas Inicio, Servicios, Desinstalar, Juegos, Herramientas y Configuración. Lo que se corrigió:
+
+- **Pantalla de carga más temprana**, y los **tiempos de arranque quedan en el registro** para ver qué demora. En la máquina virtual la ventana está lista a los 22 segundos y la revisión del estado termina a los 29.
+- **El resumen muestra las apps con su nombre de la Tienda** ("Noticias" y no "Microsoft.BingNews") y solo las que siguen instaladas.
+- **Pestañas:** si no entran en una fila pasan a la segunda, pero ya no se intercambian las filas al elegir una.
+- **Historial:** aclara cuántos ajustes se pueden deshacer y cuántos no (limpiezas y apps quitadas). Antes decía 53 y el aviso de "Deshacer todo" decía 51.
+- **La tarjeta "Última optimización" se oculta** cuando ya se deshizo todo desde Historial.
+- **Microsoft To Do** tenía el ícono de "Un poco de todo" en el asistente.
+
+## Cambios en la versión 6.2 (desde la 6.1.2) · primera ronda de pruebas en Windows real
+
+Probado en una máquina virtual con Windows 11 26H2: autoprueba (18/18 pasos bien), modo simple de punta a punta (asistente, optimizar, deshacer la última optimización) y chequeo de salud, sin errores en el registro. Deshacer devolvió Windows exactamente al estado inicial. Lo que se corrigió:
+
+- **Optimizar ahora en un solo paso:** antes había 5 carteles seguidos (salir de simulación, resumen, punto de restauración, reiniciar y reiniciar el Explorador). Ahora es un solo resumen con *Sí / No*: sale de simulación, crea el punto de restauración, aplica, reinicia el Explorador solo y termina con un único mensaje.
+- **Pantallas chicas (1366 × 768, 1280 × 720):** la primera vez la ventana se abre maximizada y el registro de actividad plegado. El registro tiene un botón **Ocultar / Mostrar**; plegado igual muestra la última línea. Se recuerda cómo lo dejaste.
+- **Modo simple en Ajustes:** oculta la fila de Estado, Mínimo, Ninguno, Perfil Chauri y "Deshacer seleccionados". Queda la lista con los perfiles principales y Aplicar.
+- **"Plan de energía activo" aparecía vacío** con los planes de Chauri Tune, porque su nombre lleva paréntesis ("Optimizador Máximo (Intel)"). Ahora se lee bien.
+- **Asistente:** la tarjeta de Mi PC decía 6 preguntas y el asistente mostraba 5, porque una se respondía sola. Ahora coinciden. "Para jugar" viene marcada de entrada.
+- El texto de los botones pasa a dos renglones en vez de cortarse con "...".
+- La autoprueba informa bien cuando Windows no da la velocidad de la RAM (pasa en máquinas virtuales).
+
+## Cambios en la versión 6.1.2 (desde la 6.1.1)
+
+- **Asistente sin saltos en la numeración:** antes, si una pregunta se respondía sola por tu equipo, el contador saltaba (por ejemplo, de la 8 a la 10) y parecía una falla. Ahora se cuentan solo las preguntas que se muestran.
+- **Avisa qué se salteó y por qué:** debajo de la pregunta siguiente aparece, por ejemplo, *Salteamos una pregunta porque ya lo sabemos: "Usás una VPN..." → sí (detectamos una VPN instalada: TAP-Windows Adapter V9)*. El resumen final lista todas las que se respondieron solas.
+- La ventana del asistente se puede desplazar si el resumen no entra.
+
+## Cambios en la versión 6.1.1 (desde la 6.1)
+
+- Las opciones redondas (el filtro de Inicio y las respuestas del asistente) tenían letra negra en los temas oscuros. Ahora usan los colores del tema y un círculo propio que se resalta con el color de acento.
+
+## Cambios en la versión 6.1 (desde la 6.0.1)
+
+- **El asistente cambia según el modo:**
+  - **Simple: 6 preguntas básicas.** Para qué usás la PC, Bluetooth, impresora, Xbox / Game Pass, Copilot y VPN. Lo que no se pregunta queda del lado seguro: no se apaga nada.
+  - **Avanzado: 20 preguntas.** Son las básicas, más clips de la Barra de juegos, PC compartida y conexiones remotas, más 11 nuevas:
+    - Discord, OBS o música de fondo mientras jugás.
+    - Generación de fotogramas (DLSS / FSR 3), que activa HAGS.
+    - Drivers de video desde la web del fabricante.
+    - **Qué apps de Microsoft usás** (OneDrive, Teams, Outlook, To Do, Vincular con el teléfono, Office). Es de opción múltiple y las que destildás se quitan.
+    - **Qué navegadores usás** (Chrome, Brave, Edge), también de opción múltiple.
+    - Ubicación y mapas, búsqueda desde Inicio y notificaciones.
+    - Si programás, si te falta espacio y si tenés arranque dual con Linux.
+- Las preguntas que se deducen del equipo se siguen salteando solas: generación de fotogramas sin placa NVIDIA / AMD, Discord en uso de oficina, etc.
+- La tarjeta de Mi PC muestra cuántas preguntas tiene el modo actual.
+
+## Cambios en la versión 6.0.1 (desde la 6.0)
+
+- **La pregunta por el modo ahora aparece la primera vez** que abrís la 6.0, aunque vengas de una versión anterior. Antes podía no salir.
+- **El modo simple incluye Ajustes**, pero solo con los recomendados y los "recomendados si..." para tu equipo. No muestra los avanzados ni los que no corresponden, ni los detalles técnicos. Los perfiles de Mi PC también quedan visibles en modo simple.
+
+## Cambios en la versión 6.0 (desde la 5.14)
+
+Pensada para que la use tanto alguien que no sabe nada de PC como alguien que sabe lo que hace.
+
+### Modo simple y modo avanzado
+- La primera vez elegís cómo usar la herramienta. Se cambia cuando quieras con el botón de arriba a la derecha o con Ctrl + M.
+- **Simple:** Mi PC, Ajustes (solo los recomendados para tu equipo), Instalar, Salud e Historial. Mi PC queda con lo esencial: el estado, optimizar, los perfiles, deshacer, antes y después, y tu equipo.
+- **Avanzado:** todo, como hasta ahora.
+
+### Optimizar con un botón
+- Al terminar el asistente aparecen **Optimizar ahora** y **Revisar en Ajustes**. "Optimizar ahora" sale del modo simulación (con confirmación), muestra el resumen, ofrece el punto de restauración, aplica y avisa si hay que reiniciar.
+
+### Deshacer la última optimización
+- Mi PC muestra la fecha y la cantidad de ajustes de la última optimización, con un botón para deshacerla entera. Las apps quitadas no vuelven solas: se reinstalan desde la Microsoft Store.
+
+### Aviso si algo falla después de optimizar
+- Al abrir, revisa si desde la última optimización se cerró algún juego solo o Windows registró errores de hardware, pantallazos azules o apagados inesperados. Si encuentra algo, lo muestra en Mi PC (resaltado) y en el registro, con la opción de deshacer.
+
+### Para los que saben
+- **Atajos de teclado:** F1 (ayuda), F5, Ctrl + 1 a 9 (pestañas), Ctrl + F, Ctrl + Enter (aplicar), Ctrl + M (modo), Ctrl + T (tema) y Esc.
+- **Línea de comandos:** `-Listar`, `-Perfil`, `-Ids`, `-Excluir`, `-Aplicar`, `-SinPunto` y `-DeshacerUltima`, sin abrir la ventana. Si hace falta, pide permisos de administrador solo.
+
+### Más claro para todos
+- **¿Es seguro?:** cada ajuste tiene una línea que lo dice en criollo (seguro para casi todos, seguro si se cumple la condición, cuidado porque no se deshace, o solo si sabés lo que hacés).
+- **Glosario:** al pasar el mouse por la descripción de un ajuste se explican sus palabras técnicas (servicio, telemetría, DNS, C-states, XMP...). El glosario completo, con 36 términos, está al principio de "Guías y drivers".
+- **Modo simple:** oculta los detalles técnicos ("Qué dicen las pruebas", el pie de cada ajuste y "Ver qué cambia").
+- La autoprueba también revisa los modos, el glosario y la última optimización.
+
+## Cambios en la versión 5.14 (desde la 5.13)
+
+- **Pestaña Inicio:** filtro *Todos / Arrancan con Windows / Deshabilitados*, con la cantidad de cada uno, y un buscador por nombre o ruta.
+- Cada programa muestra su estado real (*arranca con Windows* o *deshabilitado*). Si tocás la casilla, aparece *sin aplicar* hasta que confirmes con "Aplicar cambios de inicio". Después de aplicar, la lista se actualiza sola.
+
+## Cambios en la versión 5.13 (desde la 5.12)
+
+- **Chequeo de la RAM contra el procesador** (pestaña Salud y "Qué conviene revisar" en Mi PC): compara la velocidad a la que trabaja tu RAM con la que garantiza tu procesador (Intel de 8.ª a 14.ª generación y Core Ultra, AMD Ryzen de escritorio de las series 1000 a 9000) y avisa si está por encima (XMP / EXPO u overclock) o si el voltaje supera 1,38 V. Sale todo de Windows, sin programas extra.
+- **Programas y juegos que se cerraron solos:** el chequeo de salud lista los cierres que registró Windows en los últimos 30 días, con cuántas veces pasó, la fecha, el motivo en castellano (por ejemplo, "acceso inválido a memoria") y el módulo que falló. Los juegos aparecen primero.
+- Si se cerró algún juego, indica qué probar de a un cambio por vez: primero la RAM si está por encima de lo garantizado, después el overclock, la afinidad del Modo juego, el driver de video y las temperaturas.
+- La autoprueba también revisa la RAM y los cierres.
+
+## Cambios en la versión 5.12 (desde la 5.11)
+
+- **El DNS de Cloudflare ya no se marca como "Recomendado" para todos.** Ahora dice *Recomendado si no usás VPN de trabajo ni programas que se conectan a un servidor de tu red*. Fijar el DNS en 1.1.1.1 puede impedir que una VPN conecte (cuando su servidor solo se encuentra con el DNS de tu red) o que un programa encuentre su servidor por nombre, por ejemplo `SERVIDOR\SQLEXPRESS`.
+- **Detección de VPN:** reconoce OpenVPN, WireGuard, FortiClient, Cisco AnyConnect, GlobalProtect, SonicWall, ZeroTier, Tailscale, Hamachi y otras por su adaptador de red, aunque la VPN esté desconectada. Si encuentra una:
+  - Marca como *No recomendado* el DNS de Cloudflare o de Google, el DNS cifrado y desactivar LLMNR.
+  - Lo avisa en "Tu equipo" y en el resumen antes de aplicar.
+  - Si alguno de esos ajustes ya estaba aplicado, al abrir la herramienta avisa cuáles son y cómo deshacerlos.
+- **Asistente:** pregunta nueva (ahora son 9): *¿Usás una VPN o un programa que se conecta a un servidor (SQL, sistema de gestión)?* Si ya hay una VPN instalada o la PC está en un dominio, no la pregunta y no toca el DNS.
+
+## Cambios en la versión 5.11 (desde la 5.10)
+
+- **Se retiró el plan de energía "Competitivo (latencia mínima)".** Era el plan Máximo más los estados de reposo del procesador (C-states) apagados, y en algunas PC hacía que los juegos se cerraran solos. Los planes Máximo (Intel, AMD Ryzen y Ryzen X3D) no cambian.
+  - Si lo tenías aplicado, al abrir la herramienta aparece un aviso en el registro.
+  - Para sacarlo, cualquiera de estas opciones vuelve todo como estaba: aplicar el plan Máximo de tu procesador (reemplaza al Competitivo solo), tocar Deshacer en Historial o usar Configuración > "Quitar el plan Competitivo (versiones anteriores)".
+  - El modo juego automático ya no lo elige.
+- **Configuración > Reparaciones y accesos directos:** los botones son más anchos, el texto se acomoda en dos renglones en vez de cortarse y los íconos quedan alineados en columna.
+
+## Cambios en la versión 5.10 (desde la 5.9)
+
+### Íconos en toda la interfaz (sin internet)
+- **Tus juegos:** cada juego detectado muestra el ícono real de su ejecutable. Se busca una sola vez y queda guardado (`iconos-juegos.json`), así la próxima vez abre al instante.
+- **Inicio de Windows, arranques ocultos y Medir FPS:** el ícono real de cada programa, leído de su .exe o de su acceso directo.
+- **Botones:** todos tienen un símbolo según lo que hacen (aplicar, deshacer, buscar, guardar, desinstalar, medir...).
+- **Títulos de sección** de todas las pestañas, **guías**, **reparaciones y accesos directos**, **características de Windows** y los datos de **Tu equipo** (procesador, RAM, placa de video, disco, BIOS...).
+- **Ajustes:** cada ajuste muestra qué tipo de cambio hace (servicios, tareas, apps, energía, red, driver de video, registro). Pasá el mouse por el ícono para verlo.
+- **Servicios:** un símbolo de color indica si está en ejecución, detenido, desactivado o protegido.
+- **Historial:** cada cambio aplicado lleva el ícono de su sección.
+- **Asistente:** las opciones tienen ícono (jugar, trabajar, producir, sí, no, no estoy seguro).
+- **Restos de programas:** ícono de carpeta en cada resultado.
+- La autoprueba ahora también revisa los íconos e informa cuántos juegos tienen su ícono real.
+
+## Cambios en la versión 5.9 (desde la 5.8)
+
+### Asistente de preguntas
+- Nueva tarjeta en Mi PC: **Empezar el asistente**. Pregunta para qué usás la PC y si usás Bluetooth, impresora, Game Pass/Xbox, clips de la Barra de juegos, Copilot, si la PC es compartida y si te conectás a ella desde otra o compartís carpetas.
+- "No estoy seguro" cuenta como "sí": ante la duda no se apaga nada que puedas estar usando.
+- Se saltan las preguntas que se deducen solas: sin Bluetooth no pregunta por Bluetooth; en uso de trabajo o producción no pregunta por clips; en PC de empresa (dominio) no toca los servicios de red.
+- Nunca marca ajustes avanzados, "No recomendado", "Solo si te pasa", los que no corresponden a tu hardware, ni dos opciones que se excluyen. Recuerda tus respuestas para la próxima vez.
+- No aplica nada: te lleva a Ajustes con todo marcado para que revises.
+
+### Antes y después
+- Nueva sección en Mi PC que mide tiempo de arranque (según Windows), procesos, servicios, programas al inicio, memoria en uso, espacio libre, optimizaciones en efecto y FPS (de la pestaña Medir FPS).
+- La primera vez que aplicás ajustes de verdad se guarda sola la medición de "antes".
+- **Crear imagen para compartir:** genera una tarjeta PNG de 1200 x 675 con tu hardware y las mejoras, la guarda en Imágenes y la copia al portapapeles para pegarla en WhatsApp o Discord.
+
+### Ayuda y diagnóstico
+- **Crear informe para soporte** (Configuración): junta en un .zip del Escritorio el registro, el estado de cada ajuste, los datos del equipo y los valores guardados para deshacer. No incluye contraseñas ni archivos personales.
+- **Autoprueba** (botón en Configuración o `Autoprueba-ChauriTune.bat`): prueba temas, los 156 ajustes, el asistente, los perfiles, el resumen, la aplicación en simulación, las mediciones y la tarjeta, y deja un informe. No cambia nada.
+- Sección opcional para apoyar el proyecto: aparece solo si el autor completa sus enlaces en el script.
+
+## Cambios en la versión 5.8 (desde la 5.7)
+
+**Errores corregidos**
+- *Horas activas de Windows Update* escribía en una clave del registro equivocada y no tenía efecto. Ahora usa la correcta y además apaga "Ajustar automáticamente las horas activas", que si no las pisaba. Si lo habías aplicado con la 5.7, va a figurar "en parte": volvé a aplicarlo.
+- En modo simulación, aplicar un plan de energía que ya no existía borraba su registro del Historial. Ahora la simulación no toca nada.
+- El aviso "tenés una impresora pero la cola de impresión está desactivada" salía en todas las PC, porque contaba "Imprimir como PDF" y las otras impresoras virtuales.
+- *Quitar OneDrive* no encontraba el desinstalador en Windows 11 recientes (ya no está en SysWOW64): ahora lo busca también en la instalación por usuario y en Archivos de programas.
+- Los desinstaladores registrados con variables (`%ProgramFiles%`, `%SystemRoot%`) no se abrían.
+- Si la carpeta de los .bat tenía una comilla simple (por ejemplo `C:\Users\D'Angelo`), no se podían pedir permisos de administrador.
+- El informe de cambios no listaba los ajustes que comparten valores con otro, y mandaba a deshacer desde Ajustes en vez del Historial.
+- El script vuelve a guardarse con UTF-8 con BOM y saltos de línea de Windows: sin el BOM, Windows PowerShell 5.1 muestra mal los acentos.
+
+**Seguridad**
+- Antes de leer cualquier archivo (también en el Rescate y en las tareas automáticas), aparta los que no creó un administrador o que otro usuario podía modificar. Antes de la 5.7 la carpeta heredaba los permisos de ProgramData y alguien podía dejar un respaldo armado.
+- Si `C:\ProgramData\OptimizadorChauri` es un enlace (junction) a otra carpeta, se quita el enlace (no su destino) antes de escribir nada.
+- *Desactivar las conexiones entrantes de Escritorio remoto* se omite si estás conectado por Escritorio remoto (te cortaba la conexión sin vuelta atrás), y *Netlogon* se omite si la PC está en un dominio, aunque estén marcados.
+- El resumen antes de aplicar advierte según tu equipo: Bluetooth, impresora real, lector de huella, lector de tarjetas o token, app Xbox, notebook, ajustes para otro hardware y reinicio pendiente.
+- Aviso nuevo en Mi PC si Chauri Tune se abrió con otra cuenta que la de la sesión (por ejemplo, una cuenta estándar que pidió permisos con la clave de otro administrador): los ajustes de usuario irían a la otra cuenta. La limpieza de cachés, los íconos y las carpetas para excluir de Defender ahora incluyen también al usuario de la sesión.
+
+**Deshacer más confiable**
+- El respaldo se guarda en un archivo temporal y después se reemplaza, con una copia `respaldo.json.bak`. Si se corta la luz justo mientras guarda, se recupera la copia en vez de perder todo el historial.
+- DNS de Cloudflare y de Google: ahora también se ponen las direcciones IPv6 (si tu conexión usa IPv6). Antes el router seguía entregando su DNS por IPv6 y Windows lo podía usar igual. Al deshacer se restauran también los DNS IPv6 que tuvieras puestos a mano.
+
+**Rendimiento**
+- Aplicar ajustes con muchos valores (puertos USB, placa de red) ya no reescribe el respaldo entero por cada valor: se guarda por tandas y al terminar.
+- Revisar el estado y refrescar la lista ya no recorre el respaldo una vez por cada ajuste.
+- La comprobación de activación de Windows al abrir es más rápida.
+- Las búsquedas (Ajustes, Instalar, Servicios, Desinstalar) esperan a que dejes de escribir en vez de rehacer la lista con cada tecla. Esc borra la búsqueda.
+- Pantalla de carga al abrir: aparece al instante con el paso en curso, en lugar de la consola negra esperando.
+- Al abrir se consulta una sola vez la lista de dispositivos y de discos (antes eran siete consultas lentas).
+- La lista de servicios se arma recién al abrir su pestaña, y los nombres de las apps de la Tienda quedan en caché: la pestaña Desinstalar abre mucho más rápido desde la segunda vez.
+
+**Ajustes nuevos**
+- *No mostrar notificaciones en la pantalla de bloqueo* (privacidad).
+- *No volver a abrir las apps al iniciar sesión*.
+- *Solución: Discord, Chrome o VS Code se congelan al salir de un juego (Windows 11 24H2)*: más suave que desactivar MPO. Solo si te pasa.
+
+**Interfaz**
+- Cada ajuste tiene una etiqueta de recomendación adaptada a tu equipo: **Recomendado** (verde), **Recomendado si...** (por ejemplo, "Recomendado si no usás nada por Bluetooth"), **Opcional**, **Solo si te pasa** (soluciones a un problema puntual) o **No recomendado**. Cambia sola según tu PC: en una notebook, con Windows en un disco mecánico, con un Ryzen X3D de dos CCD o en un dominio de empresa.
+- Botón **Marcar recomendados para mi PC**, un botón *Marcar recomendados* en cada grupo y filtro **Solo recomendados**. El resumen antes de aplicar avisa si marcaste algo no recomendado.
+- Cada grupo de Ajustes tiene ícono, cantidad de ajustes y cuántos son recomendados; el índice "Ir a" también lleva íconos.
+- Pestaña **Instalar**: cada programa muestra su ícono real si ya está en tu PC (con la etiqueta *instalado*) o el de su categoría si no. Pestaña **Desinstalar**: ícono real de cada programa y de cada app de la Tienda. Se leen de tu PC, sin conectarse a internet.
+- El perfil que antes se llamaba "Recomendado" ahora se llama **Básico**, para no confundirlo con las etiquetas.
+- Cada ajuste y cada programa es una tarjeta con borde redondeado que se resalta al pasar el mouse y queda marcada en color cuando está seleccionada.
+- Íconos de Windows en todas las pestañas.
+- Listas (Desinstalar, Servicios, Medir FPS) con selección legible en los temas oscuros, y barra de progreso con el color del tema.
+- La ventana recuerda su tamaño, posición, si estaba maximizada y el alto del registro de actividad.
+- El contador de la pestaña Ajustes indica cuántos de los marcados son avanzados.
+- Textos más precisos: qué deja de funcionar al apagar la indexación (búsqueda de Outlook clásico y de Configuración) y evidencia mixta de *desactivar MPO* en 24H2.
+
+## Cambios en la versión 5.7 (desde la 5.5)
+
+**Seguridad**
+- *Forzar eliminación* ya no manda a la papelera carpetas del sistema, carpetas compartidas (Common Files, Steam con juegos, etc.) ni carpetas que contengan otros programas instalados, aunque el registro del programa roto las indique.
+- Las tareas automáticas ya no ejecutan el script desde Descargas o el Escritorio, sino una copia protegida (ver *Seguridad y transparencia*). Las tareas creadas con la 5.5 se pasan solas a la copia protegida al abrir la 5.7.
+- La carpeta `C:\ProgramData\OptimizadorChauri` queda solo con permisos de escritura para administradores.
+
+**Deshacer más confiable**
+- DNS: si venía automático del router, al deshacer vuelve a automático. Antes quedaba fija la IP del router, y en una notebook te quedabas sin internet al cambiar de red.
+- Si un cambio no se puede deshacer, su valor original queda guardado para reintentar. Antes se perdía.
+- Cuando dos ajustes tocan el mismo valor (por ejemplo *Quitar transparencias* y *Efectos visuales*), al deshacer uno el valor se mantiene mientras el otro siga aplicado. El original vuelve recién al deshacer el último.
+- Al aplicar una opción de un grupo excluyente (plan de energía, DNS, efectos visuales, velocidad de menús, Sensor de almacenamiento), primero se deshace la que estaba aplicada.
+- Deshacer un valor del registro ya no borra la clave entera: borra solo el valor, y la clave únicamente si quedó vacía.
+- *Volver a valores de fábrica*: Detección de hardware shell vuelve a automático, Registro remoto vuelve a desactivado, y Windows Search y Mapas vuelven a inicio retrasado.
+
+**Limpieza de temporales**
+- Nueva sección en *Herramientas*: elegís qué limpiar (%TEMP% de tu usuario y/o C:\Windows\Temp), podés ver cuánto ocupan antes y, si querés, borrar también los archivos recientes.
+- Limpia la carpeta TEMP del usuario con la sesión abierta aunque los permisos de administrador sean de otra cuenta.
+- Informa lo que de verdad se borró y cuántos archivos quedaron porque estaban en uso. También quita las carpetas vacías que quedan.
+- Si la variable TEMP de una PC apunta a una carpeta que no es de temporales, no la toca.
+
+**Ajustes nuevos**
+- *Microsoft Office sin telemetría ni experiencias conectadas opcionales* (perfiles Producción y Trabajo). OneDrive, coautoría y activación siguen funcionando.
+- *Carpetas de juegos para excluir de Defender* (pestaña Herramientas): detecta Steam, Epic Games, Riot y las cachés de shaders, te copia la lista y abre Seguridad de Windows para que las agregues vos. Chauri Tune **no** modifica la configuración del antivirus: un script que agrega exclusiones solo es bloqueado por Defender, con razón, porque es lo que hace el malware.
+- AVANZADO: *Temporizador de alta resolución global*, con evidencia marcada como dudosa. No lo marca ningún perfil.
+- *Pausar Windows Update* de 1 a 5 semanas desde la pestaña Herramientas (también en Windows Home).
+
+**Planes de energía nuevos**
+- *Optimizador Máximo (AMD Ryzen)* y *Optimizador Máximo (Intel)*: parten de "Máximo rendimiento" y agregan procesador al 100 %, Boost agresivo, sin estados de limitación ni ciclo de trabajo, respuesta inmediata al mouse y al teclado (indicio de sensibilidad a la latencia), todos los núcleos despiertos y sin ahorro de energía en PCI Express, USB (incluido el enlace USB 3), SATA, Wi-Fi ni suspensión. En Intel con núcleos P y E, el juego va preferentemente a los núcleos P.
+- *Optimizador Máximo (Ryzen X3D de dos CCD)*: parte de "Equilibrado" para no romper el estacionamiento de núcleos que manda los juegos a la caché 3D.
+- AVANZADO: *Optimizador Competitivo (latencia mínima)*: el plan Máximo más los estados de reposo del procesador (C-states) desactivados. Conviene medir con *Medir FPS*.
+- El perfil Gaming marca el plan Máximo que corresponde a tu procesador (en notebooks, ninguno). Los planes *Gaming* anteriores quedan como versión suave.
+- Si un plan ya existía, aplicarlo de nuevo actualiza sus valores en vez de no hacer nada.
+
+**Juegos**
+- *Prioridad Alta fija para este juego* (pestaña Juegos): Windows le da prioridad Alta cada vez que el juego se abre, sin dejar nada corriendo de fondo. No se aplica a programas de Windows ni de uso general, y pide confirmación si el nombre del .exe es genérico. Al quitarlo, se respetan otras opciones que el .exe ya tuviera.
+
+**Interfaz**
+- *Ver qué cambia*: debajo de cada ajuste, los cambios exactos (claves del registro, servicios, tareas, comandos).
+- *Resumen antes de aplicar*: cuántos valores, servicios y tareas cambian, cuáles piden reinicio, cuáles son avanzados y cuáles no se pueden deshacer. Reemplaza las confirmaciones sueltas.
+- Pestaña *Historial*: lo aplicado, con fecha, y deshacer por ajuste o todo junto.
+- Registro de actividad con colores y filtro *Solo problemas*.
+
+**Otros**
+- La limpieza profunda no toca la caché de Windows Update si hay una actualización instalándose o un reinicio pendiente.
+- Plan *Gaming (Intel)*: el estado mínimo del procesador baja de 100 % a 5 %, en línea con lo que la propia herramienta mide para *Procesador siempre a frecuencia alta*. En reposo no calienta y Turbo Boost sube igual al instante.
+- *Reducir animaciones* pasa al grupo excluyente de *Efectos visuales*, porque toca los mismos valores.
+- Textos más precisos: la telemetría en 0 solo existe en Enterprise y Education, y *Posponer actualizaciones* no funciona en Windows Home (ahora también avisa al aplicarlo).
