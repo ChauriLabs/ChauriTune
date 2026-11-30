@@ -2,6 +2,10 @@
 
 ## Cambios en la versión 7.7 (desde la 7.6)
 
+- **Para usarlo día a día:**
+  - Cuando una actualización de Windows deshace optimizaciones, Mi PC ofrece **Restaurar las optimizaciones que se perdieron**: te muestra la lista y las vuelve a aplicar con un clic.
+  - **Cuidado automático:** un solo botón en Mi PC activa tres avisos que no borran ni cambian nada por su cuenta (si Windows deshizo optimizaciones, una revisión mensual de espacio y programas nuevos al inicio, y si al disco le queda poco espacio).
+  - **Menú rápido en la bandeja:** cuando Chauri Tune sigue funcionando junto al reloj, el clic derecho en su ícono permite liberar memoria, activar el modo partida con los programas que ya elegiste (y volver a abrirlos), y cambiar el brillo de los monitores, sin abrir la ventana. Al pasar el mouse muestra la memoria disponible.
 - Compatible con Windows 10 desde la versión 1809 (incluidas la LTSC 2019, la LTSC 2021 y la 22H2). Se ocultan solos los 18 ajustes de funciones que solo existen en Windows 11 (menú contextual, Widgets, Inicio, Galería, Snap, etc.); en la 1809 / LTSC 2019 se ocultan además HAGS y el almacenamiento reservado, que esa versión no tiene. Todo lo demás funciona igual: ajustes, asistente, perfiles, Historial, Salud, Instalar, Desinstalar, Servicios y Juegos.
 - Los textos que nombraban "Windows 11" ahora dicen la versión que tenés.
 - Windows 10, después de probarlo en una 22H2: "Fondo nítido en la pantalla de inicio de sesión" vuelve a verse (esa opción existe desde Windows 10 1903), así que se ocultan exactamente 18 ajustes y no 19.

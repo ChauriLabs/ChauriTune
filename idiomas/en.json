@@ -10665,9 +10665,94 @@
   "en": "The {0} lost optimizations are now checked. Click \"Apply selected\" to recover them."
  },
  {
+  "c": "d",
+  "es": "El cuidado automático activa tres avisos (no borran ni cambian nada por su cuenta):`n`n",
+  "en": "Automatic care turns on three notices (they never delete or change anything on their own):`n`n"
+ },
+ {
+  "c": "d",
+  "es": "- Al iniciar sesión, si una actualización de Windows deshizo optimizaciones.`n",
+  "en": "- When you sign in, if a Windows update undid optimizations.`n"
+ },
+ {
+  "c": "d",
+  "es": "- Una vez por mes, cuánto espacio podés liberar y si hay programas nuevos que arrancan con Windows.`n",
+  "en": "- Once a month, how much space you can free and whether new programs start with Windows.`n"
+ },
+ {
+  "c": "d",
+  "es": "- Al iniciar sesión, si al disco de Windows le queda poco espacio.`n`n",
+  "en": "- When you sign in, if the Windows drive is running low on space.`n`n"
+ },
+ {
+  "c": "d",
+  "es": "Se apagan cuando quieras en Herramientas > Tareas automáticas. ¿Activarlo?",
+  "en": "You can turn them off anytime in Tools > Automatic tasks. Turn it on?"
+ },
+ {
+  "c": "s",
+  "es": "Cuidado automático",
+  "en": "Automatic care"
+ },
+ {
+  "c": "s",
+  "es": "Liberar memoria ahora",
+  "en": "Free memory now"
+ },
+ {
+  "c": "s",
+  "es": "Modo partida: cerrar los programas elegidos",
+  "en": "Match mode: close the chosen programs"
+ },
+ {
+  "c": "s",
+  "es": "Volver a abrir lo que cerré",
+  "en": "Reopen what I closed"
+ },
+ {
+  "c": "s",
+  "es": "Brillo de los monitores",
+  "en": "Monitor brightness"
+ },
+ {
   "c": "s",
   "es": "Salir",
   "en": "Exit"
+ },
+ {
+  "c": "s",
+  "es": "Chauri Tune · memoria lista para usar: {0}",
+  "en": "Chauri Tune · memory available: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Modo simulación: no se liberó nada.",
+  "en": "Simulation mode: nothing was freed."
+ },
+ {
+  "c": "s",
+  "es": "Se liberaron {0}. Memoria disponible: {1}.",
+  "en": "Freed {0}. Available memory: {1}."
+ },
+ {
+  "c": "s",
+  "es": "Ningún monitor permite cambiar el brillo desde Windows (en los externos hay que activar DDC/CI en su menú).",
+  "en": "No monitor allows changing brightness from Windows (on external ones, turn on DDC/CI in their menu)."
+ },
+ {
+  "c": "d",
+  "es": "Se van a cerrar: {0}.`n`nGuardá lo que tengas abierto en esos programas antes de seguir. ¿Continuar?",
+  "en": "These will be closed: {0}.`n`nSave what you have open in those programs before continuing. Continue?"
+ },
+ {
+  "c": "s",
+  "es": "Modo simulación: no se cerró nada.",
+  "en": "Simulation mode: nothing was closed."
+ },
+ {
+  "c": "s",
+  "es": "Se cerraron {0} programas. Para reabrirlos: clic derecho en este ícono > Volver a abrir lo que cerré.",
+  "en": "Closed {0} programs. To reopen them: right-click this icon > Reopen what I closed."
  },
  {
   "c": "s",
@@ -11063,11 +11148,6 @@
   "c": "s",
   "es": "Modo partida: se cerrarían {0} (modo simulación: no se cierra nada).",
   "en": "Match mode: {0} would be closed (simulation mode: nothing is closed)."
- },
- {
-  "c": "d",
-  "es": "Se van a cerrar: {0}.`n`nGuardá lo que tengas abierto en esos programas antes de seguir. ¿Continuar?",
-  "en": "These will be closed: {0}.`n`nSave what you have open in those programs before continuing. Continue?"
  },
  {
   "c": "s",
@@ -11686,8 +11766,23 @@
  },
  {
   "c": "x",
-  "es": "Marcar las optimizaciones que se perdieron",
-  "en": "Check the optimizations that were lost"
+  "es": "Las vuelve a aplicar (antes te muestra la lista para confirmar).",
+  "en": "Applies them again (it shows you the list to confirm first)."
+ },
+ {
+  "c": "x",
+  "es": "Restaurar las optimizaciones que se perdieron",
+  "en": "Restore the optimizations that were lost"
+ },
+ {
+  "c": "x",
+  "es": "Activa tres avisos automáticos que no borran ni cambian nada solos: si Windows deshizo optimizaciones, una revisión mensual de espacio y programas nuevos al inicio, y si al disco le queda poco espacio. Se apagan en Herramientas > Tareas automáticas.",
+  "en": "Turns on three automatic notices that never delete or change anything on their own: if Windows undid optimizations, a monthly check of space and new startup programs, and if the drive is running low on space. Turn them off in Tools > Automatic tasks."
+ },
+ {
+  "c": "x",
+  "es": "Activar el cuidado automático",
+  "en": "Turn on automatic care"
  },
  {
   "c": "x",
@@ -16248,11 +16343,6 @@
   "c": "s",
   "es": "Aviso de batería baja activado: Chauri Tune revisa cada 10 minutos (mientras está abierto) y avisa si un dispositivo baja del {0} %.",
   "en": "Low battery alert on: Chauri Tune checks every 10 minutes (while it is open) and alerts if a device drops below {0} %."
- },
- {
-  "c": "s",
-  "es": "Brillo de los monitores",
-  "en": "Monitor brightness"
  },
  {
   "c": "s",

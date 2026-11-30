@@ -6,7 +6,7 @@ Optimizá Windows 10 y 11 al instalarlo, o cuando lo sientas pesado, sin romper 
 
 Autor: **Chauri**. Versión 7.7. Antes se llamaba "Optimizador by Chauri".
 
-Página del proyecto y descargas: **[github.com/AgustinDelMestre/ChauriTune](https://github.com/AgustinDelMestre/ChauriTune)**. Comunidad y ayuda: **[Discord de Chauri Tune](https://discord.gg/ek6TN52VF)**.
+Página del proyecto y descargas: **[github.com/ChauriLabs/ChauriTune](https://github.com/ChauriLabs/ChauriTune)**. Comunidad y ayuda: **[Discord de Chauri Tune](https://discord.gg/ek6TN52VF)**.
 
 ## Antes de abrirlo: qué NO hace
 
@@ -20,7 +20,7 @@ Si desconfiás de ejecutar algo como administrador, hacés bien. Esto es lo más
 
 ## Cómo usarla
 
-1. Descargá el `.zip` solo de la [página oficial del proyecto](https://github.com/AgustinDelMestre/ChauriTune/releases) o del Discord. Antes de descomprimirlo: clic derecho > **Propiedades** > tildá **Desbloquear** > **Aceptar** (así Windows no te frena con avisos de "descargado de internet").
+1. Descargá el `.zip` solo de la [página oficial del proyecto](https://github.com/ChauriLabs/ChauriTune/releases) o del Discord. Antes de descomprimirlo: clic derecho > **Propiedades** > tildá **Desbloquear** > **Aceptar** (así Windows no te frena con avisos de "descargado de internet").
 2. Descomprimilo: `ChauriTune.ps1` e `Iniciar-ChauriTune.bat` tienen que quedar en la misma carpeta.
 3. Doble clic en `Iniciar-ChauriTune.bat` y aceptá el aviso de permisos de administrador.
 4. Elegí cómo usarla (se cambia cuando quieras con el botón de arriba a la derecha o con Ctrl + M):
@@ -99,7 +99,8 @@ Quitar apps preinstaladas, quitar OneDrive y las limpiezas de archivos. Están m
 - **Arranques ocultos:** servicios y tareas que instalan los programas (actualizadores de Adobe, Google, etc.) para frenarlos, con vuelta atrás.
 - **Pestaña Historial:** todos los cambios aplicados, con fecha y un botón para deshacer cada ajuste por separado (o todo junto).
 - **Pestaña Herramientas:** pausa de Windows Update de 1 a 5 semanas, limpieza de archivos temporales (%TEMP% y C:\Windows\Temp, con opción de borrar también los recientes), limpieza profunda (informes de cuelgues, restos de instaladores de drivers, registros viejos, versiones viejas de drivers, puntos de restauración viejos y Windows.old), analizador de espacio en disco con gráfico y lista de los archivos más grandes, ping / jitter / pérdida y velocidad de red, y tareas automáticas (limpieza semanal y limpieza profunda mensual, salud, actualizaciones, punto de restauración semanal, revisión mensual, aviso de disco casi lleno, tema claro de día y oscuro de noche, y aviso si Windows deshizo optimizaciones).
-- **Restos y bandeja:** busca carpetas que dejan los programas desinstalados (las manda a la papelera) y puede seguir funcionando en la bandeja del sistema.
+- **Restos y bandeja:** busca carpetas que dejan los programas desinstalados (las manda a la papelera) y puede seguir funcionando en la bandeja del sistema, con un menú rápido para liberar memoria, el modo partida y el brillo.
+- **Cuidado automático:** un botón en Mi PC activa avisos que no cambian nada solos (si Windows deshizo optimizaciones, revisión mensual y disco casi lleno), y si una actualización deshace algo, se restaura con un clic.
 - **Pestaña Respaldo:** antes de formatear guarda tus archivos, la lista de programas (reinstalables con un clic), los drivers y tu perfil de Chauri Tune, también para dejar otras PC iguales.
 - **Pestaña Salud:** chequeo de discos (SMART, desgaste, horas de uso), batería y errores de hardware, más un monitor de temperaturas en vivo con avisos.
 - **Pestaña Monitor:** procesador, memoria, placa de video, disco y red en vivo con gráficos de los últimos 60 segundos, los programas que más consumen y la red por programa. Incluye las funciones de RAMMap (vaciar memoria en espera, en espera de prioridad baja, conjuntos de trabajo y memoria modificada), un acceso directo "Liberar memoria" para el Escritorio y una limpieza automática como ISLC (mientras jugás o, si lo elegís, siempre).
@@ -130,7 +131,7 @@ Quitar apps preinstaladas, quitar OneDrive y las limpiezas de archivos. Están m
 Huella SHA-256 de `ChauriTune.ps1` (versión 7.7):
 
 ```
-e176bb9af77eab3d52a505134440e9f2f443997617cb40eb93f8868797b2837a
+0ca863167fd7254a84487a2ef860bc6217860bb15cdf35c4131b630a8f0bb167
 ```
 
 En la herramienta: pestaña **Configuración > Verificar la integridad de este script (SHA-256)**. O en PowerShell: `Get-FileHash .\ChauriTune.ps1 -Algorithm SHA256`. Si no coincide con la huella publicada por el autor, no lo ejecutes.

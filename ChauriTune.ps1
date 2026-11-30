@@ -1838,7 +1838,7 @@ $Script:AvisoVisto     = ''
 $Script:CarpetaApp     = ''
 $Script:UltimoArranque  = $null
 # Apoyo al proyecto: completá con tus enlaces reales (solo https). Si quedan vacíos, la sección no se muestra.
-$Script:LinkProyecto    = 'https://github.com/AgustinDelMestre/ChauriTune'
+$Script:LinkProyecto    = 'https://github.com/ChauriLabs/ChauriTune'
 # Servidor de Discord de la comunidad (versiones nuevas, ayuda, ideas y la beta). Vacío = no se muestra el botón.
 $Script:LinkComunidad   = 'https://discord.gg/ek6TN52VF'
 # Cafecito cobra con Mercado Pago (Argentina); Ko-fi con PayPal (cualquier país). La versión en inglés muestra solo Ko-fi.
@@ -13019,6 +13019,34 @@ function Marcar-Perdidas {
     Registrar ('Quedaron marcadas las {0} optimizaciones que se perdieron. Tocá "Aplicar seleccionados" para recuperarlas.' -f $ids.Count) 'INFO'
 }
 
+# Un clic: marca las que se perdieron y las vuelve a aplicar (Ejecutar-Ajustes muestra la lista y pide confirmación).
+function Restaurar-Perdidas {
+    if (@($Script:Perdidas).Count -eq 0) { return }
+    Marcar-Perdidas
+    if ($Script:Modo -eq 'simple') { Ejecutar-Ajustes $false -Directo } else { Ejecutar-Ajustes $false }
+}
+
+# --- Cuidado automático: tres avisos que no cambian nada por su cuenta, con un solo botón ---
+$Script:TareasCuidado = @('ChkProgRevision', 'ChkProgMensual', 'ChkProgDisco')
+function Estado-Cuidado {
+    $faltan = @($Script:TareasCuidado | Where-Object { $Script:Ctl[$_].IsChecked -ne $true })
+    $Script:Ctl.BtnCuidado.Visibility = $(if ($faltan.Count -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed })
+}
+function Activar-Cuidado {
+    $msg = "El cuidado automático activa tres avisos (no borran ni cambian nada por su cuenta):`n`n" +
+           "- Al iniciar sesión, si una actualización de Windows deshizo optimizaciones.`n" +
+           "- Una vez por mes, cuánto espacio podés liberar y si hay programas nuevos que arrancan con Windows.`n" +
+           "- Al iniciar sesión, si al disco de Windows le queda poco espacio.`n`n" +
+           "Se apagan cuando quieras en Herramientas > Tareas automáticas. ¿Activarlo?"
+    if (-not (Confirmar $msg)) { return }
+    foreach ($cb in $Script:TareasCuidado) { $Script:Ctl[$cb].IsChecked = $true }
+    Correr-Tarea 'Cuidado automático' {
+        Guardar-Programadas
+        if (-not $Script:Simulacion) { try { Cargar-Programadas (Tareas-Carpeta) } catch { } }
+        Estado-Cuidado
+    }
+}
+
 # =====================================================================
 #  ÍCONO EN LA BANDEJA DEL SISTEMA
 # =====================================================================
@@ -13039,13 +13067,79 @@ function Crear-Bandeja {
     $ni.Text = 'Chauri Tune'
     $menu = New-Object System.Windows.Forms.ContextMenuStrip
     $abrir = $menu.Items.Add('Abrir Chauri Tune')
+    $abrir.Font = [System.Drawing.Font]::new($abrir.Font, [System.Drawing.FontStyle]::Bold)
     $abrir.Add_Click({ Mostrar-Ventana })
+    [void]$menu.Items.Add('-')
+    $mem = $menu.Items.Add('Liberar memoria ahora')
+    $mem.Add_Click({ Bandeja-LiberarMemoria })
+    $partida = $menu.Items.Add('Modo partida: cerrar los programas elegidos')
+    $partida.Add_Click({ Bandeja-Partida })
+    $volver = $menu.Items.Add('Volver a abrir lo que cerré')
+    $volver.Add_Click({ try { Volver-ModoPartida } catch { } })
+    $brillo = [System.Windows.Forms.ToolStripMenuItem]::new('Brillo de los monitores')
+    foreach ($v in 25, 50, 75, 100) {
+        $it = $brillo.DropDownItems.Add(('{0} %' -f $v))
+        $it.Tag = $v
+        $it.Add_Click({ param($s, $e) Bandeja-Brillo ([int]$s.Tag) })
+    }
+    [void]$menu.Items.Add($brillo)
+    [void]$menu.Items.Add('-')
+    $Script:BandejaVolver = $volver
+    $Script:BandejaPartida = $partida
+    $menu.Add_Opening({ try { $Script:BandejaVolver.Enabled = (@($Script:PartidaCerrados).Count -gt 0); $Script:BandejaPartida.Enabled = (@($Script:PartidaMarcados).Count -gt 0) } catch { } })
     $salir = $menu.Items.Add('Salir')
     $salir.Add_Click({ $Script:Saliendo = $true; $Script:Ventana.Close() })
     $ni.ContextMenuStrip = $menu
     $ni.Add_DoubleClick({ Mostrar-Ventana })
+    # Al pasar el mouse: memoria libre (el texto de la bandeja admite hasta 63 caracteres).
+    $ni.Add_MouseMove({ try { Asegurar-Recursos; $m = [Nativo.Recursos]::Memoria(); $Script:Bandeja.Text = ('Chauri Tune · memoria lista para usar: {0}' -f (Texto-Bytes $m[1])) } catch { } })
     $ni.Visible = $true
     $Script:Bandeja = $ni
+}
+
+function Bandeja-LiberarMemoria {
+    try {
+        Asegurar-Recursos
+        $antes = [Nativo.Recursos]::Memoria()
+        Vaciar-Memoria 4
+        Vaciar-Memoria 5
+        $despues = [Nativo.Recursos]::Memoria()
+        $lib = [math]::Max([double]0, $despues[1] - $antes[1])
+        $txt = $(if ($Script:Simulacion) { 'Modo simulación: no se liberó nada.' } else { ('Se liberaron {0}. Memoria disponible: {1}.' -f (Texto-Bytes $lib), (Texto-Bytes $despues[1])) })
+        $Script:Bandeja.ShowBalloonTip(4000, 'Liberar memoria', $txt, [System.Windows.Forms.ToolTipIcon]::Info)
+    } catch { }
+}
+
+function Bandeja-Brillo {
+    param([int]$Valor)
+    $n = 0
+    try {
+        Asegurar-Recursos
+        $mons = @([Nativo.Brillo]::Detectar())
+        for ($i = 0; $i -lt $mons.Count; $i++) {
+            $p = $mons[$i] -split '\|'
+            if ([int]$p[3] -lt 0) { continue }
+            $v = [int][math]::Round([int]$p[1] + ([int]$p[3] - [int]$p[1]) * $Valor / 100)
+            if ([Nativo.Brillo]::Poner($i, $v)) { $n++ }
+        }
+    } catch { }
+    try {
+        if (Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness -ErrorAction Stop | Select-Object -First 1) {
+            Invoke-CimMethod -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -MethodName WmiSetBrightness -Arguments @{ Timeout = [uint32]1; Brightness = [byte]$Valor } -ErrorAction Stop | Out-Null
+            $n++
+        }
+    } catch { }
+    if ($n -eq 0) { $Script:Bandeja.ShowBalloonTip(5000, 'Brillo de los monitores', 'Ningún monitor permite cambiar el brillo desde Windows (en los externos hay que activar DDC/CI en su menú).', [System.Windows.Forms.ToolTipIcon]::Info) }
+}
+
+function Bandeja-Partida {
+    $lista = @($Script:PartidaMarcados)
+    if ($lista.Count -eq 0) { Mostrar-Ventana; return }
+    $r = [System.Windows.Forms.MessageBox]::Show(("Se van a cerrar: {0}.`n`nGuardá lo que tengas abierto en esos programas antes de seguir. ¿Continuar?" -f ($lista -join ', ')), 'Modo partida', [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
+    if ($r -ne [System.Windows.Forms.DialogResult]::Yes) { return }
+    Iniciar-ModoPartida -Lista $lista -Confirmado
+    $n = @($Script:PartidaCerrados).Count
+    $Script:Bandeja.ShowBalloonTip(5000, 'Modo partida', $(if ($Script:Simulacion) { 'Modo simulación: no se cerró nada.' } else { ('Se cerraron {0} programas. Para reabrirlos: clic derecho en este ícono > Volver a abrir lo que cerré.' -f $n) }), [System.Windows.Forms.ToolTipIcon]::Info)
 }
 
 function Mostrar-Globo {
@@ -14009,10 +14103,11 @@ function Armar-ListaPartida {
 }
 
 function Iniciar-ModoPartida {
-    $marcados = @($Script:Ctl.PanelPartida.Children | Where-Object { $_ -is [System.Windows.Controls.CheckBox] -and $_.IsChecked } | ForEach-Object { [string]$_.Tag })
+    param([string[]]$Lista, [switch]$Confirmado)   # desde la bandeja: la lista guardada y ya confirmada
+    $marcados = $(if ($Lista) { @($Lista) } else { @($Script:Ctl.PanelPartida.Children | Where-Object { $_ -is [System.Windows.Controls.CheckBox] -and $_.IsChecked } | ForEach-Object { [string]$_.Tag }) })
     if ($marcados.Count -eq 0) { Aviso 'Marcá al menos un programa para cerrar.'; return }
     if ($Script:Simulacion) { Registrar ('Modo partida: se cerrarían {0} (modo simulación: no se cierra nada).' -f ($marcados -join ', ')) 'SIM'; return }
-    if (-not (Confirmar ("Se van a cerrar: {0}.`n`nGuardá lo que tengas abierto en esos programas antes de seguir. ¿Continuar?" -f ($marcados -join ', ')))) { return }
+    if (-not $Confirmado -and -not (Confirmar ("Se van a cerrar: {0}.`n`nGuardá lo que tengas abierto en esos programas antes de seguir. ¿Continuar?" -f ($marcados -join ', ')))) { return }
     $cerrados = [System.Collections.ArrayList]::new()
     $vistos = @{}
     foreach ($p in @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $marcados -contains ([string]$_.ProcessName).ToLower() })) {
@@ -14037,9 +14132,9 @@ function Iniciar-ModoPartida {
     Start-Sleep -Milliseconds 800
     $despues = [Nativo.Recursos]::Memoria()
     $Script:PartidaCerrados = @($cerrados)
-    $Script:Ctl.BtnPartidaVolver.IsEnabled = ($cerrados.Count -gt 0)
+    try { $Script:Ctl.BtnPartidaVolver.IsEnabled = ($cerrados.Count -gt 0) } catch { }
     Registrar ('Modo partida: se cerraron {0} programas y se liberaron {1} de memoria. Cuando termines, tocá "Volver a abrir lo que cerré".' -f $cerrados.Count, (Texto-Bytes ([math]::Max([double]0, [double]$despues[1] - [double]$antes[1])))) 'OK'
-    Armar-ListaPartida
+    try { Armar-ListaPartida } catch { }
 }
 
 function Volver-ModoPartida {
@@ -14052,7 +14147,7 @@ function Volver-ModoPartida {
         try { Start-Process -FilePath (Join-Path $env:windir 'explorer.exe') -ArgumentList ('"{0}"' -f $c.Ruta); $n++ } catch { }
     }
     $Script:PartidaCerrados = @()
-    $Script:Ctl.BtnPartidaVolver.IsEnabled = $false
+    try { $Script:Ctl.BtnPartidaVolver.IsEnabled = $false } catch { }
     Registrar ('Modo partida: se volvieron a abrir {0} programas.' -f $n) 'OK'
 }
 
@@ -15323,7 +15418,10 @@ $xaml = @'
             <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,14">
               <StackPanel>
                 <TextBlock x:Name="TxtEstadoMiPc" TextWrapping="Wrap" FontWeight="SemiBold">Revisando el estado actual de tu Windows...</TextBlock>
-                <Button x:Name="BtnMarcarPerdidas" Style="{StaticResource Boton}" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed">Marcar las optimizaciones que se perdieron</Button>
+                <WrapPanel>
+                  <Button x:Name="BtnMarcarPerdidas" Style="{StaticResource Boton}" HorizontalAlignment="Left" Margin="0,8,10,0" Visibility="Collapsed" ToolTip="Las vuelve a aplicar (antes te muestra la lista para confirmar).">Restaurar las optimizaciones que se perdieron</Button>
+                  <Button x:Name="BtnCuidado" Style="{StaticResource BotonGris}" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed" ToolTip="Activa tres avisos automáticos que no borran ni cambian nada solos: si Windows deshizo optimizaciones, una revisión mensual de espacio y programas nuevos al inicio, y si al disco le queda poco espacio. Se apagan en Herramientas > Tareas automáticas.">Activar el cuidado automático</Button>
+                </WrapPanel>
               </StackPanel>
             </Border>
             <Border x:Name="BrdUltima" Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,14" Visibility="Collapsed">
@@ -20437,7 +20535,8 @@ function Conectar-Eventos {
     $c.BtnRedPing.Add_Click({ Correr-Tarea 'Ping y pérdida' { Medir-Ping } })
     $c.BtnRedVelocidad.Add_Click({ Correr-Tarea 'Prueba de velocidad' { Prueba-Velocidad } })
     $c.BtnProgGuardar.Add_Click({ Correr-Tarea 'Tareas automáticas' { Guardar-Programadas } })
-    $c.BtnMarcarPerdidas.Add_Click({ Marcar-Perdidas })
+    $c.BtnMarcarPerdidas.Add_Click({ Restaurar-Perdidas })
+    $c.BtnCuidado.Add_Click({ Activar-Cuidado })
 
     # --- Instalar ---
     $c.BtnInstalar.Add_Click({
@@ -20693,7 +20792,7 @@ try {
                    'PanelAcc', 'PanelGuias', 'BtnIrGuia', 'BtnGuiaGenerar', 'BtnGuiaGuardar', 'BtnGuiaCopiar', 'TxtGuia', 'BtnGuiaPdf', 'BtnGuiaTexto', 'SvGuia', 'PanelGuia', 'TabAjustes', 'TabGuia',
                    'BtnJuegoElegir', 'TxtJuegoRuta', 'ChkJuegoGpu', 'ChkJuegoFso', 'ChkJuegoPrioridad', 'BtnJuegoAplicar', 'BtnJuegoQuitar', 'BtnJuegoListar', 'TxtJuegosLista', 'BtnDesmarcar', 'BtnDesBloat', 'BtnDesAv', 'BtnDesSinUso', 'BtnDesMasUso', 'CmbDesDias', 'BtnOcultosBuscar', 'BtnOcultosAplicar', 'BtnOcultosRestaurar', 'PanelOcultos', 'BtnDesWinget', 'BtnDesForzar', 'BtnDesOrdNombre', 'BtnDesOrdTamano', 'BtnDesOrdFecha', 'BtnRestosBuscar', 'BtnRestosBorrar', 'PanelRestos', 'BtnEspacioAnalizar', 'BtnEspacioSubir', 'BtnEspacioElegir', 'BtnEspacioAbrir', 'TxtEspacioRuta', 'TxtEspacioInfo', 'PanelEspacio', 'BtnEspacioGrandes', 'ChkLimVolcados', 'ChkLimInstDrivers', 'ChkLimRegistros', 'ChkLimDriversViejos', 'ChkLimPuntos', 'ChkLimWindowsViejo', 'BtnLimMedir', 'BtnLimLimpiar', 'BtnLimDescargas', 'TxtLimResumen',
                    'ChkTempUsuario', 'ChkTempWindows', 'ChkTempTodo', 'BtnTempMedir', 'BtnTempLimpiar', 'BtnTempAbrir', 'BtnAppsOptimizar', 'BtnAppsDeshacer', 'BtnAppsMedir', 'BtnAppsActualizar', 'BtnAppsTodas', 'BtnAppsNav', 'BtnAppsCom', 'BtnAppsJuegos', 'BtnAppsMulti', 'BtnAppsTrabajo', 'BtnAppsOrdUso', 'BtnAppsOrdNombre', 'BtnAppsOrdCache', 'PanelMisApps', 'TxtAppsResumen',
-                   'BtnRedPing', 'BtnRedVelocidad', 'TxtRed', 'ChkProgLimpieza', 'ChkProgSalud', 'ChkProgActualizar', 'ChkProgRevision', 'ChkProgMensual', 'ChkProgPunto', 'ChkProgLimpiezaProf', 'ChkProgDisco', 'ChkProgTema', 'BtnProgGuardar', 'BtnMarcarPerdidas', 'TxtDesBuscar', 'BtnDesDesinstalar', 'BtnDesActualizar', 'BtnDesTodos', 'BtnDesProgramas', 'BtnDesJuegos', 'BtnDesTienda', 'LstDes', 'TxtDesDetalle',
+                   'BtnRedPing', 'BtnRedVelocidad', 'TxtRed', 'ChkProgLimpieza', 'ChkProgSalud', 'ChkProgActualizar', 'ChkProgRevision', 'ChkProgMensual', 'ChkProgPunto', 'ChkProgLimpiezaProf', 'ChkProgDisco', 'ChkProgTema', 'BtnProgGuardar', 'BtnMarcarPerdidas', 'BtnCuidado', 'TxtDesBuscar', 'BtnDesDesinstalar', 'BtnDesActualizar', 'BtnDesTodos', 'BtnDesProgramas', 'BtnDesJuegos', 'BtnDesTienda', 'LstDes', 'TxtDesDetalle',
                    'TxtMonCpu', 'TxtMonCpuDet', 'CnvMonCpu', 'TxtMonRam', 'TxtMonRamDet', 'CnvMonRam', 'TxtMonGpu', 'TxtMonGpuDet', 'CnvMonGpu', 'TxtMonDisco', 'TxtMonDiscoDet', 'CnvMonDisco', 'TxtMonRed', 'TxtMonRedDet', 'CnvMonRed', 'BtnMonPausa', 'TxtMonEstado', 'GrdMonMemoria', 'TxtMemUso', 'TxtMemMod', 'TxtMemEspera', 'TxtMemLibre', 'BtnMemEspera', 'BtnMemEsperaBaja', 'BtnMemConjuntos', 'BtnMemModificada', 'BtnMemAcceso', 'PanelPartida', 'BtnPartidaIniciar', 'BtnPartidaVolver', 'BtnPartidaLista', 'BtnBrilloDetectar', 'PanelBrillo', 'BtnBatRevisar', 'ChkBatAviso', 'ChkBatTarea', 'TxtBatLimite', 'PanelBaterias', 'ChkMemAuto', 'ChkMemSinJuego', 'ChkMemTarea', 'TxtMemRecom', 'BtnMemRecom', 'TxtMemAutoLibre', 'TxtMemAutoEspera', 'RbMonCpu', 'RbMonRam', 'RbMonIo', 'TxtMonProcesos', 'TxtMonRedProg',
                    'BtnSalud', 'BtnBateria', 'BtnCopiarSalud', 'TxtSalud', 'PanelSalud', 'BtnSaludTexto', 'BtnMonIniciar', 'BtnMonDetener', 'TxtLimCpu', 'TxtLimGpu', 'TxtMonitor',
                    'BtnRespElegir', 'TxtRespDestino', 'BtnRespTodo', 'ChkRespEscritorio', 'ChkRespDocumentos', 'ChkRespDescargas', 'ChkRespImagenes', 'ChkRespMusica',
@@ -20775,6 +20874,7 @@ try {
     $tarCarpeta = $null
     try { $tarCarpeta = Tareas-Carpeta; $Script:TareasArranque = $tarCarpeta } catch { }
     try { Cargar-Programadas $tarCarpeta } catch { }
+    try { Estado-Cuidado } catch { }
     try { Estado-Vigia $tarCarpeta } catch { }
     Actualizar-Contador
     Actualizar-EstadoPm
