@@ -1,0 +1,5 @@
+# Los scripts se guardan tal cual (UTF-8 con BOM y CRLF): si Git los convierte, cambia la huella SHA-256
+# publicada y PowerShell 5.1 puede romper los acentos.
+*.ps1 -text
+*.bat -text
+*.md  -text
