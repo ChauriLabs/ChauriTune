@@ -1834,6 +1834,7 @@ $Script:CfgAsistente    = $null
 $Script:AccesoOfrecido  = $false
 $Script:AccesoConId    = $false
 $Script:AperturaRapida = $false
+$Script:AlCerrar       = ''   # al cerrar la ventana: '' = preguntar, 'bandeja' = quedar junto al reloj, 'salir'
 $Script:AvisoVisto     = ''
 $Script:CarpetaApp     = ''
 $Script:UltimoArranque  = $null
@@ -2558,6 +2559,7 @@ function Cargar-Config {
             if ($c.AccesoOfrecido) { $Script:AccesoOfrecido = $true }
             if ($c.AccesoConId) { $Script:AccesoConId = $true }
             if ($c.AperturaRapida) { $Script:AperturaRapida = $true }
+            if (@('bandeja', 'salir') -contains [string]$c.AlCerrar) { $Script:AlCerrar = [string]$c.AlCerrar }
             if ($c.AvisoVisto) { $Script:AvisoVisto = [string]$c.AvisoVisto }
             if ($c.CarpetaApp) { $Script:CarpetaApp = [string]$c.CarpetaApp }
             if ($c.AccesoMemoria) { $Script:AccesoMemoria = $true }
@@ -2607,6 +2609,7 @@ function Guardar-Config {
         if ($Script:AccesoOfrecido) { $o.AccesoOfrecido = $true }
         if ($Script:AccesoConId) { $o.AccesoConId = $true }
         if ($Script:AperturaRapida) { $o.AperturaRapida = $true }
+        if ($Script:AlCerrar) { $o.AlCerrar = $Script:AlCerrar }
         if ($Script:AvisoVisto) { $o.AvisoVisto = $Script:AvisoVisto }
         if ($Script:CarpetaApp) { $o.CarpetaApp = $Script:CarpetaApp }
         if ($Script:AccesoMemoria) { $o.AccesoMemoria = $true }
@@ -13063,7 +13066,8 @@ function Crear-Bandeja {
     if ($Script:Bandeja) { return }
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $ni = New-Object System.Windows.Forms.NotifyIcon
-    try { $ni.Icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Get-Process -Id $PID).Path) } catch { $ni.Icon = [System.Drawing.SystemIcons]::Application }
+    try { $ni.Icon = [System.Drawing.Icon]::new((Crear-IconoPropio), [System.Windows.Forms.SystemInformation]::SmallIconSize) }
+    catch { try { $ni.Icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Get-Process -Id $PID).Path) } catch { $ni.Icon = [System.Drawing.SystemIcons]::Application } }
     $ni.Text = 'Chauri Tune'
     $menu = New-Object System.Windows.Forms.ContextMenuStrip
     $abrir = $menu.Items.Add('Abrir Chauri Tune')
@@ -16224,6 +16228,15 @@ $xaml = @'
               <Button x:Name="BtnFeat" Style="{StaticResource Boton}" HorizontalAlignment="Left" Margin="0,6,0,0">Activar características seleccionadas</Button>
               <TextBlock Text="Reparaciones y accesos directos" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
               <StackPanel x:Name="PanelFix"/>
+              <TextBlock Text="Al cerrar la ventana" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
+              <StackPanel Orientation="Horizontal">
+                <ComboBox x:Name="CmbAlCerrar" Width="300" HorizontalAlignment="Left">
+                  <ComboBoxItem>Preguntar cada vez</ComboBoxItem>
+                  <ComboBoxItem>Dejar Chauri Tune junto al reloj</ComboBoxItem>
+                  <ComboBoxItem>Salir del programa</ComboBoxItem>
+                </ComboBox>
+                <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{DynamicResource BrTextoSuave}">Junto al reloj queda un ícono con accesos rápidos (liberar memoria, modo partida y brillo).</TextBlock>
+              </StackPanel>
               <TextBlock Text="Ayuda y diagnóstico" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
               <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource BrTextoSuave}" Margin="0,0,0,8">Si algo no funcionó como esperabas, el informe junta en un .zip del Escritorio el registro de actividad, el estado de cada ajuste y los datos de tu equipo, para que quien te ayude vea qué pasó. La autoprueba recorre toda la herramienta en modo simulación (sin cambiar nada) y deja un resumen.</TextBlock>
               <WrapPanel>
@@ -20537,6 +20550,11 @@ function Conectar-Eventos {
     $c.BtnProgGuardar.Add_Click({ Correr-Tarea 'Tareas automáticas' { Guardar-Programadas } })
     $c.BtnMarcarPerdidas.Add_Click({ Restaurar-Perdidas })
     $c.BtnCuidado.Add_Click({ Activar-Cuidado })
+    $c.CmbAlCerrar.SelectedIndex = $(switch ($Script:AlCerrar) { 'bandeja' { 1 } 'salir' { 2 } default { 0 } })
+    $c.CmbAlCerrar.Add_SelectionChanged({
+        $Script:AlCerrar = @('', 'bandeja', 'salir')[[math]::Max(0, $Script:Ctl.CmbAlCerrar.SelectedIndex)]
+        Guardar-Config
+    })
 
     # --- Instalar ---
     $c.BtnInstalar.Add_Click({
@@ -20604,17 +20622,29 @@ function Conectar-Eventos {
             Aviso 'Hay una tarea en curso. Esperá a que termine para cerrar la ventana.'
             return
         }
-        Guardar-Config
-        try { Detener-MonitorRecursos } catch { }
-        if (-not $Script:Saliendo -and ($Script:MonTimer -or $Script:AutoTimer -or $Script:MemAutoTimer -or $Script:BatTimer)) {
-            if (Confirmar "El monitor de temperaturas o el modo juego automático están activos.`n`n¿Querés que Chauri Tune siga funcionando en la bandeja del sistema (junto al reloj)? Para cerrarlo del todo: clic derecho en su ícono > Salir.") {
+        if (-not $Script:Saliendo) {
+            $modo = $Script:AlCerrar
+            if (-not $modo) {
+                $activos = $(if ($Script:MonTimer -or $Script:AutoTimer -or $Script:MemAutoTimer -or $Script:BatTimer) { "`n`nAhora tenés funciones activas (monitor de temperaturas, modo juego automático, memoria o batería): junto al reloj siguen andando; si salís, se apagan." } else { '' })
+                $r = Dialogo ("¿Querés salir de Chauri Tune o dejarlo junto al reloj?`n`nJunto al reloj queda su ícono, casi sin usar recursos, con accesos rápidos: liberar memoria, modo partida y brillo de los monitores. Doble clic en el ícono vuelve a abrir la ventana." + $activos + "`n`nPara que no pregunte más, elegilo en Configuración > Al cerrar la ventana.") 'Chauri Tune' 'Pregunta' @('Dejar junto al reloj', 'Salir', 'Cancelar') -Cancelar 2
+                if ($r -ne 0 -and $r -ne 1) { $e.Cancel = $true; return }
+                $modo = $(if ($r -eq 0) { 'bandeja' } else { 'salir' })
+            }
+            if ($modo -eq 'bandeja') {
                 $e.Cancel = $true
+                Guardar-Config
+                try { Detener-MonitorRecursos } catch { }
                 Crear-Bandeja
                 $Script:Ventana.Hide()
-                try { $Script:Bandeja.ShowBalloonTip(5000, 'Chauri Tune', 'Sigo funcionando acá. Doble clic en el ícono para abrirme.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
+                if (-not $Script:GloboBandejaVisto) {
+                    $Script:GloboBandejaVisto = $true
+                    try { $Script:Bandeja.ShowBalloonTip(5000, 'Chauri Tune', 'Sigo acá, junto al reloj. Clic derecho: accesos rápidos. Doble clic: abrir la ventana.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
+                }
                 return
             }
         }
+        Guardar-Config
+        try { Detener-MonitorRecursos } catch { }
         try { if ($Script:MonTimer) { $Script:MonTimer.Stop() } } catch { }
         try { if ($Script:AutoTimer) { $Script:AutoTimer.Stop() }; Restaurar-PlanAuto } catch { }
         try { Detener-MemAuto } catch { }
@@ -20792,7 +20822,7 @@ try {
                    'PanelAcc', 'PanelGuias', 'BtnIrGuia', 'BtnGuiaGenerar', 'BtnGuiaGuardar', 'BtnGuiaCopiar', 'TxtGuia', 'BtnGuiaPdf', 'BtnGuiaTexto', 'SvGuia', 'PanelGuia', 'TabAjustes', 'TabGuia',
                    'BtnJuegoElegir', 'TxtJuegoRuta', 'ChkJuegoGpu', 'ChkJuegoFso', 'ChkJuegoPrioridad', 'BtnJuegoAplicar', 'BtnJuegoQuitar', 'BtnJuegoListar', 'TxtJuegosLista', 'BtnDesmarcar', 'BtnDesBloat', 'BtnDesAv', 'BtnDesSinUso', 'BtnDesMasUso', 'CmbDesDias', 'BtnOcultosBuscar', 'BtnOcultosAplicar', 'BtnOcultosRestaurar', 'PanelOcultos', 'BtnDesWinget', 'BtnDesForzar', 'BtnDesOrdNombre', 'BtnDesOrdTamano', 'BtnDesOrdFecha', 'BtnRestosBuscar', 'BtnRestosBorrar', 'PanelRestos', 'BtnEspacioAnalizar', 'BtnEspacioSubir', 'BtnEspacioElegir', 'BtnEspacioAbrir', 'TxtEspacioRuta', 'TxtEspacioInfo', 'PanelEspacio', 'BtnEspacioGrandes', 'ChkLimVolcados', 'ChkLimInstDrivers', 'ChkLimRegistros', 'ChkLimDriversViejos', 'ChkLimPuntos', 'ChkLimWindowsViejo', 'BtnLimMedir', 'BtnLimLimpiar', 'BtnLimDescargas', 'TxtLimResumen',
                    'ChkTempUsuario', 'ChkTempWindows', 'ChkTempTodo', 'BtnTempMedir', 'BtnTempLimpiar', 'BtnTempAbrir', 'BtnAppsOptimizar', 'BtnAppsDeshacer', 'BtnAppsMedir', 'BtnAppsActualizar', 'BtnAppsTodas', 'BtnAppsNav', 'BtnAppsCom', 'BtnAppsJuegos', 'BtnAppsMulti', 'BtnAppsTrabajo', 'BtnAppsOrdUso', 'BtnAppsOrdNombre', 'BtnAppsOrdCache', 'PanelMisApps', 'TxtAppsResumen',
-                   'BtnRedPing', 'BtnRedVelocidad', 'TxtRed', 'ChkProgLimpieza', 'ChkProgSalud', 'ChkProgActualizar', 'ChkProgRevision', 'ChkProgMensual', 'ChkProgPunto', 'ChkProgLimpiezaProf', 'ChkProgDisco', 'ChkProgTema', 'BtnProgGuardar', 'BtnMarcarPerdidas', 'BtnCuidado', 'TxtDesBuscar', 'BtnDesDesinstalar', 'BtnDesActualizar', 'BtnDesTodos', 'BtnDesProgramas', 'BtnDesJuegos', 'BtnDesTienda', 'LstDes', 'TxtDesDetalle',
+                   'BtnRedPing', 'BtnRedVelocidad', 'TxtRed', 'ChkProgLimpieza', 'ChkProgSalud', 'ChkProgActualizar', 'ChkProgRevision', 'ChkProgMensual', 'ChkProgPunto', 'ChkProgLimpiezaProf', 'ChkProgDisco', 'ChkProgTema', 'BtnProgGuardar', 'BtnMarcarPerdidas', 'BtnCuidado', 'CmbAlCerrar', 'TxtDesBuscar', 'BtnDesDesinstalar', 'BtnDesActualizar', 'BtnDesTodos', 'BtnDesProgramas', 'BtnDesJuegos', 'BtnDesTienda', 'LstDes', 'TxtDesDetalle',
                    'TxtMonCpu', 'TxtMonCpuDet', 'CnvMonCpu', 'TxtMonRam', 'TxtMonRamDet', 'CnvMonRam', 'TxtMonGpu', 'TxtMonGpuDet', 'CnvMonGpu', 'TxtMonDisco', 'TxtMonDiscoDet', 'CnvMonDisco', 'TxtMonRed', 'TxtMonRedDet', 'CnvMonRed', 'BtnMonPausa', 'TxtMonEstado', 'GrdMonMemoria', 'TxtMemUso', 'TxtMemMod', 'TxtMemEspera', 'TxtMemLibre', 'BtnMemEspera', 'BtnMemEsperaBaja', 'BtnMemConjuntos', 'BtnMemModificada', 'BtnMemAcceso', 'PanelPartida', 'BtnPartidaIniciar', 'BtnPartidaVolver', 'BtnPartidaLista', 'BtnBrilloDetectar', 'PanelBrillo', 'BtnBatRevisar', 'ChkBatAviso', 'ChkBatTarea', 'TxtBatLimite', 'PanelBaterias', 'ChkMemAuto', 'ChkMemSinJuego', 'ChkMemTarea', 'TxtMemRecom', 'BtnMemRecom', 'TxtMemAutoLibre', 'TxtMemAutoEspera', 'RbMonCpu', 'RbMonRam', 'RbMonIo', 'TxtMonProcesos', 'TxtMonRedProg',
                    'BtnSalud', 'BtnBateria', 'BtnCopiarSalud', 'TxtSalud', 'PanelSalud', 'BtnSaludTexto', 'BtnMonIniciar', 'BtnMonDetener', 'TxtLimCpu', 'TxtLimGpu', 'TxtMonitor',
                    'BtnRespElegir', 'TxtRespDestino', 'BtnRespTodo', 'ChkRespEscritorio', 'ChkRespDocumentos', 'ChkRespDescargas', 'ChkRespImagenes', 'ChkRespMusica',

@@ -13681,6 +13681,31 @@
  },
  {
   "c": "x",
+  "es": "Al cerrar la ventana",
+  "en": "When closing the window"
+ },
+ {
+  "c": "x",
+  "es": "Preguntar cada vez",
+  "en": "Ask every time"
+ },
+ {
+  "c": "x",
+  "es": "Dejar Chauri Tune junto al reloj",
+  "en": "Keep Chauri Tune next to the clock"
+ },
+ {
+  "c": "x",
+  "es": "Salir del programa",
+  "en": "Exit the program"
+ },
+ {
+  "c": "x",
+  "es": "Junto al reloj queda un ícono con accesos rápidos (liberar memoria, modo partida y brillo).",
+  "en": "An icon stays next to the clock with quick actions (free memory, match mode and brightness)."
+ },
+ {
+  "c": "x",
   "es": "Ayuda y diagnóstico",
   "en": "Help and diagnostics"
  },
@@ -16586,13 +16611,28 @@
  },
  {
   "c": "d",
-  "es": "El monitor de temperaturas o el modo juego automático están activos.`n`n¿Querés que Chauri Tune siga funcionando en la bandeja del sistema (junto al reloj)? Para cerrarlo del todo: clic derecho en su ícono > Salir.",
-  "en": "The temperature monitor or automatic game mode is active.`n`nDo you want Chauri Tune to keep running in the system tray (next to the clock)? To close it completely: right-click its icon > Exit."
+  "es": "`n`nAhora tenés funciones activas (monitor de temperaturas, modo juego automático, memoria o batería): junto al reloj siguen andando; si salís, se apagan.",
+  "en": "`n`nYou have features running right now (temperature monitor, automatic game mode, memory or battery): next to the clock they keep running; if you exit, they stop."
+ },
+ {
+  "c": "d",
+  "es": "¿Querés salir de Chauri Tune o dejarlo junto al reloj?`n`nJunto al reloj queda su ícono, casi sin usar recursos, con accesos rápidos: liberar memoria, modo partida y brillo de los monitores. Doble clic en el ícono vuelve a abrir la ventana.",
+  "en": "Do you want to exit Chauri Tune or keep it next to the clock?`n`nIts icon stays next to the clock, using almost no resources, with quick actions: free memory, match mode and monitor brightness. Double-click the icon to open the window again."
+ },
+ {
+  "c": "d",
+  "es": "`n`nPara que no pregunte más, elegilo en Configuración > Al cerrar la ventana.",
+  "en": "`n`nTo stop being asked, choose it in Settings > When closing the window."
  },
  {
   "c": "s",
-  "es": "Sigo funcionando acá. Doble clic en el ícono para abrirme.",
-  "en": "I keep running here. Double-click the icon to open me."
+  "es": "Dejar junto al reloj",
+  "en": "Keep next to the clock"
+ },
+ {
+  "c": "s",
+  "es": "Sigo acá, junto al reloj. Clic derecho: accesos rápidos. Doble clic: abrir la ventana.",
+  "en": "I'm still here, next to the clock. Right-click: quick actions. Double-click: open the window."
  },
  {
   "c": "s",
