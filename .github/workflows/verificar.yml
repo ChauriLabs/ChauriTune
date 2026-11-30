@@ -1,0 +1,22 @@
+name: Verificar
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verificar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificaciones en Windows PowerShell 5.1
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -STA -File tests\Verificar.ps1
+      - name: Análisis estático (PSScriptAnalyzer, solo errores)
+        shell: powershell
+        continue-on-error: true
+        run: |
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          $r = Invoke-ScriptAnalyzer -Path .\ChauriTune.ps1 -Severity Error
+          $r | Format-Table -AutoSize
+          if ($r) { exit 1 }
