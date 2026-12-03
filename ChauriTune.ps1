@@ -43,7 +43,7 @@
 #>
 #Requires -Version 5.1
 param(
-    [switch]$Relanzado, [switch]$DeshacerTodo, [switch]$Autoprueba, [string]$Tarea = '', [switch]$LiberarMemoria, [switch]$VigilarMemoria, [switch]$VigilarBateria,
+    [switch]$Relanzado, [switch]$DeshacerTodo, [switch]$Autoprueba, [string]$Tarea = '', [switch]$LiberarMemoria, [switch]$VigilarMemoria, [switch]$VigilarBateria, [switch]$VerPerdidas,
     # Línea de comandos (sin ventana): ver -Ayuda
     [string]$Perfil = '', [string]$Ids = '', [string]$Excluir = '',
     [switch]$Aplicar, [switch]$SinPunto, [switch]$Listar, [switch]$DeshacerUltima, [switch]$Ayuda, [switch]$Pausar
@@ -71,7 +71,12 @@ if (-not $esAdmin -or $PSVersionTable.PSEdition -eq 'Core' -or [Threading.Thread
     foreach ($kv in $PSBoundParameters.GetEnumerator()) {
         if ($kv.Key -eq 'Relanzado') { continue }
         if ($kv.Value -is [System.Management.Automation.SwitchParameter]) { if ($kv.Value.IsPresent) { $extra += (' -' + $kv.Key) } }
-        else { $extra += (' -{0} "{1}"' -f $kv.Key, ([string]$kv.Value).Replace('"', '')) }
+        else {
+            # Una barra al final ("C:\carpeta\") escaparía la comilla de cierre: se duplica.
+            $val = ([string]$kv.Value).Replace('"', '')
+            if ($val.EndsWith('\')) { $val += '\' }
+            $extra += (' -{0} "{1}"' -f $kv.Key, $val)
+        }
     }
     if ($Script:EsConsola -and -not $Pausar) { $extra += ' -Pausar' }
     Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList ("-NoProfile -ExecutionPolicy Bypass -STA -File `"$PSCommandPath`" -Relanzado" + $extra)
@@ -190,8 +195,8 @@ function Cim-Previa {
         if ($x) { $Script:CimPrevia['Win32_Processor'] = @($x.R) }
     }
     if ($Script:CimPrevia.ContainsKey($Clase)) {
+        # Queda guardado: Salud y la guía vuelven a pedir las mismas clases y no hace falta consultarlas otra vez.
         $r = $Script:CimPrevia[$Clase]
-        [void]$Script:CimPrevia.Remove($Clase)
         if (@($r).Count -gt 0) { return $r }
     }
     if ($Clase -eq 'AntiVirusProduct') { return (Get-CimInstance -Namespace 'root\SecurityCenter2' -ClassName AntiVirusProduct -ErrorAction Stop) }
@@ -257,6 +262,107 @@ namespace Nativo {
         }
     }
     // Brillo de monitores externos por DDC/CI (lo mismo que hacen los botones del monitor).
+    // Frecuencia de actualización (Hz) de cada pantalla activa, en su resolución actual.
+    public static class Pantalla {
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct DISPLAY_DEVICE {
+            public int cb;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string DeviceName;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceString;
+            public int StateFlags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceID;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceKey;
+        }
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct DEVMODE {
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+            public ushort dmSpecVersion; public ushort dmDriverVersion; public ushort dmSize; public ushort dmDriverExtra;
+            public uint dmFields;
+            public int dmPositionX; public int dmPositionY; public uint dmDisplayOrientation; public uint dmDisplayFixedOutput;
+            public short dmColor; public short dmDuplex; public short dmYResolution; public short dmTTOption; public short dmCollate;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+            public ushort dmLogPixels; public uint dmBitsPerPel; public uint dmPelsWidth; public uint dmPelsHeight;
+            public uint dmDisplayFlags; public uint dmDisplayFrequency;
+            public uint dmICMMethod; public uint dmICMIntent; public uint dmMediaType; public uint dmDitherType;
+            public uint dmReserved1; public uint dmReserved2; public uint dmPanningWidth; public uint dmPanningHeight;
+        }
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplayDevices(string lpDevice, uint iDevNum, ref DISPLAY_DEVICE lpDisplayDevice, uint dwFlags);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettings(string lpszDeviceName, int iModeNum, ref DEVMODE lpDevMode);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsEx(string lpszDeviceName, ref DEVMODE lpDevMode, IntPtr hwnd, uint dwflags, IntPtr lParam);
+        static DEVMODE NuevoDm() { DEVMODE dm = new DEVMODE(); dm.dmSize = (ushort)Marshal.SizeOf(typeof(DEVMODE)); return dm; }
+        // Cada elemento: "\\.\DISPLAY1|Nombre|1920x1080|144|60,75,120,144" (la primera es la pantalla principal)
+        public static string[] Listar() {
+            var res = new System.Collections.Generic.List<string>();
+            for (uint i = 0; i < 32; i++) {
+                DISPLAY_DEVICE dd = new DISPLAY_DEVICE();
+                dd.cb = Marshal.SizeOf(typeof(DISPLAY_DEVICE));
+                if (!EnumDisplayDevices(null, i, ref dd, 0)) break;
+                if ((dd.StateFlags & 1) == 0) continue;
+                DEVMODE act = NuevoDm();
+                if (!EnumDisplaySettings(dd.DeviceName, -1, ref act)) continue;
+                if (act.dmDisplayFrequency <= 1) continue;
+                DISPLAY_DEVICE mon = new DISPLAY_DEVICE();
+                mon.cb = Marshal.SizeOf(typeof(DISPLAY_DEVICE));
+                string nombre = (EnumDisplayDevices(dd.DeviceName, 0, ref mon, 0) && !string.IsNullOrEmpty(mon.DeviceString)) ? mon.DeviceString : dd.DeviceString;
+                if (string.IsNullOrEmpty(nombre) || nombre.IndexOf("PnP", StringComparison.OrdinalIgnoreCase) >= 0) nombre = "Pantalla " + (res.Count + 1);
+                var hzs = new System.Collections.Generic.List<uint>();
+                for (int m = 0; m < 4000; m++) {
+                    DEVMODE dm = NuevoDm();
+                    if (!EnumDisplaySettings(dd.DeviceName, m, ref dm)) break;
+                    if (dm.dmPelsWidth == act.dmPelsWidth && dm.dmPelsHeight == act.dmPelsHeight && dm.dmBitsPerPel == act.dmBitsPerPel &&
+                        dm.dmDisplayFrequency >= 50 && !hzs.Contains(dm.dmDisplayFrequency)) hzs.Add(dm.dmDisplayFrequency);
+                }
+                hzs.Sort();
+                string[] sHz = new string[hzs.Count];
+                for (int k = 0; k < hzs.Count; k++) sHz[k] = hzs[k].ToString();
+                string fila = dd.DeviceName + "|" + nombre.Replace("|", "/") + "|" + act.dmPelsWidth + "x" + act.dmPelsHeight + "|" + act.dmDisplayFrequency + "|" + string.Join(",", sHz);
+                if ((dd.StateFlags & 4) != 0) res.Insert(0, fila); else res.Add(fila);
+            }
+            return res.ToArray();
+        }
+        public static bool CambiarHz(string disp, uint hz) {
+            DEVMODE dm = NuevoDm();
+            if (!EnumDisplaySettings(disp, -1, ref dm)) return false;
+            if (dm.dmDisplayFrequency == hz) return true;
+            dm.dmDisplayFrequency = hz;
+            dm.dmFields = 0x00400000;
+            if (ChangeDisplaySettingsEx(disp, ref dm, IntPtr.Zero, 2, IntPtr.Zero) != 0) return false;
+            return ChangeDisplaySettingsEx(disp, ref dm, IntPtr.Zero, 1, IntPtr.Zero) == 0;
+        }
+    }
+    // Mostrar u ocultar los íconos del escritorio al instante, sin reiniciar el Explorador (modo presentación).
+    public static class Escritorio {
+        delegate bool EnumWin(IntPtr hwnd, IntPtr lParam);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string win);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string win);
+        [DllImport("user32.dll")] static extern bool EnumWindows(EnumWin cb, IntPtr lParam);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hWnd);
+        [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+        static IntPtr BuscarDefView() {
+            IntPtr dv = FindWindowEx(FindWindow("Progman", null), IntPtr.Zero, "SHELLDLL_DefView", null);
+            if (dv != IntPtr.Zero) return dv;
+            IntPtr hallado = IntPtr.Zero;
+            EnumWin cb = delegate(IntPtr top, IntPtr lp) {
+                IntPtr hijo = FindWindowEx(top, IntPtr.Zero, "SHELLDLL_DefView", null);
+                if (hijo != IntPtr.Zero) { hallado = hijo; return false; }
+                return true;
+            };
+            EnumWindows(cb, IntPtr.Zero);
+            GC.KeepAlive(cb);
+            return hallado;
+        }
+        public static bool IconosVisibles() {
+            IntPtr dv = BuscarDefView();
+            if (dv == IntPtr.Zero) return true;
+            IntPtr lv = FindWindowEx(dv, IntPtr.Zero, "SysListView32", null);
+            return lv == IntPtr.Zero || IsWindowVisible(lv);
+        }
+        public static void MostrarIconos(bool mostrar) {
+            IntPtr dv = BuscarDefView();
+            if (dv == IntPtr.Zero) return;
+            if (IconosVisibles() != mostrar) SendMessage(dv, 0x0111, new IntPtr(0x7402), IntPtr.Zero);
+        }
+    }
     public static class Brillo {
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct FISICO { public IntPtr h; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string desc; }
         delegate bool EnumMon(IntPtr hMon, IntPtr hdc, IntPtr rect, IntPtr data);
@@ -1709,6 +1815,15 @@ Marca-Tiempo 'pantalla de carga'
 
 # Con la pantalla de carga ya a la vista, se largan las consultas en paralelo.
 if (-not ($Perfil -or $Ids -or $Listar -or $DeshacerUltima -or $Ayuda -or $DeshacerTodo -or $Tarea -or $Autoprueba)) {
+    # Una sola ventana a la vez: si Chauri Tune ya está abierto (o esperando junto al reloj), se le pide que se
+    # muestre y esta copia termina. Así nunca hay dos copias escribiendo el mismo respaldo ni dos íconos en la bandeja.
+    try {
+        $Script:EventoMostrar = New-Object System.Threading.EventWaitHandle($false, [System.Threading.EventResetMode]::AutoReset, 'Global\ChauriTuneMostrar')
+        $Script:MutexVentana = New-Object System.Threading.Mutex($false, 'Global\ChauriTuneVentana')
+        $libre = $false
+        try { $libre = $Script:MutexVentana.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $libre = $true }
+        if (-not $libre) { [void]$Script:EventoMostrar.Set(); exit 0 }
+    } catch { }
     try {
         $Script:PoolPrevios = [runspacefactory]::CreateRunspacePool(1, 6)
         $Script:PoolPrevios.Open()
@@ -1826,7 +1941,7 @@ try {
 # =====================================================================
 #  ESTADO GLOBAL
 # =====================================================================
-$Script:VersionScript   = '7.7'
+$Script:VersionScript   = '8.0'
 $Script:ErroresLog      = 0
 # Ajustes retirados que todavía pueden estar aplicados por una versión anterior.
 $Script:PlanesRetirados = @('plan-competitivo')
@@ -1834,6 +1949,7 @@ $Script:CfgAsistente    = $null
 $Script:AccesoOfrecido  = $false
 $Script:AccesoConId    = $false
 $Script:AperturaRapida = $false
+$Script:AnchoLateral   = $null   # ancho del menú lateral elegido arrastrando su borde ($null = automático según la ventana)
 $Script:AlCerrar       = ''   # al cerrar la ventana: '' = preguntar, 'bandeja' = quedar junto al reloj, 'salir'
 $Script:AvisoVisto     = ''
 $Script:CarpetaApp     = ''
@@ -2548,6 +2664,7 @@ function Cargar-Config {
             $c = Get-Content -Path $Script:RutaConfig -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($c.PresentMon) { $Script:PresentMon = [string]$c.PresentMon }
             if ($c.Juegos) { $Script:JuegosConfig = @($c.Juegos | ForEach-Object { [string]$_ }) }
+            if ($c.OtrosNo) { $Script:OtrosNo = @($c.OtrosNo | ForEach-Object { [string]$_ }) }
             if ($null -ne $c.PuntoPreguntar) { $Script:PuntoPreguntar = [bool]$c.PuntoPreguntar }
             if ($null -ne $c.Simulacion) { $Script:CfgSim = [bool]$c.Simulacion }
             if ($null -ne $c.AutoPlan) { $Script:CfgAuto = @{ Plan = [bool]$c.AutoPlan; Prioridad = [bool]$c.AutoPrioridad; Afinidad = [bool]$c.AutoAfinidad; Extra = [string]$c.AutoExtra } }
@@ -2560,10 +2677,12 @@ function Cargar-Config {
             if ($c.AccesoConId) { $Script:AccesoConId = $true }
             if ($c.AperturaRapida) { $Script:AperturaRapida = $true }
             if (@('bandeja', 'salir') -contains [string]$c.AlCerrar) { $Script:AlCerrar = [string]$c.AlCerrar }
+            if ($c.AnchoLateral -and [double]$c.AnchoLateral -ge 52) { $Script:AnchoLateral = [math]::Min(320, [double]$c.AnchoLateral) }
             if ($c.AvisoVisto) { $Script:AvisoVisto = [string]$c.AvisoVisto }
             if ($c.CarpetaApp) { $Script:CarpetaApp = [string]$c.CarpetaApp }
             if ($c.AccesoMemoria) { $Script:AccesoMemoria = $true }
             if ($c.MemAuto) { $Script:MemAuto = $true }
+            if ($c.AutoHzBateria) { $Script:AutoHzBateria = $true }
             if ($c.MemTarea) { $Script:MemTarea = $true }
             if ($c.MemSinJuego) { $Script:MemSinJuego = $true }
             if ($c.BatAviso) { $Script:BatAviso = $true }
@@ -2589,7 +2708,7 @@ function Cargar-Config {
 
 function Guardar-Config {
     try {
-        $o = @{ Tema = $Script:Tema; PresentMon = $Script:PresentMon; PuntoPreguntar = $Script:PuntoPreguntar; Juegos = @(Juegos-Seleccionados | ForEach-Object { $_.Id }) }
+        $o = @{ Tema = $Script:Tema; PresentMon = $Script:PresentMon; PuntoPreguntar = $Script:PuntoPreguntar; Juegos = @(Juegos-Seleccionados | ForEach-Object { $_.Id }); OtrosNo = @(Otros-Desmarcados) }
         if ($Script:Ctl.ChkAutoPlan) {
             $o.AutoPlan = ($Script:Ctl.ChkAutoPlan.IsChecked -eq $true)
             $o.AutoPrioridad = ($Script:Ctl.ChkAutoPrioridad.IsChecked -eq $true)
@@ -2610,10 +2729,12 @@ function Guardar-Config {
         if ($Script:AccesoConId) { $o.AccesoConId = $true }
         if ($Script:AperturaRapida) { $o.AperturaRapida = $true }
         if ($Script:AlCerrar) { $o.AlCerrar = $Script:AlCerrar }
+        if ($Script:AnchoLateral) { $o.AnchoLateral = [int]$Script:AnchoLateral }
         if ($Script:AvisoVisto) { $o.AvisoVisto = $Script:AvisoVisto }
         if ($Script:CarpetaApp) { $o.CarpetaApp = $Script:CarpetaApp }
         if ($Script:AccesoMemoria) { $o.AccesoMemoria = $true }
         if ($Script:MemAuto) { $o.MemAuto = $true }
+        if ($Script:AutoHzBateria) { $o.AutoHzBateria = $true }
         if ($Script:BatAviso) { $o.BatAviso = $true }
         $o.BatLimite = $Script:BatLimite
         $o.DiasSinUso = $Script:DiasSinUso
@@ -2691,6 +2812,7 @@ function Aplicar-Tema {
     if ($Script:Ctl.BtnTema) { Poner-TextoBoton $Script:Ctl.BtnTema ('Tema: ' + $Tema) }
     Actualizar-Banner
     Poner-BarraTitulo
+    if ($Script:Bandeja) { Pintar-MenuBandeja }
 }
 
 # Barra de título de Windows con el color del encabezado del tema (Windows 11; en Windows 10 queda oscura o clara según el tema).
@@ -2830,6 +2952,12 @@ function Refrescar-Estados {
             $b.Text = '   ' + [char]0x25D0 + ' en parte'
             $b.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrAviso')
             $b.Visibility = [System.Windows.Visibility]::Visible
+        } elseif ($hay -and $e -eq 'no') {
+            # Se aplicó, pero la revisión ve que ya no está en efecto (por ejemplo, dispositivos conectados después o un
+            # driver reinstalado): no se muestra "aplicado" para no contradecir el filtro "Sin aplicar".
+            $b.Text = '   ' + [char]0x26A0 + ' aplicado antes, ya no está en efecto'
+            $b.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrAviso')
+            $b.Visibility = [System.Windows.Visibility]::Visible
         } elseif ($hay) {
             $b.Text = '   ' + [char]0x2714 + ' aplicado'
             $b.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrOk')
@@ -2843,6 +2971,9 @@ function Refrescar-Estados {
             if ($Script:FaltanAj.ContainsKey($a.Id)) { $lst = @($Script:FaltanAj[$a.Id]) }
             if ($e -eq 'parcial' -and $lst.Count -gt 0) {
                 $fx.Text = 'Por qué está en parte: ' + ($lst -join '; ') + '. Para completarlo: marcalo y tocá "Aplicar seleccionados" (solo se aplica lo que falta).'
+                $fx.Visibility = [System.Windows.Visibility]::Visible
+            } elseif ($e -eq 'no' -and $hay -and $lst.Count -gt 0) {
+                $fx.Text = 'Por qué ya no está en efecto: ' + ($lst -join '; ') + '. Para volver a aplicarlo: marcalo y tocá "Aplicar seleccionados".'
                 $fx.Visibility = [System.Windows.Visibility]::Visible
             } else {
                 $fx.Visibility = [System.Windows.Visibility]::Collapsed
@@ -3001,7 +3132,8 @@ function Soltar-Coduenio {
     $v = $null; $t = ''
     if ($otros.Count -gt 0) { $v = $otros[-1].V; $t = [string]$otros[-1].T }
     elseif ($Rec.PSObject.Properties['TipoAplicado']) { $v = $Rec.ValorAplicado; $t = [string]$Rec.TipoAplicado }
-    $quien = @(Duenios-Reg $Rec)[-1]
+    $quien = [string]@(Duenios-Reg $Rec)[-1]
+    try { $quien = Nombre-Modulo $quien } catch { }   # en el modo rescate esa función todavía no existe
     if ($t) {
         try {
             $b = Obtener-Base $Rec.Ruta
@@ -3012,6 +3144,14 @@ function Soltar-Coduenio {
         } catch { Registrar ('No se pudo reponer {0}: {1}' -f $Rec.Id, $_.Exception.Message) 'ERROR' }
     }
     Registrar ('Se mantiene {0}: lo sigue usando el ajuste "{1}".' -f $Rec.Nombre, $quien) 'INFO'
+}
+
+# Servicios que coinciden con un nombre con comodín (por ejemplo GoogleUpdaterService*).
+function Nombres-Servicio {
+    param([string]$Patron)
+    $k = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Services')
+    if (-not $k) { return @() }
+    try { return @($k.GetSubKeyNames() | Where-Object { $_ -like $Patron }) } finally { $k.Close() }
 }
 
 # Qué módulos tienen cambios guardados, en una sola pasada por el respaldo.
@@ -3074,6 +3214,13 @@ function Deshacer-Reg {
 # =====================================================================
 function Ajustar-Servicio {
     param([string]$Modulo, [string]$Nombre, [string]$Destino, [string]$Desc)
+    # Nombres con comodín (GoogleUpdaterService*): se ajusta cada servicio que coincida.
+    if ($Nombre.Contains('*')) {
+        $coinc = @(Nombres-Servicio $Nombre)
+        if ($coinc.Count -eq 0) { Registrar ('Servicio no presente en este Windows (se omite): {0}' -f $Desc); return }
+        foreach ($sv in $coinc) { Ajustar-Servicio -Modulo $Modulo -Nombre $sv -Destino $Destino -Desc ('{0} ({1})' -f $Desc, $sv) }
+        return
+    }
     $clave = "HKLM:\SYSTEM\CurrentControlSet\Services\$Nombre"
     if (-not (Test-Path $clave)) {
         Registrar ('Servicio no presente en este Windows (se omite): {0}' -f $Desc) 'INFO'
@@ -3084,7 +3231,11 @@ function Ajustar-Servicio {
         $inicio  = [int]$p.Start
         $retraso = [int]$p.DelayedAutostart
         $destNum = if ($Destino -eq 'Disabled') { 4 } else { 3 }
+        $id = "SVC|$Nombre"
+        $yaSvc = Buscar-Resp $id
         if ($inicio -eq $destNum) {
+            # Si otro ajuste ya lo había cambiado, este pasa a compartirlo: deshacer uno no lo devuelve mientras el otro siga.
+            if ($yaSvc -and -not $Script:Simulacion) { Agregar-Coduenio $yaSvc $Modulo $Destino 'Servicio' }
             Registrar ('Ya estaba configurado: {0}' -f $Desc) 'INFO'
             return
         }
@@ -3096,8 +3247,8 @@ function Ajustar-Servicio {
             Registrar ('Se pondría en {0}: {1} ({2})' -f $Destino, $Desc, $Nombre) 'SIM'
             return
         }
-        $id = "SVC|$Nombre"
-        if (-not (Buscar-Resp $id)) {
+        if ($yaSvc) { Agregar-Coduenio $yaSvc $Modulo $Destino 'Servicio' }
+        else {
             [void]$Script:Respaldo.Add([pscustomobject]@{
                 Tipo = 'Servicio'; Modulo = $Modulo; Id = $id; Nombre = $Nombre; Inicio = $inicio; Retraso = $retraso
             })
@@ -3314,7 +3465,8 @@ function Medir-Temporales {
     param([string[]]$Carpetas, [int]$Dias = 2)
     $limite = (Get-Date).AddDays(-$Dias)
     foreach ($d in $Carpetas) {
-        $todos = @(Get-ChildItem -LiteralPath $d -Force -Recurse -File -ErrorAction SilentlyContinue)
+        # Igual que la limpieza: sin entrar en enlaces de carpeta, así lo medido coincide con lo que se borra.
+        $todos = @(Archivos-SinEnlaces $d)
         $viejos = @($todos | Where-Object { $_.LastWriteTime -lt $limite })
         $mbT = [math]::Round(([double]($todos | Measure-Object -Property Length -Sum).Sum) / 1MB, 1)
         $mbV = [math]::Round(([double]($viejos | Measure-Object -Property Length -Sum).Sum) / 1MB, 1)
@@ -4394,6 +4546,51 @@ function Dibujar-PerfilesPropios {
     try { Resaltar-Perfiles } catch { }
 }
 
+# Pendrive de técnico: si junto a Iniciar-ChauriTune.bat hay un autoperfil.json (un perfil exportado desde
+# Chauri Tune), Mi PC ofrece marcarlo con un clic. Solo marca: aplicar sigue siendo decisión de quien lo usa.
+function Revisar-AutoPerfilTecnico {
+    $dirBase = Carpeta-App
+    if (-not $dirBase) { return }
+    $ruta = Join-Path $dirBase 'autoperfil.json'
+    if (-not (Test-Path -LiteralPath $ruta)) { return }
+    try {
+        $pf = Get-Content -LiteralPath $ruta -Raw -Encoding UTF8 | ConvertFrom-Json
+        $aj = @(@($pf.Ajustes) + @($pf.AjustesEnEfecto) + @($pf.AjustesMarcados) | Where-Object { $_ } | ForEach-Object { [string]$_ } | Select-Object -Unique)
+        if ($aj.Count -eq 0) { return }
+        $nom = $(if ($pf.Nombre) { [string]$pf.Nombre } else { 'Perfil del pendrive (autoperfil.json)' })
+        $Script:AutoPerfil = @{ Nombre = $nom; Ajustes = $aj; Programas = @($pf.Programas | Where-Object { $_ }) }
+        $b = [System.Windows.Controls.Border]::new()
+        $b.CornerRadius = [System.Windows.CornerRadius]::new(8)
+        $b.BorderThickness = [System.Windows.Thickness]::new(1)
+        $b.Padding = [System.Windows.Thickness]::new(14, 10, 14, 10)
+        $b.Margin = [System.Windows.Thickness]::new(0, 0, 0, 12)
+        $b.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, 'BrSel')
+        $b.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, 'BrAcento')
+        $dp = [System.Windows.Controls.DockPanel]::new()
+        $btn = [System.Windows.Controls.Button]::new()
+        try { $btn.Style = $Script:Ventana.FindResource('Boton') } catch { }
+        $btn.Content = 'Marcar este perfil'
+        $btn.Margin = [System.Windows.Thickness]::new(12, 0, 0, 0)
+        $btn.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+        [System.Windows.Controls.DockPanel]::SetDock($btn, [System.Windows.Controls.Dock]::Right)
+        $btn.Add_Click({
+            if ($Script:Modo -eq 'simple') { Cambiar-Modo }
+            Aplicar-PerfilPropio $Script:AutoPerfil
+            $ti = @($Script:Ctl.Tabs.Items | Where-Object { [string]$_.Tag -eq 'Ajustes' })[0]
+            if ($ti) { $Script:Ctl.Tabs.SelectedItem = $ti }
+        })
+        $tx = [System.Windows.Controls.TextBlock]::new()
+        $tx.Text = ('Hay un perfil en la carpeta de Chauri Tune: "{0}" ({1} ajustes). Sirve para dejar varias PC iguales: se marcan y vos decidís si aplicarlos.' -f $nom, $aj.Count)
+        $tx.TextWrapping = [System.Windows.TextWrapping]::Wrap
+        $tx.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+        $tx.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
+        [void]$dp.Children.Add($btn); [void]$dp.Children.Add($tx)
+        $b.Child = $dp
+        $Script:Ctl.PanelMiPc.Children.Insert(0, $b)
+        Registrar ('Se encontró autoperfil.json junto a Chauri Tune: "{0}". Lo podés marcar desde Mi PC.' -f $nom) 'INFO'
+    } catch { Registrar ('Hay un autoperfil.json junto a Chauri Tune pero no se pudo leer: {0}' -f $_.Exception.Message) 'AVISO' }
+}
+
 function Aplicar-PerfilPropio {
     param($Pf)
     try { Asegurar-Instalar } catch { }
@@ -4931,6 +5128,13 @@ $Script:Ajustes = @(
        Nombre = 'No mostrar notificaciones en la pantalla de bloqueo'
        Desc = 'Los mensajes, correos y avisos de las apps dejan de aparecer sobre la pantalla de bloqueo, donde cualquiera que pase por al lado de la PC los puede leer sin tu contraseña. Las notificaciones siguen llegando normalmente cuando iniciás sesión.'
        Acciones = @( (AccReg 'HKCU\Software\Microsoft\Windows\CurrentVersion\PushNotifications' 'LockScreenToastEnabled' 0) ) },
+    @{ Id = 'priv-spotlight'; Grupo = 'Privacidad y telemetría'
+       Nombre = 'Pantalla de bloqueo sin imágenes ni sugerencias de internet (Windows Spotlight)'
+       Desc = 'Apaga el "Contenido destacado de Windows" de la pantalla de bloqueo, así no baja imágenes todos los días ni muestra sugerencias y datos curiosos de Bing. Después elegís tu propia foto en Configuración > Personalización > Pantalla de bloqueo.'
+       Acciones = @(
+           (AccReg $cdm 'RotatingLockScreenEnabled' 0),
+           (AccReg $cdm 'RotatingLockScreenOverlayEnabled' 0)
+       ) },
     @{ Id = 'priv-voz-escritura'; Grupo = 'Privacidad y telemetría'
        Nombre = 'Desactivar el reconocimiento de voz en línea y la personalización de escritura'
        Desc = 'Windows deja de mandar tu voz a Microsoft para reconocerla y deja de armar un diccionario con lo que escribís a mano o con el teclado y con tus contactos (Configuración > Privacidad y seguridad > Voz y > Personalización de entrada manuscrita y escritura). Si usás el dictado (Win + H) o el Acceso por voz, no lo apliques: dejan de funcionar o reconocen peor. El micrófono sigue andando igual en Discord, juegos y videollamadas.'
@@ -5066,10 +5270,12 @@ $Script:Ajustes = @(
        Acciones = @( (AccSvc 'Netlogon' 'Disabled' 'Netlogon') ) },
     @{ Id = 'svc-google'; Grupo = 'Servicios'
        Nombre = 'Actualizadores de Google en manual'
-       Desc = 'Pasa a "manual" los servicios Google Update (gupdate y gupdatem) y Google Chrome Elevation Service: dejan de arrancar con Windows, pero Chrome los sigue usando cuando necesita actualizarse, así que no perdés las actualizaciones de seguridad. Si no tenés Chrome, se omite. (Desactivarlos del todo dejaría a Chrome sin actualizarse, por eso no se hace.)'
+       Desc = 'Pasa a "manual" los servicios Google Update (gupdate, gupdatem y el actualizador nuevo GoogleUpdater) y Google Chrome Elevation Service: dejan de arrancar con Windows, pero Chrome los sigue usando cuando necesita actualizarse, así que no perdés las actualizaciones de seguridad. Si no tenés Chrome, se omite. (Desactivarlos del todo dejaría a Chrome sin actualizarse, por eso no se hace.)'
        Acciones = @(
            (AccSvc 'gupdate' 'Manual' 'Google Update (gupdate)'),
            (AccSvc 'gupdatem' 'Manual' 'Google Update (gupdatem)'),
+           (AccSvc 'GoogleUpdaterService*' 'Manual' 'Servicio de actualización de Google'),
+           (AccSvc 'GoogleUpdaterInternalService*' 'Manual' 'Servicio interno de actualización de Google'),
            (AccSvc 'GoogleChromeElevationService' 'Manual' 'Google Chrome Elevation Service')
        ) },
     @{ Id = 'svc-radio'; Grupo = 'Servicios'
@@ -5265,7 +5471,7 @@ $Script:Ajustes = @(
     @{ Id = 'rend-ntfs'; Grupo = 'Rendimiento'
        Nombre = 'No registrar el "último acceso" de los archivos'
        Desc = 'Evita que Windows escriba en el disco la fecha de último acceso cada vez que lee un archivo. Menos escrituras y un poco más de velocidad con muchos archivos chicos (carpetas de código, node_modules, bibliotecas de fotos). No afecta a tus archivos.'
-       Acciones = @( (AccReg 'HKLM\SYSTEM\CurrentControlSet\Control\FileSystem' 'NtfsDisableLastAccessUpdate' -2147483647) ) },
+       Acciones = @( (AccReg 'HKLM\SYSTEM\CurrentControlSet\Control\FileSystem' 'NtfsDisableLastAccessUpdate' 1) ) },
     @{ Id = 'rend-sysmain'; Grupo = 'Rendimiento'
        Nombre = 'Desactivar SysMain (Superfetch)'
        Desc = 'Apaga el servicio que precarga programas en la RAM. En SSD casi no cambia nada y reduce un poco la actividad de disco; en un disco mecánico (HDD) suele empeorar el arranque, así que no lo apliques si Windows está en un HDD.'
@@ -5409,6 +5615,10 @@ $Script:Ajustes = @(
            (AccReg 'HKCU\Software\Microsoft\GameBar' 'UseNexusForGameBarEnabled' 0),
            (AccReg 'HKCU\Software\Microsoft\GameBar' 'ShowStartupPanel' 0)
        ) },
+    @{ Id = 'gaming-gameinput'; Grupo = 'Gráficos y pantalla (cualquier marca)'
+       Nombre = 'Solución: tirones al jugar con joystick (desactivar Microsoft GameInput)'
+       Desc = 'Solo si te pasa: a veces quedan instaladas dos versiones de "Microsoft GameInput" (la de Windows y una vieja en Archivos de programas) que chocan en segundo plano y causan tirones fuertes o congelamientos cada varios minutos, sobre todo con joystick. Esto apaga su servicio. OJO: algunos juegos de Game Pass o de la Microsoft Store y los mandos más nuevos lo necesitan. Si tu joystick deja de responder en algún juego, deshacelo desde Historial. Lo mejor es desinstalar la copia vieja de "Microsoft GameInput" desde la pestaña Desinstalar (Salud te avisa si la tenés).'
+       Acciones = @( (AccSvc 'GameInputSvc' 'Disabled' 'Microsoft GameInput') ) },
     @{ Id = 'gpu-nvidia-telemetria'; Grupo = 'Gráficos NVIDIA'
        Nombre = 'NVIDIA: desactivar la telemetría'
        Desc = 'Desactiva el servicio de telemetría de NVIDIA (envía datos de uso). El driver, el panel de control y la app siguen funcionando igual. En drivers nuevos el servicio puede no existir y se omite.'
@@ -5481,6 +5691,14 @@ $Script:Ajustes = @(
        Nombre = 'Que Windows no baje el volumen del juego cuando hablás por Discord'
        Desc = 'Cuando Windows detecta una llamada (Discord, Teams, WhatsApp), baja solo el volumen de todo lo demás un 80 %. Esto lo pone en "No hacer nada": el juego y la música mantienen su volumen.'
        Acciones = @( (AccReg 'HKCU\Software\Microsoft\Multimedia\Audio' 'UserDuckingPreference' 3) ) },
+    @{ Id = 'in-bt-manoslibres'; Grupo = 'Mouse, teclado y sonido'
+       Nombre = 'Auriculares Bluetooth siempre en calidad alta (sin modo manos libres)'
+       Desc = 'Cuando abrís un juego con chat de voz o entrás a Discord, Windows pasa los auriculares Bluetooth al modo "manos libres" para usar su micrófono, y el sonido se escucha apagado y en mono, como una llamada telefónica vieja. Esto apaga la puerta de enlace de manos libres: los auriculares suenan siempre en estéreo y con calidad normal. SOLO si usás otro micrófono (de mesa, USB o el de la notebook): el micrófono del auricular Bluetooth deja de funcionar hasta que lo deshagas.'
+       Acciones = @( (AccSvc 'BTAGService' 'Disabled' 'Puerta de enlace de audio de Bluetooth') ) },
+    @{ Id = 'in-bt-aac'; Grupo = 'Mouse, teclado y sonido'
+       Nombre = 'Solución: audio Bluetooth entrecortado o con retraso (desactivar AAC)'
+       Desc = 'Solo si te pasa: Windows usa el códec AAC con los auriculares Bluetooth que lo admiten, y con varios adaptadores (sobre todo cerca de Wi-Fi de 2,4 GHz o de puertos USB 3.0) eso provoca microcortes, ruido o retraso en el sonido. Esto hace que use el códec estándar SBC, más estable en PC. Si tus auriculares ya se escuchan bien, no lo apliques. Hay que reiniciar (o apagar y prender el Bluetooth).'
+       Acciones = @( (AccReg 'HKLM\SYSTEM\CurrentControlSet\Services\BthA2dp\Parameters' 'BluetoothAacEnable' 0) ) },
     @{ Id = 'in-sonidos'; Grupo = 'Mouse, teclado y sonido'
        Nombre = 'Sin sonidos del sistema ni sonido de inicio'
        Desc = 'Quita los pitidos de Windows (notificaciones, errores, clics) y el sonido de inicio. Útil en oficinas, para grabar o transmitir sin ruidos de sistema.'
@@ -5629,6 +5847,10 @@ $Script:Ajustes = @(
        Nombre = 'El Explorador abre en "Este equipo"'
        Desc = 'Al abrir el Explorador de archivos empieza en "Este equipo" (discos y carpetas) en lugar de "Inicio" con archivos recientes y recomendados.'
        Acciones = @( (AccReg $adv 'LaunchTo' 1) ) },
+    @{ Id = 'ui-ruta-completa'; Grupo = 'Interfaz'; Explorer = $true
+       Nombre = 'Ruta completa en la barra de título del Explorador'
+       Desc = 'Muestra la ubicación entera de la carpeta (por ejemplo C:\Proyectos\Web\src en vez de solo "src"). Cómodo cuando tenés abiertas varias carpetas con nombres parecidos.'
+       Acciones = @( (AccReg 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\CabinetState' 'FullPath' 1) ) },
     @{ Id = 'ui-ocultos'; Grupo = 'Interfaz'; Explorer = $true
        Nombre = 'Mostrar archivos y carpetas ocultos'
        Desc = 'Hace visibles los archivos y carpetas ocultos. Útil para trabajar o diagnosticar; no los borres si no sabés qué son.'
@@ -5800,8 +6022,8 @@ $Script:Ajustes = @(
        Acciones = @( (AccDns @('208.67.222.222', '208.67.220.220') 'DNS de OpenDNS' @('2620:119:35::35', '2620:119:53::53')) ) },
     @{ Id = 'red-eee'; Grupo = 'Red y seguridad'
        Nombre = 'Placa de red por cable sin ahorro de energía (EEE y Green Ethernet)'
-       Desc = 'Desactiva "Energy Efficient Ethernet", "Green Ethernet", "Giga Lite" y el modo de ahorro de la placa de red por cable. Esas funciones bajan el consumo unos pocos vatios, pero son una causa conocida de microcortes, picos de ping y desconexiones con algunos routers. Solo cambia las opciones que tu placa realmente tiene. Requiere reiniciar.'
-       Acciones = @( (AccNetAdv @('*EEE', 'EEELinkAdvertisement', 'AdvancedEEE', 'EnableGreenEthernet', 'GreenEthernet', 'GigaLite', 'PowerSavingMode', 'EnablePowerManagement', 'ReduceSpeedOnPowerDown', 'ULPMode') 'Ahorro de energía de la placa de red') ) },
+       Desc = 'Desactiva "Energy Efficient Ethernet", "Green Ethernet", "Giga Lite", la baja automática de velocidad de Realtek y el modo de ahorro de la placa de red por cable. Esas funciones bajan el consumo unos pocos vatios, pero son una causa conocida de microcortes, picos de ping y desconexiones con algunos routers. Solo cambia las opciones que tu placa realmente tiene. Requiere reiniciar.'
+       Acciones = @( (AccNetAdv @('*EEE', 'EEELinkAdvertisement', 'AdvancedEEE', 'EnableGreenEthernet', 'GreenEthernet', 'AutoDisableGigabit', 'GigaLite', 'PowerSavingMode', 'EnablePowerManagement', 'ReduceSpeedOnPowerDown', 'ULPMode') 'Ahorro de energía de la placa de red') ) },
     @{ Id = 'red-moderacion'; Grupo = 'Red y seguridad'
        Nombre = 'Placa de red sin moderación de interrupciones (menor latencia, más uso de procesador)'
        Desc = 'La placa de red junta varios paquetes antes de avisarle al procesador, para ahorrar trabajo. Desactivarlo hace que cada paquete se procese al instante: baja apenas la latencia de red en juegos online, a cambio de algo más de uso del procesador. En PCs con procesador justo o descargando a mucha velocidad puede ser peor: medilo con Herramientas > Red para jugar. Requiere reiniciar.'
@@ -5854,6 +6076,10 @@ $Script:Ajustes = @(
        ) },
 
     # ---------------- Mantenimiento ----------------
+    @{ Id = 'mant-minidump'; Grupo = 'Mantenimiento'
+       Nombre = 'Guardar solo un volcado chico en los pantallazos azules (sin MEMORY.DMP de varios GB)'
+       Desc = 'Cuando hay un pantallazo azul, Windows puede escribir en el disco C: un archivo MEMORY.DMP de varios GB. Con esto guarda solo el volcado chico (unos cientos de KB en C:\Windows\Minidump), que alcanza para saber qué driver falló, sin ocupar espacio del SSD. Hay que reiniciar.'
+       Acciones = @( (AccReg 'HKLM\SYSTEM\CurrentControlSet\Control\CrashControl' 'CrashDumpEnabled' 3) ) },
     @{ Id = 'mant-f8'; Grupo = 'Mantenimiento'
        Nombre = 'Menú de recuperación clásico con F8 al arrancar'
        Desc = 'Vuelve el menú de "Opciones avanzadas de arranque" de Windows 7: apretando F8 apenas prendés la PC podés entrar al modo seguro o a la última configuración buena, aunque Windows no llegue a iniciar. El arranque normal tarda casi lo mismo. Si tu disco está cifrado con BitLocker, Windows podría pedirte la clave de recuperación la próxima vez que arranque: tenela a mano. Se deshace desde Historial.'
@@ -5996,7 +6222,7 @@ $evidencia = @{
     'plan-gaming-intel'     = @{ Impacto = 'bajo'; Solo = 'desktop'; Prueba = 'Los planes de energía dan mejoras chicas y que dependen del juego (XDA, 2026: +7 % en Fortnite, nada en Cyberpunk 2077). En notebooks no se usa porque el calor puede bajar el rendimiento.' }
     'plan-equilibrado'      = @{ Impacto = 'bajo'; Prueba = 'Pensado para respuesta y estabilidad al trabajar, no para sumar FPS.' }
     'cpu-nucleos'           = @{ Impacto = 'bajo'; Prueba = 'Puede reducir micro tirones en algunos equipos; las mejoras medidas son chicas. En Ryzen X3D de dos CCD perjudica, por eso se omite ahí.' }
-    'cpu-rendimiento'       = @{ Impacto = 'bajo'; Prueba = 'Acelera la subida de frecuencia; en juegos el efecto suele ser chico porque los núcleos ya trabajan a alta frecuencia.' }
+    'cpu-rendimiento'       = @{ Impacto = 'bajo'; Solo = 'desktop'; Prueba = 'Acelera la subida de frecuencia; en juegos el efecto suele ser chico porque los núcleos ya trabajan a alta frecuencia. En notebooks no se usa porque el calor extra le quita margen a la placa de video.' }
     'cpu-minimo'            = @{ Impacto = 'minimo'; Perfiles = @(); Prueba = 'En juegos los núcleos ya trabajan a frecuencia alta, así que fijar el mínimo en 100 % casi no cambia los FPS; sí sube el consumo y la temperatura en reposo. Por eso ya no lo marca ningún perfil.' }
     'pcie-aspm'             = @{ Impacto = 'bajo'; Prueba = 'Evita demoras al despertar la placa de video o el NVMe; efecto chico, más notorio en algunos equipos puntuales.' }
     'rend-multimedia'       = @{ Impacto = 'minimo'; Perfiles = @(); Prueba = 'Muy difundido en internet, pero en Windows 10 y 11 actuales no hay pruebas serias que muestren mejoras en juegos. Por eso ya no lo marca ningún perfil; queda como opcional.' }
@@ -6046,6 +6272,12 @@ $evidencia = @{
     'red-moderacion'        = @{ Impacto = 'minimo'; Reinicio = $true; Prueba = 'Diferencias de latencia de red por debajo de 1 ms en pruebas publicadas; puede subir el uso de procesador. Medilo antes de dejarlo.' }
     'in-usb-energia'        = @{ Impacto = 'minimo'; Reinicio = $true; Perfiles = @('gaming'); Prueba = 'No sube los FPS: evita desconexiones y microcortes de mouse, teclado, auriculares y joysticks.' }
     'in-ducking'            = @{ Impacto = 'qol'; Perfiles = @('gaming') }
+    'in-bt-manoslibres'     = @{ Impacto = 'qol'; Prueba = 'No cambia los FPS: evita que el audio de los auriculares Bluetooth baje a calidad telefónica al usar el micrófono en juegos o Discord.' }
+    'in-bt-aac'             = @{ Impacto = 'qol'; Reinicio = $true; Prueba = 'Solución puntual para cortes de audio Bluetooth; no cambia los FPS.' }
+    'gaming-gameinput'      = @{ Impacto = 'bajo'; Prueba = 'Solución reportada en foros de soporte para tirones causados por versiones duplicadas de GameInput; si no tenés ese problema, no cambia nada.' }
+    'priv-spotlight'        = @{ Impacto = 'qol'; Prueba = 'Privacidad y menos descargas de fondo; no cambia los FPS.' }
+    'ui-ruta-completa'      = @{ Impacto = 'qol' }
+    'mant-minidump'         = @{ Impacto = 'qol'; Reinicio = $true; Prueba = 'Ahorra varios GB de escritura y de espacio si hay un pantallazo azul.' }
     'rend-throttling'       = @{ Impacto = 'minimo'; Solo = 'desktop'; Perfiles = @('gaming'); Prueba = 'No cambia los FPS del juego; mantiene fluidos Discord, OBS y el navegador mientras jugás.' }
     'upd-store'             = @{ Impacto = 'minimo'; Prueba = 'Evita descargas en segundo plano mientras jugás; no cambia los FPS en sí.' }
     'apps-wpbt'             = @{ Impacto = 'qol'; Prueba = 'Evita programas del fabricante instalados sin pedirlos; no cambia los FPS.' }
@@ -6072,7 +6304,7 @@ $evidencia = @{
     'apps-basura'           = @{ Impacto = 'minimo'; Prueba = 'Las pruebas de Windows "aligerados" (AtlasOS, Tiny11) frente a Windows normal no muestran diferencias claras de FPS (Neowin, PC Games Hardware); sí liberan espacio, memoria y distracciones.' }
 }
 $Script:Excluyentes = @(
-    @{ N = 'planes de energía'; Ids = @('rend-energia', 'plan-max-amd', 'plan-max-x3d', 'plan-max-intel', 'plan-gaming-amd', 'plan-gaming-intel', 'plan-equilibrado') },
+    @{ N = 'planes de energía'; Ids = @('rend-energia', 'plan-max-amd', 'plan-max-x3d', 'plan-max-intel', 'plan-gaming-amd', 'plan-gaming-intel', 'plan-equilibrado', 'cpu-modo-energia') },
     @{ N = 'efectos visuales'; Ids = @('vis-apariencia', 'vis-equilibrado', 'vis-rendimiento', 'rend-animaciones') },
     @{ N = 'servidores DNS'; Ids = @('red-dns-cloudflare', 'red-dns-google', 'red-dns-quad9', 'red-dns-cloudflare-seg', 'red-dns-cloudflare-familia', 'red-dns-adguard', 'red-dns-adguard-familia', 'red-dns-opendns') },
     @{ N = 'Sensor de almacenamiento'; Ids = @('mant-sensor', 'mant-sensor-off') },
@@ -6208,6 +6440,12 @@ $Script:Recom = @{
     'in-cursor'             = 'opc|Opcional: a gusto'
     'in-usb-energia'        = 'si'
     'in-ducking'            = 'cond|Recomendado si hablás por Discord o en llamadas mientras jugás'
+    'in-bt-manoslibres'     = 'cond|Recomendado si usás auriculares Bluetooth con otro micrófono'
+    'in-bt-aac'             = 'sol|Solo si te pasa: audio Bluetooth que se corta o se atrasa'
+    'gaming-gameinput'      = 'sol|Solo si te pasa: tirones fuertes al jugar con joystick'
+    'priv-spotlight'        = 'opc|Opcional: si preferís una foto fija en la pantalla de bloqueo'
+    'ui-ruta-completa'      = 'opc|Opcional: cómodo si trabajás con muchas carpetas'
+    'mant-minidump'         = 'opc|Opcional: evita archivos MEMORY.DMP de varios GB'
     'in-sonidos'            = 'opc|Opcional: a gusto'
     'vis-apariencia'        = 'opc|Opcional: para equipos potentes que priorizan lo visual'
     'vis-equilibrado'       = 'si'
@@ -6297,6 +6535,7 @@ function Recom-Ajuste {
     if (@('rend-sysmain', 'rend-prefetch') -contains $A.Id -and $hw.Almacenamiento -eq 'hdd') { return @{ N = 'no'; T = 'No recomendado: tu Windows está en un disco mecánico (HDD)' } }
     $ajRedNombres = @('red-dns-cloudflare', 'red-dns-google', 'red-dns-quad9', 'red-dns-cloudflare-seg', 'red-dns-cloudflare-familia', 'red-dns-adguard', 'red-dns-adguard-familia', 'red-dns-opendns', 'red-doh', 'seg-llmnr')
     if ($ajRedNombres -contains $A.Id -and @($hw.Vpn | Where-Object { $_ }).Count -gt 0) { return @{ N = 'no'; T = ('No recomendado: tenés una VPN instalada ({0})' -f (@($hw.Vpn)[0])) } }
+    if (@('in-bt-manoslibres', 'in-bt-aac') -contains $A.Id -and $hw.Disp -and $hw.Disp.ContainsKey('Bluetooth') -and @($hw.Disp['Bluetooth']).Count -eq 0) { return @{ N = 'na'; T = 'No aplica: tu equipo no tiene Bluetooth' } }
     if ($A.Id -eq 'rend-hibernacion' -and $hw.EsPortatil) { return @{ N = 'cond'; T = 'Recomendado si no hibernás la notebook' } }
     $r = [string]$Script:Recom[$A.Id]
     $n = ''; $t = ''
@@ -6940,8 +7179,18 @@ function Deshacer-Modulo {
     Seccion ('Deshaciendo: {0}' -f $Titulo)
     $Script:FallosDeshacer.Clear()
     # Valores que comparte con otros ajustes todavía aplicados: no se vuelven al original.
-    $compartidos = @($regs | Where-Object { $_.Tipo -eq 'Registro' -and @(Duenios-Reg $_).Count -gt 1 })
-    foreach ($c in $compartidos) { Soltar-Coduenio $c $Modulo }
+    $compartidos = @($regs | Where-Object { $_.Tipo -in 'Registro', 'Servicio' -and @(Duenios-Reg $_).Count -gt 1 })
+    foreach ($c in $compartidos) {
+        if ($c.Tipo -eq 'Servicio') {
+            # El servicio queda como está mientras otro ajuste aplicado lo siga usando.
+            $otros = @($c.Otros | Where-Object { $_ })
+            if ([string]$c.Modulo -eq $Modulo) { $c.Modulo = [string]$otros[0].M; $otros = @($otros | Select-Object -Skip 1) }
+            else { $otros = @($otros | Where-Object { [string]$_.M -ne $Modulo }) }
+            $c | Add-Member -NotePropertyName Otros -NotePropertyValue $otros -Force
+            Guardar-Respaldo
+            Registrar ('Se mantiene el servicio {0}: lo sigue usando el ajuste "{1}".' -f $c.Nombre, $(try { Nombre-Modulo ([string]@(Duenios-Reg $c)[-1]) } catch { [string]@(Duenios-Reg $c)[-1] })) 'INFO'
+        } else { Soltar-Coduenio $c $Modulo }
+    }
     $idsComp = @($compartidos | ForEach-Object { [string]$_.Id })
     $regs = @($regs | Where-Object { $idsComp -notcontains [string]$_.Id })
     Deshacer-Reg ($regs | Where-Object { $_.Tipo -eq 'Registro' })
@@ -7001,6 +7250,7 @@ $Script:SvcDesactivadoFabrica = @('RemoteRegistry')
 # Valores cuyo estado de fábrica no es "no existir"
 $Script:RegFabrica = @{
     'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location|Value' = @{ V = 'Allow'; T = 'String' }
+    'HKLM\SYSTEM\CurrentControlSet\Control\CrashControl|CrashDumpEnabled' = @{ V = 7; T = 'DWord' }
 }
 # Restos que dejan otras herramientas para el mismo ajuste
 $Script:FabricaExtra = @{
@@ -7042,13 +7292,15 @@ function Restaurar-Fabrica {
             if ($Script:RegFabrica.ContainsKey($clave)) { Poner-RegFabrica $ac.Ruta $ac.Nombre $Script:RegFabrica[$clave].V $Script:RegFabrica[$clave].T }
             else { Poner-RegFabrica $ac.Ruta $ac.Nombre $null '' }
         } elseif ($ac.T -eq 'Svc') {
-            if (-not (Get-Service -Name $ac.Nombre -ErrorAction SilentlyContinue)) { continue }
-            try {
-                if ($Script:SvcDesactivadoFabrica -contains [string]$ac.Nombre) { Set-Service -Name $ac.Nombre -StartupType Disabled; Registrar ('Servicio desactivado (valor de fábrica): {0}' -f $ac.Desc) 'OK' }
-                elseif ($Script:SvcRetrasadoFabrica -contains [string]$ac.Nombre) { & sc.exe config $ac.Nombre start= delayed-auto | Out-Null; Registrar ('Servicio en automático, inicio retrasado (valor de fábrica): {0}' -f $ac.Desc) 'OK' }
-                elseif ($Script:SvcAutoFabrica -contains [string]$ac.Nombre) { Set-Service -Name $ac.Nombre -StartupType Automatic; Registrar ('Servicio en automático (valor de fábrica): {0}' -f $ac.Desc) 'OK' }
-                else { Set-Service -Name $ac.Nombre -StartupType Manual; Registrar ('Servicio en manual (valor de fábrica): {0}' -f $ac.Desc) 'OK' }
-            } catch { Registrar ('No se pudo restablecer el servicio {0}: {1}' -f $ac.Nombre, $_.Exception.Message) 'ERROR' }
+            foreach ($ns in @(Nombres-Servicio ([string]$ac.Nombre))) {
+                if (-not (Get-Service -Name $ns -ErrorAction SilentlyContinue)) { continue }
+                try {
+                    if ($Script:SvcDesactivadoFabrica -contains $ns) { Set-Service -Name $ns -StartupType Disabled; Registrar ('Servicio desactivado (valor de fábrica): {0}' -f $ac.Desc) 'OK' }
+                    elseif ($Script:SvcRetrasadoFabrica -contains $ns -or $ns -like 'GoogleUpdaterService*') { & sc.exe config $ns start= delayed-auto | Out-Null; Registrar ('Servicio en automático, inicio retrasado (valor de fábrica): {0}' -f $ac.Desc) 'OK' }
+                    elseif ($Script:SvcAutoFabrica -contains $ns -or $ns -like 'GoogleUpdaterInternalService*') { Set-Service -Name $ns -StartupType Automatic; Registrar ('Servicio en automático (valor de fábrica): {0}' -f $ac.Desc) 'OK' }
+                    else { Set-Service -Name $ns -StartupType Manual; Registrar ('Servicio en manual (valor de fábrica): {0}' -f $ac.Desc) 'OK' }
+                } catch { Registrar ('No se pudo restablecer el servicio {0}: {1}' -f $ns, $_.Exception.Message) 'ERROR' }
+            }
         } elseif ($ac.T -eq 'Task') {
             try {
                 $ruta = [string]$ac.Ruta
@@ -7546,6 +7798,11 @@ $Script:Reparaciones = @(
     @{ N = 'Reparar archivos del sistema'; D = 'Ejecuta DISM y SFC para reparar la imagen de Windows y archivos dañados. Puede tardar entre 10 y 30 minutos.'; Accion = { Reparar-Sistema }; Tarea = $true },
     @{ N = 'Restablecer la red'; D = 'Vacía la caché DNS y restablece Winsock y TCP/IP. Soluciona problemas de conexión raros. Pide reiniciar después.'; Accion = { Reiniciar-Red }; Tarea = $true },
     @{ N = 'Reiniciar Windows Update'; D = 'Reinicia los componentes de Windows Update y renombra sus carpetas de caché. Útil cuando las actualizaciones se traban o fallan.'; Accion = { Reiniciar-WindowsUpdate }; Tarea = $true },
+    @{ N = 'Destrabar la barra de tareas y el menú Inicio'; D = 'Reinicia el Explorador de Windows, que dibuja la barra de tareas, el menú Inicio y el escritorio. Es lo primero que conviene probar cuando no responden: la barra desaparece un segundo y vuelve, sin reiniciar la PC.'; Accion = { Reiniciar-BarraTareas }; Tarea = $true },
+    @{ N = 'Destrabar la búsqueda de Windows'; D = 'Para cuando no se puede escribir en la búsqueda o no aparece nada: la cierra y reinicia el servicio Windows Search. Vuelve a arrancar sola la próxima vez que busques.'; Accion = { Reiniciar-Busqueda }; Tarea = $true },
+    @{ N = 'Modo presentación (activar o desactivar)'; D = 'Para compartir pantalla, grabar o transmitir: oculta los íconos del escritorio y silencia las notificaciones emergentes. Tocándolo de nuevo (o desde el panel rápido junto al reloj) vuelve todo como estaba.'; Accion = { Alternar-ModoPresentacion }; Tarea = $false },
+    @{ N = 'Arreglar el sonido'; D = 'Reinicia los servicios de audio de Windows (y los vuelve a activar si alguien los desactivó). Arregla el "no se escucha nada" más común sin reiniciar la PC.'; Accion = { Reparar-Sonido }; Tarea = $true },
+    @{ N = 'Arreglar las miniaturas de fotos y videos'; D = 'Cuando las fotos y videos se ven con un ícono genérico en vez de la miniatura: borra la caché de miniaturas y Windows la vuelve a crear.'; Accion = { Reparar-Miniaturas }; Tarea = $true },
     @{ N = 'Reconstruir caché de iconos'; D = 'Arregla iconos en blanco o equivocados reconstruyendo la caché. El Explorador se reinicia un momento.'; Accion = { Reconstruir-Iconos }; Tarea = $true },
     @{ N = 'Abrir Windows Update'; D = 'Abre la pantalla de Windows Update para buscar e instalar actualizaciones manualmente.'; Accion = { Start-Process 'ms-settings:windowsupdate' }; Tarea = $false },
     @{ N = 'Abrir Restaurar sistema'; D = 'Abre el asistente para volver a un punto de restauración (la red de seguridad de esta herramienta).'; Accion = { Start-Process 'rstrui.exe' }; Tarea = $false },
@@ -7736,6 +7993,9 @@ function Restaurar-Plan {
         & powercfg /setactive $R.Original
         if ($LASTEXITCODE -ne 0) { & powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e }
         & powercfg /delete $R.Nuevo
+        # Los ajustes de energía que se hicieron sobre el plan borrado ya no tienen dónde volver: se sacan del respaldo.
+        $huerf = @($Script:Respaldo | Where-Object { $_ -and $_.Tipo -eq 'Potencia' -and [string]$_.Plan -eq [string]$R.Nuevo })
+        if ($huerf.Count -gt 0) { foreach ($h in $huerf) { [void]$Script:Respaldo.Remove($h) }; Guardar-Respaldo }
         Registrar 'Plan de energía original restaurado y plan de Chauri Tune eliminado.' 'OK'
     } catch {
         Registrar ('No se pudo restaurar el plan de energía: {0}' -f $_.Exception.Message) 'ERROR'
@@ -9043,7 +9303,10 @@ function Medir-Fps {
     $argPm = '--process_name "{0}" --output_file "{1}" --delay {2} --timed {3} --terminate_after_timed --no_console_stats --stop_existing_session' -f $proc, $csv, $esp, $dur
     Seccion ('Medir FPS: ' + $proc)
     Registrar ('Volvé al juego ahora: la medición empieza en {0} segundos y dura {1} segundos. Jugá normalmente o corré el benchmark del juego hasta que suene el aviso.' -f $esp, $dur) 'INFO'
-    $cod = Correr-Siempre $pm $argPm
+    # Mientras mide, se anota cada segundo la memoria disponible y qué tan ocupado está el disco, para poder decir
+    # por qué hubo tirones (si los hay). Solo cuenta lo que pasa durante la medición, no la espera inicial.
+    $dg = Correr-ConMuestreo $pm $argPm $esp
+    $cod = $dg.Codigo
     try { [System.Media.SystemSounds]::Asterisk.Play() } catch { }
     if (-not (Test-Path $csv)) {
         Registrar ('PresentMon no generó datos (código {0}). Revisá que el juego estuviera abierto y mostrando imagen, y que el nombre del .exe sea correcto.' -f $cod) 'ERROR'
@@ -9058,6 +9321,42 @@ function Medir-Fps {
     Guardar-Mediciones
     Mostrar-Mediciones
     Registrar ('Resultado: {0} FPS de promedio, 1 % low {1}, 0,1 % low {2}, {3} tirones ({4} cuadros medidos).' -f $r.Fps, $r.Low1, $r.Low01, $r.Tirones, $r.Cuadros) 'OK'
+    if ([int]$r.Tirones -ge 3 -and $dg.Muestras -gt 5) {
+        $causas = [System.Collections.ArrayList]::new()
+        if ($dg.PicosDisco -ge 2) { [void]$causas.Add(('el disco estuvo al máximo durante {0} segundos (una descarga o actualización en segundo plano, el juego instalado en un disco mecánico o la compilación de shaders)' -f $dg.PicosDisco)) }
+        if ($dg.PicosRam -ge 2) { [void]$causas.Add(('la memoria disponible bajó hasta {0} MB (probá el modo partida antes de jugar o la liberación automática de memoria en Monitor)' -f $dg.MinRamMB)) }
+        if ($causas.Count -gt 0) { Registrar ('Posible causa de los {0} tirones: {1}.' -f $r.Tirones, ($causas -join '; ')) 'AVISO' }
+        else { Registrar 'Durante los tirones el disco y la memoria estuvieron bien: lo más probable es el propio juego, el driver de video o la temperatura (mirala en Monitor).' 'INFO' }
+    }
+}
+
+# Como Correr-Siempre, pero cada segundo mide la memoria disponible y el uso del disco (después de la espera inicial).
+function Correr-ConMuestreo {
+    param([string]$Exe, [string]$Argumentos, [int]$Espera = 0)
+    $res = @{ Codigo = -1; PicosDisco = 0; PicosRam = 0; MinRamMB = 999999; Muestras = 0 }
+    $p = Start-Process -FilePath $Exe -ArgumentList $Argumentos -PassThru -WindowStyle Hidden
+    [void]$p.Handle
+    try { Asegurar-Recursos } catch { }
+    $reloj = [Diagnostics.Stopwatch]::StartNew()
+    $ultima = 0
+    while (-not $p.HasExited) {
+        Actualizar-UI
+        Start-Sleep -Milliseconds 200
+        $seg = [int]$reloj.Elapsed.TotalSeconds
+        if ($seg -le $ultima -or $seg -lt $Espera) { continue }
+        $ultima = $seg
+        try {
+            $libMB = [math]::Round(([Nativo.Recursos]::Memoria())[1] / 1MB)
+            if ($libMB -lt $res.MinRamMB) { $res.MinRamMB = $libMB }
+            if ($libMB -lt 500) { $res.PicosRam++ }
+            $dk = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -Filter "Name='_Total'" -OperationTimeoutSec 2 -ErrorAction Stop
+            if ($dk -and [double]$dk.PercentDiskTime -ge 85) { $res.PicosDisco++ }
+            $res.Muestras++
+        } catch { }
+    }
+    $p.WaitForExit()
+    $res.Codigo = $p.ExitCode
+    return $res
 }
 
 function Borrar-Mediciones {
@@ -9547,6 +9846,9 @@ function Evaluar-Ajuste {
                         $num = 0L
                         [void][long]::TryParse([string]$v, [ref]$num)
                         $r = (($num -band 2) -ne 0)
+                    } elseif ($ac.Nombre -eq 'NtfsDisableLastAccessUpdate' -and $null -ne $v) {
+                        # 1 (fijado por el usuario) y 0x80000001 (administrado por el sistema) desactivan igual la fecha de último acceso
+                        $r = (([long]$v -band 1) -ne 0)
                     } elseif ($ac.Nombre -eq 'DirectXUserGlobalSettings' -and $null -ne $v) {
                         $r = Dx-Tiene "$v" "$($ac.Valor)"
                     } else {
@@ -9558,15 +9860,18 @@ function Evaluar-Ajuste {
                     }
                 }
                 'Svc' {
-                    $ks = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Services\' + $ac.Nombre)
-                    $vs = $null
-                    if ($ks) { $vs = $ks.GetValue('Start', $null); $ks.Close() }
-                    if ($null -ne $vs) {
+                    $nombresSvc = $(if ([string]$ac.Nombre -like '*`**') { @(Nombres-Servicio ([string]$ac.Nombre)) } else { @([string]$ac.Nombre) })
+                    foreach ($ns in $nombresSvc) {
+                        $ks = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Services\' + $ns)
+                        $vs = $null
+                        if ($ks) { $vs = $ks.GetValue('Start', $null); $ks.Close() }
+                        if ($null -eq $vs) { continue }
                         $ini = [int]$vs
-                        if ($ac.Destino -eq 'Disabled') { $r = ($ini -eq 4) } else { $r = ($ini -ge 3) }
-                        if (-not $r) {
+                        $okSvc = $(if ($ac.Destino -eq 'Disabled') { ($ini -eq 4) } else { ($ini -ge 3) })
+                        if ($null -eq $r) { $r = $okSvc } else { $r = ($r -and $okSvc) }
+                        if (-not $okSvc -and -not $f) {
                             $dest = if ($ac.Destino -eq 'Disabled') { 'desactivado' } else { 'manual' }
-                            $f = ('el servicio {0} ({1}) está en {2} y debería estar en {3}' -f $ac.Desc, $ac.Nombre, (Nombre-Inicio $ini), $dest)
+                            $f = ('el servicio {0} ({1}) está en {2} y debería estar en {3}' -f $ac.Desc, $ns, (Nombre-Inicio $ini), $dest)
                         }
                     }
                 }
@@ -9619,11 +9924,21 @@ function Evaluar-Ajuste {
                     }
                 }
                 'UsbPM' {
-                    $vals = @(Valores-UsbEnergia)
-                    if ($vals.Count -gt 0) {
-                        $pe = @($vals | Where-Object { $_.Activo }).Count
+                    # Solo cuenta lo que está conectado ahora: Windows guarda una entrada por cada puerto donde alguna vez
+                    # enchufaste algo, y las de puertos que ya no usás no cambian nada. Cada dispositivo cuenta una vez,
+                    # así queda "en parte" si solo faltan los que conectaste después de aplicar.
+                    $porDisp = @{}
+                    foreach ($v in @(Valores-UsbEnergia -SoloConectados)) {
+                        $kd = ($v.Ruta -replace '\\Device Parameters(\\WDF)?$', '')
+                        if (-not $porDisp.ContainsKey($kd)) { $porDisp[$kd] = $false }
+                        if ($v.Activo) { $porDisp[$kd] = $true }
+                    }
+                    if ($porDisp.Count -gt 0) {
+                        $pe = @($porDisp.Values | Where-Object { $_ }).Count
+                        $tot += $porDisp.Count - 1
+                        $ok += $porDisp.Count - $pe - $(if ($pe -eq 0) { 1 } else { 0 })
                         $r = ($pe -eq 0)
-                        if (-not $r) { $f = ('{0} puertos o dispositivos USB todavía tienen el ahorro de energía activo (suelen ser dispositivos conectados después de aplicar)' -f $pe) }
+                        if (-not $r) { $f = ('{0} de {1} dispositivos USB conectados todavía tienen el ahorro de energía activo (pasa con lo que conectás después de aplicar o en otro puerto)' -f $pe, $porDisp.Count) }
                     }
                 }
                 'NetAdv' {
@@ -9671,10 +9986,18 @@ function Evaluar-Ajuste {
                             $kk = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey([string]$x.Sub)
                             $vv = $null
                             if ($kk) { $vv = $kk.GetValue('PnPCapabilities', $null); $kk.Close() }
-                            if ($null -eq $vv -or (([int]$vv -band 24) -ne 24)) { [void]$sin.Add([string]$x.Nombre) }
+                            if ($null -eq $vv -or (([int]$vv -band 24) -ne 24)) {
+                                # Las versiones anteriores lo hacían con Set-NetAdapterPowerManagement: también vale.
+                                $pm = $null
+                                try { $pm = Get-NetAdapterPowerManagement -Name ([string]$x.Nombre) -ErrorAction Stop } catch { }
+                                if (-not ($pm -and [string]$pm.AllowComputerToTurnOffDevice -eq 'Disabled')) { [void]$sin.Add([string]$x.Nombre) }
+                            }
                         }
                         $r = ($sin.Count -eq 0)
-                        if (-not $r) { $f = ('Windows todavía puede apagar la placa de red para ahorrar energía: {0} (si ya lo habías aplicado, pasa al reinstalar su driver)' -f ($sin -join ', ')) }
+                        # Cada placa cuenta una vez: si solo falta una (por ejemplo, la de Wi-Fi), queda "en parte".
+                        $tot += $ads.Count - 1
+                        $ok += $ads.Count - $sin.Count - $(if ($r) { 1 } else { 0 })
+                        if (-not $r) { $f = ('Windows todavía puede apagar la placa de red para ahorrar energía: {0} (si ya lo habías aplicado, pasa al actualizar o reinstalar su driver)' -f ($sin -join ', ')) }
                     }
                 }
                 'Dns' {
@@ -9949,7 +10272,7 @@ function Leer-BibliotecasSteam {
             [void]$libs.Add($sp)
             $vdf = Join-Path $sp 'steamapps\libraryfolders.vdf'
             if (Test-Path $vdf) {
-                foreach ($m in [regex]::Matches((Get-Content -Path $vdf -Raw), '"path"\s+"([^"]+)"')) {
+                foreach ($m in [regex]::Matches((Get-Content -LiteralPath $vdf -Raw -Encoding UTF8), '"path"\s+"([^"]+)"')) {
                     $p = $m.Groups[1].Value -replace '\\\\', '\'
                     if (-not $libs.Contains($p)) { [void]$libs.Add($p) }
                 }
@@ -9966,11 +10289,12 @@ function Detectar-Juegos {
         if (-not (Test-Path $sa)) { continue }
         foreach ($f in @(Get-ChildItem -Path $sa -Filter 'appmanifest_*.acf' -ErrorAction SilentlyContinue)) {
             try {
-                $t = Get-Content -Path $f.FullName -Raw
+                $t = Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8   # Steam los guarda en UTF-8 (F1® 25, Pokémon...)
                 $n = [regex]::Match($t, '"name"\s+"([^"]+)"').Groups[1].Value
                 $d = [regex]::Match($t, '"installdir"\s+"([^"]+)"').Groups[1].Value
-                if ($n -and $n -notmatch 'Steamworks|Redistributable|Proton|Steam Linux|SDK|Dedicated Server') {
-                    [void]$inst.Add(@{ N = $n; Dir = (Join-Path $sa ('common\' + $d)) })
+                $appid = [regex]::Match($f.Name, 'appmanifest_(\d+)\.acf').Groups[1].Value
+                if ($n -and $n -notmatch 'Steamworks|Redistributable|Proton|Steam Linux|SDK|Dedicated Server|Wallpaper Engine|SteamVR|Soundpad|3DMark|PCMark|Lossless Scaling|Spacewar|OBS Studio|Blender|Aseprite|VoiceMeeter|FPS Monitor|Steam Audio') {
+                    [void]$inst.Add(@{ N = $n; Dir = (Join-Path $sa ('common\' + $d)); AppId = $appid })
                 }
             } catch { }
         }
@@ -10023,12 +10347,96 @@ function Detectar-Juegos {
         if ($hallado) { $Script:JuegosDetectados[$g.Id] = @{ Dirs = @($dirs); Icono = [string]$icoReg } }
     }
     $otros = [System.Collections.ArrayList]::new()
+    $info = @{}
     foreach ($i in $inst) {
         $esDb = $false
         foreach ($g in $Script:JuegosDB) { if ($i.N -match $g.Patron) { $esDb = $true; break } }
-        if (-not $esDb -and -not $otros.Contains($i.N)) { [void]$otros.Add($i.N) }
+        if (-not $esDb -and -not $otros.Contains($i.N)) { [void]$otros.Add($i.N); $info[$i.N] = [string]$i.Dir; if ($i.AppId) { $Script:OtrosAppId[$i.N] = [string]$i.AppId } }
     }
     $Script:OtrosJuegos = @($otros | Sort-Object)
+    $Script:OtrosDirs = $info
+}
+
+# Juegos instalados que no están en la lista de consejos (cualquier juego de Steam o Epic, en cualquier disco).
+# Se muestran en la misma grilla; marcados cuentan para el modo juego automático, la memoria y la GPU.
+$Script:OtrosDirs = @{}
+$Script:OtrosAppId = @{}
+$Script:IconosAccesosSteam = $null
+# Ícono de un juego de Steam: el mismo del acceso directo que Steam crea en el Escritorio o en el menú Inicio
+# (steam://rungameid/<id> con su IconFile). Es el que la persona reconoce; el .exe más grande a veces es el del
+# lanzador o el anti-cheat.
+function Icono-AccesoSteam {
+    param([string]$AppId)
+    if (-not $AppId) { return '' }
+    if ($null -eq $Script:IconosAccesosSteam) {
+        $m = @{}
+        $lugares = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('CommonDesktopDirectory'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'Steam'), (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Steam'))
+        foreach ($d in ($lugares | Where-Object { $_ } | Select-Object -Unique)) {
+            foreach ($f in @(Get-ChildItem -LiteralPath $d -Filter '*.url' -File -ErrorAction SilentlyContinue)) {
+                try {
+                    $t = [IO.File]::ReadAllText($f.FullName)
+                    $id = [regex]::Match($t, 'steam://rungameid/(\d+)').Groups[1].Value
+                    $ico = [regex]::Match($t, '(?m)^IconFile=(.+)$').Groups[1].Value.Trim()
+                    if ($id -and $ico -and (Test-Path -LiteralPath $ico) -and -not $m.ContainsKey($id)) { $m[$id] = $ico }
+                } catch { }
+            }
+        }
+        # Sin acceso directo: Steam guarda igual el ícono de cada juego en steam\games (<hash>.ico), pero sin decir de cuál
+        # es; en ese caso se usa el del .exe del juego.
+        $Script:IconosAccesosSteam = $m
+    }
+    return [string]$Script:IconosAccesosSteam[$AppId]
+}
+$Script:OtrosNo = @()   # juegos de la grilla "otros" que desmarcaste (se lee de config.json al abrir)
+$Script:ExeOtros = @{}
+function Exe-PrincipalJuego {
+    param([string]$Dir)
+    if (-not $Dir -or -not (Test-Path -LiteralPath $Dir)) { return '' }
+    if ($Script:ExeOtros.ContainsKey($Dir)) { return $Script:ExeOtros[$Dir] }
+    $cand = [System.Collections.ArrayList]::new()
+    foreach ($sub in '', 'Binaries\Win64', 'Bin', 'bin\x64', 'x64', 'Win64', 'Game') {
+        $d = $(if ($sub) { Join-Path $Dir $sub } else { $Dir })
+        if (-not (Test-Path -LiteralPath $d)) { continue }
+        foreach ($f in @(Get-ChildItem -LiteralPath $d -Filter '*.exe' -File -ErrorAction SilentlyContinue)) {
+            if ($f.Name -match '(?i)unins|crash|setup|redist|vcredist|vc_redist|dxsetup|dotnet|install|report|helper|updater|eac|easyanticheat|anticheat|battleye|start_protected|launcher|cefsharp|webhelper|cefprocess|subprocess|prereq|bugsplat|sentry') { continue }
+            [void]$cand.Add($f)
+        }
+        # Juegos de Unreal: la carpeta del juego tiene el .exe chico de arranque y el real en <Juego>\Binaries\Win64
+        foreach ($dd in @(Get-ChildItem -LiteralPath $Dir -Directory -ErrorAction SilentlyContinue | Select-Object -First 6)) {
+            $bw = Join-Path $dd.FullName 'Binaries\Win64'
+            if ($sub -eq '' -and (Test-Path -LiteralPath $bw)) { foreach ($f in @(Get-ChildItem -LiteralPath $bw -Filter '*.exe' -File -ErrorAction SilentlyContinue)) { if ($f.Name -notmatch '(?i)crash|unins|report') { [void]$cand.Add($f) } } }
+        }
+    }
+    $carpeta = (Split-Path $Dir -Leaf) -replace '[^a-zA-Z0-9]', ''
+    $orden = @($cand | Sort-Object @{ E = { if ($_.Name -match '(?i)-Win64-Shipping\.exe$') { 0 } elseif ((($_.BaseName) -replace '[^a-zA-Z0-9]', '') -eq $carpeta) { 1 } else { 2 } } }, @{ E = { $_.Length }; Descending = $true })
+    $r = [string](@($orden | Select-Object -First 1 | ForEach-Object { $_.FullName })[0])
+    $Script:ExeOtros[$Dir] = $r
+    return $r
+}
+# Para el ícono (si no hay acceso directo de Steam): el .exe de arranque que se llama como la carpeta del juego
+# (en Unreal, el de la raíz tiene el ícono y el -Shipping a veces no), o si no el principal.
+function Exe-IconoJuego {
+    param([string]$Dir)
+    if (-not $Dir -or -not (Test-Path -LiteralPath $Dir)) { return '' }
+    $carpeta = (Split-Path $Dir -Leaf) -replace '[^a-zA-Z0-9]', ''
+    $raiz = @(Get-ChildItem -LiteralPath $Dir -Filter '*.exe' -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '(?i)unins|crash|setup|redist|launcher|start_protected|anticheat|easyanticheat|eac|battleye|helper|report' })
+    $mismo = @($raiz | Where-Object { ($_.BaseName -replace '[^a-zA-Z0-9]', '') -eq $carpeta })[0]
+    if ($mismo) { return $mismo.FullName }
+    if ($raiz.Count -eq 1) { return $raiz[0].FullName }
+    return (Exe-PrincipalJuego $Dir)
+}
+function Otros-Desmarcados {
+    if (-not @($Script:CbJuegos.Keys | Where-Object { $_ -like 'otro:*' }).Count) { return @($Script:OtrosNo) }
+    return @(@($Script:OtrosJuegos) | Where-Object { $Script:CbJuegos[('otro:' + $_)].IsChecked -ne $true })
+}
+function Otros-Seleccionados {
+    $l = [System.Collections.ArrayList]::new()
+    foreach ($n in @($Script:OtrosJuegos)) {
+        $cb = $Script:CbJuegos[('otro:' + $n)]
+        $sel = $(if ($cb) { $cb.IsChecked -eq $true } else { $Script:OtrosNo -notcontains $n })
+        if ($sel) { [void]$l.Add(@{ N = $n; Dir = [string]$Script:OtrosDirs[$n] }) }
+    }
+    return @($l)
 }
 
 function Juegos-Seleccionados {
@@ -10058,13 +10466,35 @@ function Construir-MisJuegos {
         $Script:CbJuegos[$g.Id] = $cb
         [void]$panel.Children.Add($cb)
     }
+    foreach ($n in @($Script:OtrosJuegos)) {
+        $cb = [System.Windows.Controls.CheckBox]::new()
+        $img = $null
+        try {
+            $rIco = Icono-AccesoSteam ([string]$Script:OtrosAppId[$n])
+            if (-not $rIco) { $rIco = Exe-IconoJuego ([string]$Script:OtrosDirs[$n]) }
+            $img = Imagen-Icono $rIco
+        } catch { }
+        $ic = Nuevo-Icono $img 0xE7FC 24
+        $ic.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+        $cb.Content = Fila-ConIcono $ic ($n + '  (instalado)')
+        $cb.VerticalContentAlignment = [System.Windows.VerticalAlignment]::Center
+        $cb.Width = 270
+        $cb.Margin = [System.Windows.Thickness]::new(0, 3, 12, 5)
+        $cb.Tag = 'otro:' + $n
+        $cb.ToolTip = 'Juego instalado que no está en la lista de consejos: marcado, cuenta para el modo juego automático, la limpieza de memoria mientras jugás y la GPU de alto rendimiento.'
+        $cb.IsChecked = ($Script:OtrosNo -notcontains $n)
+        $cb.Add_Click({ Mostrar-RecomJuegos; Guardar-Config })
+        $Script:CbJuegos[('otro:' + $n)] = $cb
+        [void]$panel.Children.Add($cb)
+    }
 }
 
 function Mostrar-RecomJuegos {
     $sel = @(Juegos-Seleccionados)
     $l = [System.Collections.ArrayList]::new()
-    if ($sel.Count -eq 0) {
+    if ($sel.Count -eq 0 -and @(Otros-Seleccionados).Count -eq 0) {
         [void]$l.Add('Marcá arriba los juegos que jugás para ver consejos de cada uno.')
+    } elseif ($sel.Count -eq 0) {
     } else {
         $sb = $null
         try { $sb = Confirm-SecureBootUEFI } catch { }
@@ -10081,9 +10511,11 @@ function Mostrar-RecomJuegos {
         }
         [void]$l.Add('El botón "Marcar ajustes para mis juegos" los marca en la pestaña Ajustes para que los apliques.')
     }
-    if ($Script:OtrosJuegos.Count -gt 0) {
+    $otrosSel = @(Otros-Seleccionados)
+    if ($otrosSel.Count -gt 0) {
         [void]$l.Add('')
-        [void]$l.Add('También detecté: ' + ($Script:OtrosJuegos -join ', ') + '. Para ellos valen los consejos generales de "Mi guía" (PASO 7) y la guía "Dentro del juego".')
+        foreach ($o in $otrosSel) { [void]$l.Add(('>> {0}' -f $o.N)) }
+        [void]$l.Add('   Para estos juegos valen los consejos generales de "Mi guía" (PASO 7) y la guía "Dentro del juego". Marcados, cuentan para el modo juego automático, la limpieza de memoria mientras jugás y "GPU de alto rendimiento para mis juegos".')
     }
     $Script:Ctl.TxtJuegosRecom.Text = ($l -join "`r`n")
 }
@@ -10108,9 +10540,22 @@ function Marcar-ParaJuegos {
 
 function Asignar-GpuJuegos {
     $sel = @(Juegos-Seleccionados)
-    if ($sel.Count -eq 0) { Registrar 'Marcá primero los juegos que jugás.' 'INFO'; return }
+    $otrosSel = @(Otros-Seleccionados)
+    if ($sel.Count -eq 0 -and $otrosSel.Count -eq 0) { Registrar 'Marcá primero los juegos que jugás.' 'INFO'; return }
     Seccion 'GPU de alto rendimiento para tus juegos'
     $n = 0
+    foreach ($o in $otrosSel) {
+        $x = Exe-PrincipalJuego $o.Dir
+        if (-not $x) { Registrar ('{0}: no se encontró su ejecutable; asignalo a mano con "Elegir juego (.exe)".' -f $o.N) 'INFO'; continue }
+        if ($Script:Simulacion) { Registrar ('Se asignaría la GPU de alto rendimiento a: {0}' -f $x) 'SIM'; continue }
+        try {
+            $k = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($Script:RutaGpuPref)
+            $k.SetValue($x, 'GpuPreference=2;', [Microsoft.Win32.RegistryValueKind]::String)
+            $k.Close()
+            Registrar ('GPU de alto rendimiento asignada a: {0}' -f $x) 'OK'
+            $n++
+        } catch { Registrar ('No se pudo asignar la GPU a {0}: {1}' -f $x, $_.Exception.Message) 'ERROR' }
+    }
     foreach ($g in $sel) {
         $det = $Script:JuegosDetectados[$g.Id]
         if (-not $det -or @($g.Exes).Count -eq 0) { Registrar ('{0}: no se pudo ubicar su ejecutable; asignalo a mano con "Elegir juego (.exe)".' -f $g.N) 'INFO'; continue }
@@ -10452,6 +10897,19 @@ function Chequeo-Salud {
         }
         if ($malos.Count -gt 0) { [void]$l.Add('    Instalá el driver desde la página del fabricante de la placa madre o la notebook (pestaña Guías y drivers). Es la causa más común de cuelgues y tirones después de formatear.') }
     } catch { [void]$l.Add('  No se pudo consultar el estado de los dispositivos.') }
+    # Microsoft GameInput duplicado (la versión de Windows y una copia vieja en Archivos de programas): causa tirones.
+    try {
+        $giSys = Join-Path $env:SystemRoot 'System32\GameInputSvc.exe'
+        $giX86 = $(if (${env:ProgramFiles(x86)}) { Join-Path ${env:ProgramFiles(x86)} 'Microsoft GameInput' } else { '' })
+        $giViejo = ($giX86 -and (Test-Path -LiteralPath $giX86) -and @(Archivos-SinEnlaces $giX86 '*.exe').Count -gt 0)
+        $giSvcs = @(Get-Service -Name 'GameInputSvc', 'GameInput*' -ErrorAction SilentlyContinue | Sort-Object Name -Unique)
+        if (((Test-Path -LiteralPath $giSys) -and $giViejo) -or $giSvcs.Count -gt 1) {
+            # Solo si están corriendo o arrancan solos: instaladas pero frenadas (en manual) no molestan.
+            if (@($giSvcs | Where-Object { [string]$_.Status -eq 'Running' -or [string]$_.StartType -eq 'Automatic' }).Count -gt 0) {
+                [void]$l.Add('  [ ! ] Microsoft GameInput duplicado: tenés la versión de Windows y una copia vieja en Archivos de programas (x86). Cuando corren las dos a la vez pueden causar tirones fuertes al jugar, sobre todo con joystick. Desinstalá "Microsoft GameInput" desde la pestaña Desinstalar (la de Windows queda intacta) o, si te tironea, probá el ajuste "Solución: tirones al jugar con joystick".')
+            }
+        }
+    } catch { }
     [void]$l.Add('')
     [void]$l.Add('MEMORIA RAM')
     $ram = Revisar-Ram
@@ -10501,6 +10959,35 @@ function Chequeo-Salud {
     if ($kp.Count -gt 0) { [void]$l.Add('    [ ! ] Pueden ser cortes de luz, la fuente de poder justa, temperaturas altas o inestabilidad.') }
     [void]$l.Add(('  Pantallazos azules: {0}' -f $bsod.Count))
     if ($bsod.Count -gt 0) { [void]$l.Add('    [ ! ] Revisá drivers (sobre todo el de video), RAM y temperaturas. Configuración > "Diagnóstico de memoria" ayuda a descartar la RAM.') }
+    # Cortes de la placa de red (frecuentes en Realtek 2.5GbE e Intel I225/I226 por sus modos de ahorro)
+    try {
+        $provRed = @('rt640x64', 'rt68cx21', 'rt26cx21', 'rtcx21', 'NetAdapterCx', 'e1dexpress', 'e2fnexpress', 'e2fexpress')
+        $evRed = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; Level = 2, 3; StartTime = $desde } -MaxEvents 400 -ErrorAction SilentlyContinue |
+            Where-Object { $provRed -contains [string]$_.ProviderName -and ([int]$_.Id -in 1, 2, 27, 32, 10400 -or [string]$_.Message -match '(?i)hardware\s+io\s+error|reset\s+to\s+device|restableci|link\s+down|disconnected|desconect') })
+        if ($evRed.Count -ge 2) {
+            $drvRed = ($evRed | Group-Object ProviderName | Sort-Object Count -Descending | Select-Object -First 1).Name
+            [void]$l.Add(('  Cortes o errores de la placa de red ({0}): {1} (último el {2:dd/MM HH:mm})' -f $drvRed, $evRed.Count, $evRed[0].TimeCreated))
+            [void]$l.Add('    [ ! ] La placa de red registró errores o desconexiones breves (pasa mucho con Realtek 2.5GbE e Intel I225/I226 por sus modos de ahorro). Puede causar picos de ping y tirones en juegos online: aplicá en Ajustes "Placa de red por cable sin ahorro de energía" y "Que Windows no apague la placa de red para ahorrar energía", y actualizá el driver de red desde la página de tu placa madre.')
+        }
+    } catch { }
+    # Windows Update que falla una y otra vez: qué significa el código, en criollo
+    try {
+        $evWu = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-WindowsUpdateClient'; Id = 20; StartTime = (Get-Date).AddDays(-7) } -MaxEvents 15 -ErrorAction SilentlyContinue)
+        if ($evWu.Count -ge 2) {
+            $codWu = $(if ([string]$evWu[0].Message -match '(0x[0-9A-Fa-f]{8})') { $Matches[1].ToUpper() } else { '' })
+            $ayudaWu = switch ($codWu) {
+                '0X80070070' { 'falta espacio libre en el disco C: (usá Herramientas > Limpieza profunda)' }
+                '0X80073712' { 'hay archivos de actualización dañados (usá Configuración > Reiniciar Windows Update y después Reparar archivos del sistema)' }
+                '0X800F081F' { 'faltan archivos base de Windows (usá Configuración > Reparar archivos del sistema)' }
+                '0X800F0922' { 'falló un instalador de la actualización o falta espacio en la partición del sistema' }
+                '0XC1900101' { 'un driver viejo o incompatible está frenando la actualización' }
+                '0X80072F8F' { 'el reloj de la PC está corrido (usá Configuración > Sincronizar la hora ahora)' }
+                default      { 'probá Configuración > Reiniciar Windows Update' }
+            }
+            [void]$l.Add(('  Actualizaciones de Windows con error (últimos 7 días): {0}{1}' -f $evWu.Count, $(if ($codWu) { (' (código {0})' -f $codWu) } else { '' })))
+            [void]$l.Add(('    [ ! ] Windows Update falló varias veces seguidas y puede estar gastando procesador y disco al reintentar: {0}.' -f $ayudaWu))
+        }
+    } catch { }
     try {
         $mem = Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-MemoryDiagnostics-Results' } -MaxEvents 1 -ErrorAction SilentlyContinue
         if ($mem) { [void]$l.Add(('  Último diagnóstico de memoria ({0:yyyy-MM-dd}): {1}' -f $mem.TimeCreated, $(if ($mem.Id -eq 1201) { 'sin errores' } else { 'ENCONTRÓ ERRORES: revisá la RAM' }))) }
@@ -11036,6 +11523,7 @@ function Lista-ExesJuegos {
             $k.Close()
         }
     } catch { }
+    foreach ($o in @(Otros-Seleccionados)) { $ex = Exe-PrincipalJuego $o.Dir; if ($ex) { [void]$n.Add(([IO.Path]::GetFileNameWithoutExtension($ex)).ToLower()) } }
     foreach ($x in (([string]$Script:Ctl.TxtAutoExtra.Text) -split '[,;\s]+')) { if ($x) { [void]$n.Add(([IO.Path]::GetFileNameWithoutExtension($x)).ToLower()) } }
     return @($n | Select-Object -Unique)
 }
@@ -11986,7 +12474,7 @@ function Buscar-Ocultos {
             $cb = [System.Windows.Controls.CheckBox]::new()
             $nota = ''
             if ($imp) { $nota = '   [hardware, audio o seguridad: mejor no tocarlo]' }
-            $cb.Content = Fila-ConIcono (Icono-DeComando ([string]$s.PathName) 0xE912 22) ('Servicio: {0} ({1}) · arranca con Windows; se pasaría a "manual"{2}' -f $s.DisplayName, $s.Name, $nota)
+            $cb.Content = Fila-ConIcono (Icono-DeComando ([string]$s.PathName) 0xE912 22) ('Servicio: {0} · arranca con Windows; se pasaría a "manual"{1}' -f $(if ([string]$s.DisplayName -like ('*(' + [string]$s.Name + ')*')) { [string]$s.DisplayName } else { '{0} ({1})' -f $s.DisplayName, $s.Name }), $nota)
             $cb.VerticalContentAlignment = [System.Windows.VerticalAlignment]::Center
             $cb.Margin = [System.Windows.Thickness]::new(0, 2, 0, 4)
             $cb.Tag = @{ T = 'Svc'; Nombre = [string]$s.Name; Desc = [string]$s.DisplayName }
@@ -11997,7 +12485,10 @@ function Buscar-Ocultos {
     } catch { }
     try {
         foreach ($t in @(Get-ScheduledTask -ErrorAction Stop | Where-Object { $_.TaskPath -notlike '\Microsoft\*' -and $_.TaskPath -ne $Script:CarpetaTareas -and [string]$_.State -ne 'Disabled' } | Sort-Object TaskName)) {
-            if ([string]$t.Author -match '^Microsoft') { continue }
+            if ([string]$t.Author -match '(?i)^Microsoft|\\Windows\\|%SystemRoot%|Microsoft Corporation') { continue }
+            if ([string]$t.TaskName -eq 'SoftLandingCreativeManagementTask') { continue }
+            # Tareas internas sin programa (acciones COM de Windows): no hay nada que mostrar ni que decidir.
+            if (@($t.Actions | ForEach-Object { [string]$_.Execute } | Where-Object { $_ }).Count -eq 0) { continue }
             $acc = (@($t.Actions | ForEach-Object { [string]$_.Execute }) | Where-Object { $_ }) -join ', '
             $cb = [System.Windows.Controls.CheckBox]::new()
             $cb.Content = Fila-ConIcono (Icono-DeComando ((@($t.Actions | ForEach-Object { [string]$_.Execute }) | Where-Object { $_ } | Select-Object -First 1)) 0xE823 22) ('Tarea: {0} · ejecuta {1}' -f $t.TaskName, $acc)
@@ -12065,7 +12556,7 @@ function Filtrar-Instalados {
 # =====================================================================
 $Script:Restos = @()
 $Script:ExclRestos = @('microsoft', 'windows', 'common files', 'windowsapps', 'package cache', 'packages', 'temp', 'nvidia', 'nvidia corporation', 'amd', 'ati', 'intel', 'realtek',
-    'google', 'mozilla', 'chauritune', 'optimizadorchauri', 'postformateo', 'ssh', 'uninstall information', 'internet explorer', 'windows defender', 'windows defender advanced threat protection',
+    'google', 'mozilla', 'chauritune', 'easyanticheat', 'easyanticheat_eos', 'battleye', 'riot vanguard', 'optimizadorchauri', 'postformateo', 'ssh', 'uninstall information', 'internet explorer', 'windows defender', 'windows defender advanced threat protection',
     'windows nt', 'windows mail', 'windows media player', 'windows photo viewer', 'windows portable devices', 'windows sidebar', 'windows security', 'windowspowershell',
     'modifiablewindowsapps', 'reference assemblies', 'msbuild', 'dotnet', 'iis', 'iis express', 'application data', 'crashdumps', 'd3dscache', 'connecteddevicesplatform',
     'comms', 'programs', 'publishers', 'virtualstore', 'history', 'inetcache', 'placeholdertilelogofolder', 'peerdistrepub', 'ssoapp', 'usoshared', 'usoprivate',
@@ -12959,7 +13450,7 @@ $Script:Perdidas = @()
 
 # Sube cuando cambia cómo se revisa el estado: así, después de actualizar Chauri Tune, una revisión más precisa
 # no se confunde con optimizaciones que "se perdieron" por una actualización de Windows.
-$Script:VersionRevision = 3
+$Script:VersionRevision = 4
 function Guardar-Instantanea {
     if (-not $Script:EstadoAj) { return }
     try {
@@ -12982,9 +13473,28 @@ function Revision-Perdidas {
     if ($Script:Perdidas.Count -gt 0) {
         $lista = ($Script:Perdidas | ForEach-Object { $_.Nombre }) -join '; '
         Registrar ('{0} optimizaciones dejaron de estar en efecto desde la última vez (probablemente por una actualización de Windows): {1}.' -f $Script:Perdidas.Count, $lista) 'AVISO'
-        if ($Globo) { Mostrar-Globo 'Chauri Tune' ('{0} optimizaciones se perdieron (posiblemente por una actualización de Windows). Abrí Chauri Tune para volver a aplicarlas.' -f $Script:Perdidas.Count) }
+        if ($Globo) {
+            # Tocando el aviso se abre Chauri Tune directo en el detalle (la tarea ya corre con permisos de administrador).
+            $Script:AbrirPerdidas = $false
+            Mostrar-Globo 'Chauri Tune' ('{0} optimizaciones se perdieron (posiblemente por una actualización de Windows). Tocá este aviso para ver cuáles y volver a aplicarlas.' -f $Script:Perdidas.Count) -AlClic { $Script:AbrirPerdidas = $true }
+            if ($Script:AbrirPerdidas) {
+                try {
+                    $ruta = $PSCommandPath
+                    $abierta = $false
+                    try { $m = [System.Threading.Mutex]::OpenExisting('Global\ChauriTuneVentana'); $m.Dispose(); $abierta = $true } catch { }
+                    if ($abierta) {
+                        # Ya está abierto: se le pide que muestre el detalle.
+                        Set-Content -LiteralPath (Join-Path $Script:Dir 'ver-perdidas.flag') -Value '1' -Encoding ASCII
+                        try { [System.Threading.EventWaitHandle]::OpenExisting('Global\ChauriTuneMostrar').Set() | Out-Null } catch { }
+                    } else {
+                        Start-Process -FilePath 'powershell.exe' -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -STA -File "{0}" -Relanzado -VerPerdidas' -f $ruta)
+                    }
+                } catch { }
+            }
+        }
         try {
             $Script:Ctl.BtnMarcarPerdidas.Visibility = [System.Windows.Visibility]::Visible
+            $Script:Ctl.BtnVerPerdidas.Visibility = [System.Windows.Visibility]::Visible
             Poner-EstadoMiPc
         } catch { }
     }
@@ -13020,6 +13530,33 @@ function Marcar-Perdidas {
     Actualizar-Contador
     $Script:Ctl.Tabs.SelectedItem = $Script:Ctl.TabAjustes
     Registrar ('Quedaron marcadas las {0} optimizaciones que se perdieron. Tocá "Aplicar seleccionados" para recuperarlas.' -f $ids.Count) 'INFO'
+}
+
+# Qué optimizaciones se perdieron y por qué, con la opción de verlas en Ajustes o restaurarlas ahí mismo.
+function Detalle-Perdidas {
+    $l = @($Script:Perdidas)
+    if ($l.Count -eq 0) { Aviso 'No hay optimizaciones perdidas: todo lo que estaba en efecto sigue igual.'; return }
+    $lin = [System.Collections.ArrayList]::new()
+    foreach ($a in ($l | Select-Object -First 15)) {
+        $por = $(if ($Script:FaltanAj -and $Script:FaltanAj.ContainsKey($a.Id) -and @($Script:FaltanAj[$a.Id]).Count -gt 0) { ' (' + (@($Script:FaltanAj[$a.Id])[0]) + ')' } else { '' })
+        [void]$lin.Add(('- {0}{1}' -f $a.Nombre, $por))
+    }
+    if ($l.Count -gt 15) { [void]$lin.Add(('- y {0} más.' -f ($l.Count - 15))) }
+    $msg = ("Estas {0} optimizaciones estaban en efecto y ya no (casi siempre las deshace una actualización de Windows o la reinstalación de un driver):`n`n{1}`n`n""Verlas en Ajustes"" las deja marcadas en la pestaña Ajustes para revisarlas una por una. ""Restaurarlas ahora"" las vuelve a aplicar (antes te muestra la lista para confirmar)." -f $l.Count, ($lin -join "`n"))
+    $r = Dialogo $msg 'Optimizaciones que se perdieron' 'Aviso' @('Verlas en Ajustes', 'Restaurarlas ahora', 'Cerrar') -Cancelar 2
+    if ($r -eq 0) { Ver-PerdidasEnAjustes } elseif ($r -eq 1) { Restaurar-Perdidas }
+}
+function Ver-PerdidasEnAjustes {
+    if (@($Script:Perdidas).Count -eq 0) { return }
+    # En modo simple no se ven todos los ajustes: se pasa a avanzado.
+    if ($Script:Modo -eq 'simple') { Cambiar-Modo }
+    Marcar-Perdidas
+    try {
+        $c = $Script:Ctl
+        foreach ($cb in 'ChkSoloPerf', 'ChkSoloRec') { if ($c[$cb]) { $c[$cb].IsChecked = $false } }
+        if ($c.RbEstMarcados) { $c.RbEstMarcados.IsChecked = $true }
+        Aplicar-FiltroAj
+    } catch { }
 }
 
 # Un clic: marca las que se perdieron y las vuelve a aplicar (Ejecutar-Ajustes muestra la lista y pide confirmación).
@@ -13058,8 +13595,78 @@ $Script:Saliendo = $false
 
 function Mostrar-Ventana {
     $Script:Ventana.Show()
-    $Script:Ventana.WindowState = [System.Windows.WindowState]::Normal
+    if ($Script:Ventana.WindowState -eq [System.Windows.WindowState]::Minimized) { $Script:Ventana.WindowState = [System.Windows.WindowState]::Normal }
+    # Al frente aunque otra ventana tenga el foco (Windows no deja robarlo: se pone arriba un instante)
+    $Script:Ventana.Topmost = $true
     [void]$Script:Ventana.Activate()
+    $Script:Ventana.Topmost = $false
+}
+
+# Colores del menú del ícono junto al reloj, iguales al tema elegido (Claro, Oscuro o Medianoche).
+function Pintar-MenuBandeja {
+    if (-not $Script:Bandeja -or -not $Script:Bandeja.ContextMenuStrip) { return }
+    $t = $Script:Temas[$Script:Tema]
+    if (-not $t) { return }
+    $col = { param([string]$Hex) [System.Drawing.ColorTranslator]::FromHtml($Hex) }
+    $fondo = & $col $t.BrPanel; $hover = & $col $t.BrTab; $borde = & $col $t.BrBorde
+    $texto = & $col $t.BrTexto; $suave = & $col $t.BrTextoSuave
+    $menus = [System.Collections.ArrayList]::new()
+    $pila = [System.Collections.Stack]::new()
+    $pila.Push($Script:Bandeja.ContextMenuStrip)
+    while ($pila.Count -gt 0) {
+        $m = $pila.Pop()
+        [void]$menus.Add($m)
+        foreach ($it in @($m.Items)) { if ($it -is [System.Windows.Forms.ToolStripMenuItem]) { $pila.Push($it.DropDown) } }
+    }
+    try {
+        if (-not ('ChauriTune.RendererMenu' -as [type])) {
+            Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @"
+using System.Drawing;
+using System.Windows.Forms;
+namespace ChauriTune {
+    public class ColoresMenu : ProfessionalColorTable {
+        private Color f, h, b;
+        public ColoresMenu(Color fondo, Color hover, Color borde) { f = fondo; h = hover; b = borde; UseSystemColors = false; }
+        public override Color MenuItemSelected { get { return h; } }
+        public override Color MenuItemSelectedGradientBegin { get { return h; } }
+        public override Color MenuItemSelectedGradientEnd { get { return h; } }
+        public override Color MenuItemPressedGradientBegin { get { return h; } }
+        public override Color MenuItemPressedGradientEnd { get { return h; } }
+        public override Color MenuItemPressedGradientMiddle { get { return h; } }
+        public override Color CheckBackground { get { return h; } }
+        public override Color CheckSelectedBackground { get { return h; } }
+        public override Color CheckPressedBackground { get { return h; } }
+        public override Color ButtonSelectedBorder { get { return h; } }
+        public override Color MenuItemBorder { get { return h; } }
+        public override Color MenuBorder { get { return b; } }
+        public override Color ToolStripDropDownBackground { get { return f; } }
+        public override Color ImageMarginGradientBegin { get { return f; } }
+        public override Color ImageMarginGradientMiddle { get { return f; } }
+        public override Color ImageMarginGradientEnd { get { return f; } }
+        public override Color SeparatorDark { get { return b; } }
+        public override Color SeparatorLight { get { return f; } }
+    }
+    public class RendererMenu : ToolStripProfessionalRenderer {
+        private Color t, d, h;
+        public RendererMenu(Color fondo, Color hover, Color borde, Color texto, Color apagado) : base(new ColoresMenu(fondo, hover, borde)) { t = texto; d = apagado; h = hover; RoundedEdges = false; }
+        // El renglón elegido (o con su submenú abierto) se pinta a mano: Windows usa un celeste claro en algunos estados.
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e) {
+            if ((e.Item.Selected || e.Item.Pressed) && e.Item.Enabled) {
+                using (SolidBrush b = new SolidBrush(h)) { e.Graphics.FillRectangle(b, new Rectangle(2, 0, e.Item.Width - 4, e.Item.Height)); }
+            } else { base.OnRenderMenuItemBackground(e); }
+        }
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) { e.TextColor = e.Item.Enabled ? t : d; base.OnRenderItemText(e); }
+        protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e) { e.ArrowColor = t; base.OnRenderArrow(e); }
+    }
+}
+"@
+        }
+        foreach ($m in $menus) { $m.Renderer = New-Object ChauriTune.RendererMenu($fondo, $hover, $borde, $texto, $suave) }
+    } catch {
+        if (-not $Script:AvisoRendererMenu) { $Script:AvisoRendererMenu = $true; try { Add-Content -Path (Join-Path $Script:Dir 'menu-bandeja.log') -Value ('{0:yyyy-MM-dd HH:mm} {1}' -f (Get-Date), $_.Exception.ToString()) -Encoding UTF8 } catch { } }
+        # Si no se pudo armar el dibujo propio, al menos fondo y texto con los colores del tema
+        foreach ($m in $menus) { try { $m.BackColor = $fondo; $m.ForeColor = $texto } catch { } }
+    }
 }
 
 function Crear-Bandeja {
@@ -13070,35 +13677,53 @@ function Crear-Bandeja {
     catch { try { $ni.Icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Get-Process -Id $PID).Path) } catch { $ni.Icon = [System.Drawing.SystemIcons]::Application } }
     $ni.Text = 'Chauri Tune'
     $menu = New-Object System.Windows.Forms.ContextMenuStrip
+    # Menú corto: lo de todos los días. Lo demás (buscador, brillo, modo presentación) está en el panel rápido (clic izquierdo).
+    $panel = $menu.Items.Add('Abrir el panel rápido')
+    $panel.Font = [System.Drawing.Font]::new($panel.Font, [System.Drawing.FontStyle]::Bold)
+    $panel.Add_Click({ Abrir-PanelBandeja })
     $abrir = $menu.Items.Add('Abrir Chauri Tune')
-    $abrir.Font = [System.Drawing.Font]::new($abrir.Font, [System.Drawing.FontStyle]::Bold)
     $abrir.Add_Click({ Mostrar-Ventana })
     [void]$menu.Items.Add('-')
-    $mem = $menu.Items.Add('Liberar memoria ahora')
-    $mem.Add_Click({ Bandeja-LiberarMemoria })
     $partida = $menu.Items.Add('Modo partida: cerrar los programas elegidos')
     $partida.Add_Click({ Bandeja-Partida })
     $volver = $menu.Items.Add('Volver a abrir lo que cerré')
     $volver.Add_Click({ try { Volver-ModoPartida } catch { } })
-    $brillo = [System.Windows.Forms.ToolStripMenuItem]::new('Brillo de los monitores')
-    foreach ($v in 25, 50, 75, 100) {
-        $it = $brillo.DropDownItems.Add(('{0} %' -f $v))
-        $it.Tag = $v
-        $it.Add_Click({ param($s, $e) Bandeja-Brillo ([int]$s.Tag) })
+    $mem = $menu.Items.Add('Liberar memoria ahora')
+    $mem.Add_Click({ Bandeja-LiberarMemoria })
+    $hz = [System.Windows.Forms.ToolStripMenuItem]::new('Frecuencia de pantalla (Hz)')
+    [void]$hz.DropDownItems.Add('...')
+    [void]$menu.Items.Add($hz)
+    $fix = [System.Windows.Forms.ToolStripMenuItem]::new('Solucionar un problema')
+    foreach ($f in $Script:ArreglosRapidos) {
+        $it = $fix.DropDownItems.Add([string]$f.N)
+        $it.Tag = [string]$f.Id
+        $it.Add_Click({ param($s, $e) Bandeja-Arreglo ([string]$s.Tag) })
     }
-    [void]$menu.Items.Add($brillo)
+    [void]$menu.Items.Add($fix)
     [void]$menu.Items.Add('-')
     $Script:BandejaVolver = $volver
     $Script:BandejaPartida = $partida
-    $menu.Add_Opening({ try { $Script:BandejaVolver.Enabled = (@($Script:PartidaCerrados).Count -gt 0); $Script:BandejaPartida.Enabled = (@($Script:PartidaMarcados).Count -gt 0) } catch { } })
+    $Script:BandejaHz = $hz
+    $menu.Add_Opening({
+        try {
+            $hay = (@($Script:PartidaCerrados).Count -gt 0)
+            $Script:BandejaVolver.Visible = $hay
+            $Script:BandejaPartida.Visible = -not $hay
+            $Script:BandejaPartida.Enabled = (@($Script:PartidaMarcados).Count -gt 0)
+        } catch { }
+        try { Poblar-MenuHz $Script:BandejaHz; Pintar-MenuBandeja } catch { }
+    })
     $salir = $menu.Items.Add('Salir')
     $salir.Add_Click({ $Script:Saliendo = $true; $Script:Ventana.Close() })
     $ni.ContextMenuStrip = $menu
-    $ni.Add_DoubleClick({ Mostrar-Ventana })
+    $ni.Add_MouseClick({ param($s, $e) if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) { Abrir-PanelBandeja } })
+    $ni.Add_DoubleClick({ try { if ($Script:FlyoutBandeja) { $Script:FlyoutBandeja.Close() } } catch { }; Mostrar-Ventana })
     # Al pasar el mouse: memoria libre (el texto de la bandeja admite hasta 63 caracteres).
     $ni.Add_MouseMove({ try { Asegurar-Recursos; $m = [Nativo.Recursos]::Memoria(); $Script:Bandeja.Text = ('Chauri Tune · memoria lista para usar: {0}' -f (Texto-Bytes $m[1])) } catch { } })
     $ni.Visible = $true
     $Script:Bandeja = $ni
+    Pintar-MenuBandeja
+    Iniciar-AutoHz
 }
 
 function Bandeja-LiberarMemoria {
@@ -13139,25 +13764,454 @@ function Bandeja-Brillo {
 function Bandeja-Partida {
     $lista = @($Script:PartidaMarcados)
     if ($lista.Count -eq 0) { Mostrar-Ventana; return }
-    $r = [System.Windows.Forms.MessageBox]::Show(("Se van a cerrar: {0}.`n`nGuardá lo que tengas abierto en esos programas antes de seguir. ¿Continuar?" -f ($lista -join ', ')), 'Modo partida', [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
-    if ($r -ne [System.Windows.Forms.DialogResult]::Yes) { return }
+    if ((Dialogo ("Se van a cerrar: {0}.`n`nGuardá lo que tengas abierto en esos programas antes de seguir. ¿Continuar?" -f ($lista -join ', ')) 'Modo partida' 'Pregunta' @('Sí', 'No') -Cancelar 1) -ne 0) { return }
     Iniciar-ModoPartida -Lista $lista -Confirmado
     $n = @($Script:PartidaCerrados).Count
     $Script:Bandeja.ShowBalloonTip(5000, 'Modo partida', $(if ($Script:Simulacion) { 'Modo simulación: no se cerró nada.' } else { ('Se cerraron {0} programas. Para reabrirlos: clic derecho en este ícono > Volver a abrir lo que cerré.' -f $n) }), [System.Windows.Forms.ToolTipIcon]::Info)
 }
 
+# --- Arreglos rápidos (bandeja, panel rápido y Configuración) ---
+# Los problemas de todos los días que Windows mismo arregla así: reiniciar lo que se trabó.
+function Reiniciar-BarraTareas {
+    Seccion 'Destrabar la barra de tareas y el menú Inicio'
+    if ($Script:Simulacion) { Registrar 'Se reiniciaría el Explorador (la barra de tareas y el escritorio desaparecen un segundo y vuelven).' 'SIM'; return }
+    Reiniciar-Explorador
+    Registrar 'Explorador reiniciado: la barra de tareas y el menú Inicio deberían responder de nuevo. Las carpetas que tenías abiertas se vuelven a abrir.' 'OK'
+}
+function Reiniciar-Busqueda {
+    Seccion 'Destrabar la búsqueda de Windows'
+    if ($Script:Simulacion) { Registrar 'Se cerraría la búsqueda (SearchHost) y se reiniciaría el servicio Windows Search. Vuelve a arrancar sola la próxima vez que busques.' 'SIM'; return }
+    foreach ($n in 'SearchHost', 'SearchApp', 'SearchUI') { Stop-Process -Name $n -Force -ErrorAction SilentlyContinue }
+    try {
+        $s = Get-Service WSearch -ErrorAction Stop
+        if ([string]$s.StartType -ne 'Disabled') { Restart-Service WSearch -Force -ErrorAction Stop }
+        Registrar 'Búsqueda reiniciada: abrí Inicio y probá buscar de nuevo. Si sigue sin encontrar archivos, usá "Reconstruir el índice de búsqueda".' 'OK'
+    } catch { Registrar ('Se cerró la búsqueda, pero no se pudo reiniciar el servicio Windows Search: {0}' -f $_.Exception.Message) 'AVISO' }
+}
+function Reparar-Sonido {
+    Seccion 'Arreglar el sonido'
+    if ($Script:Simulacion) { Registrar 'Se reiniciarían los servicios de audio de Windows (el sonido se corta un segundo).' 'SIM'; return }
+    try {
+        foreach ($n in 'AudioEndpointBuilder', 'Audiosrv') {
+            $s = Get-Service $n -ErrorAction Stop
+            if ([string]$s.StartType -eq 'Disabled') { Set-Service $n -StartupType Automatic; Registrar ('El servicio {0} estaba desactivado: se volvió a automático.' -f $n) 'AVISO' }
+        }
+        Restart-Service AudioEndpointBuilder -Force -ErrorAction Stop
+        Start-Service Audiosrv -ErrorAction SilentlyContinue
+        Registrar 'Servicios de audio reiniciados. Si sigue sin sonar, revisá en el panel de Sonido qué salida está elegida (auriculares, parlantes o el monitor por HDMI).' 'OK'
+    } catch { Registrar ('No se pudieron reiniciar los servicios de audio: {0}' -f $_.Exception.Message) 'ERROR' }
+}
+function Reparar-Miniaturas {
+    Seccion 'Arreglar las miniaturas de fotos y videos'
+    if ($Script:Simulacion) { Registrar 'Se borraría la caché de miniaturas y se reiniciaría el Explorador; Windows las vuelve a crear solo.' 'SIM'; return }
+    Reiniciar-Explorador -Mientras {
+        Start-Sleep -Seconds 1
+        foreach ($la in @(Rutas-LocalAppData)) {
+            foreach ($f in @(Archivos-SinEnlaces (Join-Path $la 'Microsoft\Windows\Explorer') 'thumbcache_*.db')) {
+                try { Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop } catch { }
+            }
+        }
+    }
+    Registrar 'Caché de miniaturas borrada: al abrir una carpeta, Windows vuelve a generarlas (la primera vez tarda un poco).' 'OK'
+}
+
+$Script:ArreglosRapidos = @(
+    @{ Id = 'barra';     N = 'La barra de tareas o el menú Inicio no responden'; Accion = { Reiniciar-BarraTareas }; Aviso = 'La barra de tareas y el escritorio desaparecen un segundo y vuelven.' },
+    @{ Id = 'busqueda';  N = 'La búsqueda de Windows no funciona';                Accion = { Reiniciar-Busqueda } },
+    @{ Id = 'internet';  N = 'Hay internet pero las páginas no cargan';          Accion = { Reiniciar-Red }; Aviso = 'Restablece la red de Windows (DNS, Winsock y TCP/IP). Después hay que reiniciar la PC.' },
+    @{ Id = 'sonido';    N = 'No se escucha el sonido';                          Accion = { Reparar-Sonido }; Aviso = 'El sonido se corta un segundo.' },
+    @{ Id = 'impresora'; N = 'La impresora no imprime (trabajo trabado)';        Accion = { Vaciar-ColaImpresion }; Aviso = 'Se borran los trabajos que estaban esperando para imprimir.' },
+    @{ Id = 'miniaturas'; N = 'Las fotos y videos se ven sin miniatura';         Accion = { Reparar-Miniaturas }; Aviso = 'La barra de tareas y el escritorio desaparecen un segundo y vuelven.' }
+)
+
+function Bandeja-Arreglo {
+    param([string]$Id)
+    $f = @($Script:ArreglosRapidos | Where-Object { $_.Id -eq $Id })[0]
+    if (-not $f) { return }
+    $txt = [string]$f.N + '.' + $(if ($f.Aviso) { "`n`n" + $f.Aviso } else { '' }) + "`n`n¿Seguir?"
+    if ((Dialogo $txt 'Chauri Tune: solucionar un problema' 'Pregunta' @('Sí', 'No') -Cancelar 1) -ne 0) { return }
+    $err0 = $Script:ErroresLog
+    try { & $f.Accion } catch { Registrar ('{0}: {1}' -f $f.N, $_.Exception.Message) 'ERROR' }
+    $msj = $(if ($Script:Simulacion) { 'Modo simulación: no se cambió nada (mirá en el registro qué se haría).' } elseif ($Script:ErroresLog -gt $err0) { 'No se pudo completar. El detalle está en el registro de Chauri Tune.' } elseif ($Id -eq 'internet') { 'Listo. Reiniciá la PC para terminar de restablecer la red.' } else { 'Listo. Probá de nuevo.' })
+    try { $Script:Bandeja.ShowBalloonTip(5000, [string]$f.N, $msj, [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
+}
+
+# --- Frecuencia de pantalla (Hz) ---
+function Cambiar-HzPantalla {
+    param([string]$Disp, [int]$Hz, [string]$Nombre)
+    if ($Script:Simulacion) { Registrar ('Pantalla {0}: se cambiaría a {1} Hz (modo simulación: no se cambia).' -f $Nombre, $Hz) 'SIM'; return $false }
+    Asegurar-Recursos
+    if ([Nativo.Pantalla]::CambiarHz($Disp, [uint32]$Hz)) { Registrar ('Pantalla {0}: ahora a {1} Hz.' -f $Nombre, $Hz) 'OK'; return $true }
+    Registrar ('Pantalla {0}: la placa de video no aceptó {1} Hz.' -f $Nombre, $Hz) 'ERROR'
+    return $false
+}
+function Leer-Pantallas {
+    try { Asegurar-Recursos; return @([Nativo.Pantalla]::Listar() | ForEach-Object {
+        $p = $_ -split '\|'
+        @{ Disp = $p[0]; Nom = $p[1]; Res = $p[2]; Hz = [int]$p[3]; Lista = @($p[4] -split ',' | Where-Object { $_ } | ForEach-Object { [int]$_ }) }
+    }) } catch { return @() }
+}
+function Poblar-MenuHz {
+    param($Menu)
+    $Menu.DropDownItems.Clear()
+    $pant = @(Leer-Pantallas)
+    if ($pant.Count -eq 0) { $v = $Menu.DropDownItems.Add('(no se pudo leer la pantalla)'); $v.Enabled = $false; return }
+    foreach ($pa in $pant) {
+        $padre = $Menu
+        if ($pant.Count -gt 1) {
+            $padre = [System.Windows.Forms.ToolStripMenuItem]::new(('{0} ({1}, {2} Hz)' -f $pa.Nom, $pa.Res, $pa.Hz))
+            [void]$Menu.DropDownItems.Add($padre)
+        }
+        $max = ($pa.Lista | Measure-Object -Maximum).Maximum
+        foreach ($h in $pa.Lista) {
+            $etq = ('{0} Hz' -f $h)
+            if ($h -eq 60 -and $max -gt 60) { $etq += ' (ahorra batería)' } elseif ($h -eq $max -and $pa.Lista.Count -gt 1) { $etq += ' (máximo)' }
+            # El tilde va en el texto: el de Windows es negro y no se ve sobre los temas oscuros.
+            $mi = [System.Windows.Forms.ToolStripMenuItem]::new($(if ($h -eq $pa.Hz) { [string][char]0x2713 + '  ' + $etq } else { '     ' + $etq }))
+            $mi.Tag = @{ Disp = $pa.Disp; Hz = $h; Nom = $pa.Nom }
+            $mi.Add_Click({ param($s, $e) $d = $s.Tag; [void](Cambiar-HzPantalla $d.Disp $d.Hz $d.Nom) })
+            [void]$padre.DropDownItems.Add($mi)
+        }
+    }
+    if ($Script:Hw -and $Script:Hw.EsPortatil) {
+        [void]$Menu.DropDownItems.Add('-')
+        $auto = [System.Windows.Forms.ToolStripMenuItem]::new($(if ($Script:AutoHzBateria) { [string][char]0x2713 + '  ' } else { '     ' }) + 'Bajar a 60 Hz cuando desenchufo el cargador')
+        $auto.Add_Click({ $Script:AutoHzBateria = -not $Script:AutoHzBateria; Guardar-Config; Iniciar-AutoHz })
+        [void]$Menu.DropDownItems.Add($auto)
+    }
+}
+# Notebooks: con el cargador desenchufado baja la pantalla principal a 60 Hz y al enchufar vuelve a lo que tenía.
+# Se revisa cada 5 segundos con un temporizador de la ventana (un evento de energía de Windows llegaría desde otro
+# hilo, y en PowerShell 5.1 eso puede cerrar el programa).
+$Script:AutoHzBateria = $false   # se lee de config.json al abrir
+$Script:HzAntesBateria = $null
+function Iniciar-AutoHz {
+    if (-not $Script:AutoHzBateria) { if ($Script:AutoHzTimer) { $Script:AutoHzTimer.Stop() }; return }
+    if (-not $Script:AutoHzTimer) {
+        $t = New-Object System.Windows.Threading.DispatcherTimer
+        $t.Interval = [TimeSpan]::FromSeconds(5)
+        $t.Add_Tick({ try { Tick-AutoHz } catch { } })
+        $Script:AutoHzTimer = $t
+    }
+    $Script:AutoHzTimer.Start()
+}
+function Tick-AutoHz {
+    if (-not $Script:AutoHzBateria -or $Script:Simulacion) { return }
+    Add-Type -AssemblyName System.Windows.Forms
+    $bat = ([System.Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus -eq [System.Windows.Forms.PowerLineStatus]::Offline)
+    $pa = @(Leer-Pantallas)[0]
+    if (-not $pa) { return }
+    if ($bat -and -not $Script:HzAntesBateria -and $pa.Hz -gt 60 -and ($pa.Lista -contains 60)) {
+        $Script:HzAntesBateria = $pa.Hz
+        if (Cambiar-HzPantalla $pa.Disp 60 $pa.Nom) { try { $Script:Bandeja.ShowBalloonTip(3000, 'Chauri Tune', ('Sin cargador: pantalla a 60 Hz para que dure más la batería (estaba a {0} Hz).' -f $Script:HzAntesBateria), [System.Windows.Forms.ToolTipIcon]::Info) } catch { } }
+    } elseif (-not $bat -and $Script:HzAntesBateria) {
+        $volver = $Script:HzAntesBateria
+        $Script:HzAntesBateria = $null
+        if ($pa.Hz -ne $volver) { [void](Cambiar-HzPantalla $pa.Disp $volver $pa.Nom) }
+    }
+}
+
+# --- Modo presentación: escritorio sin íconos y sin notificaciones emergentes (compartir pantalla, grabar, transmitir) ---
+$Script:RutaPresentacion = Join-Path $Script:Dir 'modo-presentacion.json'
+function Estado-ModoPresentacion { return [bool](Test-Path -LiteralPath $Script:RutaPresentacion) }
+function Alternar-ModoPresentacion {
+    $activo = Estado-ModoPresentacion
+    if ($Script:Simulacion) { Registrar ('Modo presentación: se {0} los íconos del escritorio y las notificaciones emergentes (modo simulación: no se cambia).' -f $(if ($activo) { 'volverían a mostrar' } else { 'ocultarían' })) 'SIM'; return }
+    Asegurar-Recursos
+    $kPush = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications'
+    if (-not $activo) {
+        $toast = $null
+        try { $toast = (Get-ItemProperty -Path $kPush -Name ToastEnabled -ErrorAction Stop).ToastEnabled } catch { }
+        Escribir-Atomico $Script:RutaPresentacion (@{ Iconos = [Nativo.Escritorio]::IconosVisibles(); Toast = $toast } | ConvertTo-Json)
+        if (-not (Test-Path $kPush)) { New-Item -Path $kPush -Force | Out-Null }
+        Set-ItemProperty -Path $kPush -Name ToastEnabled -Value 0 -Type DWord -ErrorAction SilentlyContinue
+        [Nativo.Escritorio]::MostrarIconos($false)
+        Registrar 'Modo presentación activado: escritorio sin íconos y sin notificaciones emergentes. Para volver, tocalo de nuevo en el panel rápido (clic en el ícono junto al reloj).' 'OK'
+    } else {
+        $est = $null
+        try { $est = Get-Content -LiteralPath $Script:RutaPresentacion -Raw -Encoding UTF8 | ConvertFrom-Json } catch { }
+        if (-not $est -or $est.Iconos -ne $false) { [Nativo.Escritorio]::MostrarIconos($true) }
+        if ($est -and $null -ne $est.Toast) { Set-ItemProperty -Path $kPush -Name ToastEnabled -Value ([int]$est.Toast) -Type DWord -ErrorAction SilentlyContinue }
+        else { Remove-ItemProperty -Path $kPush -Name ToastEnabled -ErrorAction SilentlyContinue }
+        Remove-Item -LiteralPath $Script:RutaPresentacion -Force -ErrorAction SilentlyContinue
+        Registrar 'Modo presentación desactivado: volvieron los íconos del escritorio y las notificaciones.' 'OK'
+    }
+}
+
+# --- Panel rápido (clic izquierdo en el ícono junto al reloj) ---
+# Ventanita con los colores del tema: buscador de todo Chauri Tune, cuatro botones de uso diario, brillo y arreglos.
+# Los controles se guardan en $Script:PanelR para que los eventos los encuentren (sin GetNewClosure, que separaría
+# las variables $Script: del resto del programa).
+$Script:FlyoutBandeja = $null
+$Script:PanelR = @{}
+$Script:PanelCerradoEn = [datetime]::MinValue
+function Boton-Panel {
+    param([string]$Texto, [string]$Estilo, [string]$Tip)
+    $b = [System.Windows.Controls.Button]::new()
+    try { $b.Style = $Script:Ventana.FindResource($Estilo) } catch { }
+    $b.Content = $Texto
+    $b.Margin = [System.Windows.Thickness]::new(3)
+    $b.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Stretch
+    if ($Tip) { $b.ToolTip = $Tip }
+    return $b
+}
+function Acciones-RapidasPanel {
+    $l = @(
+        @{ T = 'Liberar memoria'; Busca = 'liberar memoria ram'; Run = { Bandeja-LiberarMemoria } },
+        @{ T = 'Modo presentación (escritorio limpio, sin notificaciones)'; Busca = 'modo presentacion stream grabar compartir pantalla notificaciones iconos escritorio'; Run = { Alternar-ModoPresentacion } },
+        @{ T = 'Modo partida'; Busca = 'modo partida cerrar programas juego'; Run = { Bandeja-Partida } }
+    )
+    foreach ($f in $Script:ArreglosRapidos) { $l += @{ T = [string]$f.N; Busca = ([string]$f.N + ' solucionar arreglar problema'); Run = [scriptblock]::Create("Bandeja-Arreglo '$($f.Id)'") } }
+    foreach ($pa in @(Leer-Pantallas)) { foreach ($h in $pa.Lista) { $l += @{ T = ('Pantalla {0} a {1} Hz' -f $pa.Nom, $h); Busca = ('{0} hz frecuencia pantalla monitor' -f $h); Run = [scriptblock]::Create(('[void](Cambiar-HzPantalla ''{0}'' {1} ''{2}'')' -f $pa.Disp, $h, ($pa.Nom -replace "'", "''"))) } } }
+    return $l
+}
+function Abrir-PanelBandeja {
+    if ($Script:FlyoutBandeja) { try { $Script:FlyoutBandeja.Close() } catch { }; return }
+    # El clic que cerró el panel (al perder el foco) no lo vuelve a abrir enseguida.
+    if (((Get-Date) - $Script:PanelCerradoEn).TotalMilliseconds -lt 400) { return }
+    Asegurar-Recursos
+    $P = @{}
+    $Script:PanelR = $P
+    $w = New-Object System.Windows.Window
+    $w.WindowStyle = [System.Windows.WindowStyle]::None
+    $w.AllowsTransparency = $true
+    $w.Background = [System.Windows.Media.Brushes]::Transparent
+    $w.ResizeMode = [System.Windows.ResizeMode]::NoResize
+    $w.ShowInTaskbar = $false
+    $w.Topmost = $true
+    $w.Width = 380
+    $w.SizeToContent = [System.Windows.SizeToContent]::Height
+    $w.FontFamily = [System.Windows.Media.FontFamily]::new('Segoe UI')
+    $t = $Script:Temas[$Script:Tema]
+    foreach ($k in $t.Keys) { $w.Resources[$k] = Pincel $t[$k] }
+    $P.W = $w
+    $raiz = [System.Windows.Controls.Border]::new()
+    $raiz.CornerRadius = [System.Windows.CornerRadius]::new(10)
+    $raiz.BorderThickness = [System.Windows.Thickness]::new(1)
+    $raiz.Padding = [System.Windows.Thickness]::new(14, 12, 14, 12)
+    $raiz.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, 'BrPanel')
+    $raiz.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, 'BrBorde')
+    $sp = [System.Windows.Controls.StackPanel]::new()
+    # Encabezado con la memoria disponible
+    $cab = [System.Windows.Controls.DockPanel]::new()
+    $cab.Margin = [System.Windows.Thickness]::new(0, 0, 0, 8)
+    $est = [System.Windows.Controls.TextBlock]::new()
+    $est.FontSize = 11.5
+    $est.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+    $est.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+    [System.Windows.Controls.DockPanel]::SetDock($est, [System.Windows.Controls.Dock]::Right)
+    try { $est.Text = ('Memoria disponible: {0}' -f (Texto-Bytes ([Nativo.Recursos]::Memoria())[1])) } catch { }
+    $P.Estado = $est
+    $tit = [System.Windows.Controls.TextBlock]::new()
+    $tit.Text = 'Chauri Tune'
+    $tit.FontSize = 14
+    $tit.FontWeight = [System.Windows.FontWeights]::SemiBold
+    $tit.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
+    [void]$cab.Children.Add($est); [void]$cab.Children.Add($tit)
+    [void]$sp.Children.Add($cab)
+    # Buscador
+    $grd = [System.Windows.Controls.Grid]::new()
+    $tb = [System.Windows.Controls.TextBox]::new()
+    $tb.Padding = [System.Windows.Thickness]::new(8, 6, 8, 6)
+    $tb.FontSize = 13
+    $tb.SetResourceReference([System.Windows.Controls.Control]::BackgroundProperty, 'BrFondo')
+    $tb.SetResourceReference([System.Windows.Controls.Control]::ForegroundProperty, 'BrTexto')
+    $tb.SetResourceReference([System.Windows.Controls.Control]::BorderBrushProperty, 'BrBorde')
+    $tb.SetResourceReference([System.Windows.Controls.TextBox]::CaretBrushProperty, 'BrTexto')
+    $ph = [System.Windows.Controls.TextBlock]::new()
+    $ph.Text = 'Buscá un ajuste, herramienta o problema y tocá Enter'
+    $ph.FontSize = 12
+    $ph.Margin = [System.Windows.Thickness]::new(11, 0, 0, 0)
+    $ph.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+    $ph.IsHitTestVisible = $false
+    $ph.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+    [void]$grd.Children.Add($tb); [void]$grd.Children.Add($ph)
+    [void]$sp.Children.Add($grd)
+    $P.Busca = $tb; $P.Ph = $ph
+    $lst = [System.Windows.Controls.ListBox]::new()
+    $lst.MaxHeight = 190
+    [System.Windows.Controls.ScrollViewer]::SetHorizontalScrollBarVisibility($lst, [System.Windows.Controls.ScrollBarVisibility]::Disabled)
+    $lst.Margin = [System.Windows.Thickness]::new(0, 6, 0, 2)
+    $lst.Visibility = [System.Windows.Visibility]::Collapsed
+    $lst.SetResourceReference([System.Windows.Controls.Control]::BackgroundProperty, 'BrFondo')
+    $lst.SetResourceReference([System.Windows.Controls.Control]::ForegroundProperty, 'BrTexto')
+    $lst.SetResourceReference([System.Windows.Controls.Control]::BorderBrushProperty, 'BrBorde')
+    [void]$sp.Children.Add($lst)
+    $P.Lista = $lst
+    # Cuatro botones de uso diario
+    $ug = [System.Windows.Controls.Primitives.UniformGrid]::new()
+    $ug.Columns = 2
+    $ug.Margin = [System.Windows.Thickness]::new(-3, 8, -3, 2)
+    $bMem = Boton-Panel 'Liberar memoria' 'BotonGris' 'Vacía la memoria en espera (lo que usan programas ya cerrados)'
+    $bMem.Add_Click({ Bandeja-LiberarMemoria; try { $Script:PanelR.Estado.Text = ('Memoria disponible: {0}' -f (Texto-Bytes ([Nativo.Recursos]::Memoria())[1])) } catch { } })
+    $enPres = Estado-ModoPresentacion
+    $bPres = Boton-Panel $(if ($enPres) { 'Salir de presentación' } else { 'Modo presentación' }) $(if ($enPres) { 'Boton' } else { 'BotonGris' }) 'Oculta los íconos del escritorio y silencia las notificaciones emergentes: ideal para compartir pantalla, grabar o transmitir'
+    $bPres.Add_Click({ Alternar-ModoPresentacion; try { $Script:PanelR.W.Close() } catch { } })
+    $hay = (@($Script:PartidaCerrados).Count -gt 0)
+    $bPart = Boton-Panel $(if ($hay) { 'Reabrir lo que cerré' } else { 'Modo partida' }) $(if ($hay) { 'Boton' } else { 'BotonGris' }) 'Cierra los programas que elegiste en la pestaña Juegos, para jugar con más memoria libre'
+    $bPart.Add_Click({
+        try { $Script:PanelR.W.Close() } catch { }
+        if (@($Script:PartidaCerrados).Count -gt 0) { Volver-ModoPartida } else { Bandeja-Partida }
+    })
+    $pa = @(Leer-Pantallas)[0]
+    $P.Pant = $pa
+    $bHz = Boton-Panel $(if ($pa) { ('Pantalla: {0} Hz' -f $pa.Hz) } else { 'Pantalla (Hz)' }) 'BotonGris' 'Alterna la pantalla principal entre 60 Hz (gasta menos batería) y el máximo que admite'
+    $bHz.IsEnabled = [bool]($pa -and $pa.Lista.Count -gt 1)
+    $P.BtnHz = $bHz
+    $bHz.Add_Click({
+        $pp = @(Leer-Pantallas)[0]
+        if (-not $pp) { return }
+        $max = ($pp.Lista | Measure-Object -Maximum).Maximum
+        $nuevo = $(if ($pp.Hz -gt 60 -and ($pp.Lista -contains 60)) { 60 } else { $max })
+        if (Cambiar-HzPantalla $pp.Disp $nuevo $pp.Nom) { $Script:PanelR.BtnHz.Content = ('Pantalla: {0} Hz' -f $nuevo) }
+    })
+    foreach ($b in $bMem, $bPres, $bPart, $bHz) { [void]$ug.Children.Add($b) }
+    [void]$sp.Children.Add($ug)
+    # Brillo: pantalla de notebook o primer monitor externo con DDC/CI
+    try {
+        $int = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness -ErrorAction SilentlyContinue | Select-Object -First 1
+        $ext = $(if ($int) { @() } else { @([Nativo.Brillo]::Detectar() | Where-Object { ($_ -split '\|')[3] -ne '-1' }) })
+        if ($int -or $ext.Count -gt 0) {
+            $P.BrilloInt = [bool]$int
+            $cur = $(if ($int) { [int]$int.CurrentBrightness } else { [int](($ext[0] -split '\|')[2]) })
+            $max = $(if ($int) { 100 } else { [math]::Max(1, [int](($ext[0] -split '\|')[3])) })
+            $lb = [System.Windows.Controls.TextBlock]::new()
+            $lb.Text = ('Brillo: {0} %' -f [int][math]::Round($cur * 100 / $max))
+            $lb.FontSize = 12
+            $lb.Margin = [System.Windows.Thickness]::new(2, 8, 0, 2)
+            $lb.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+            $sl = [System.Windows.Controls.Slider]::new()
+            $sl.Minimum = 0; $sl.Maximum = $max; $sl.Value = $cur
+            $sl.IsMoveToPointEnabled = $true
+            $P.LblBrillo = $lb; $P.MaxBrillo = $max
+            $sl.Add_ValueChanged({
+                param($s, $e)
+                $v = [int]$s.Value
+                $Script:PanelR.LblBrillo.Text = ('Brillo: {0} %' -f [int][math]::Round($v * 100 / $Script:PanelR.MaxBrillo))
+                $Script:PanelR.BrilloV = $v
+                Con-Retardo 'brillo-panel' {
+                    $pr = $Script:PanelR
+                    if ($Script:Simulacion) { return }
+                    try {
+                        if ($pr.BrilloInt) { Invoke-CimMethod -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -MethodName WmiSetBrightness -Arguments @{ Timeout = [uint32]1; Brightness = [byte]$pr.BrilloV } -ErrorAction SilentlyContinue | Out-Null }
+                        else { [void][Nativo.Brillo]::Poner(0, [int]$pr.BrilloV) }
+                    } catch { }
+                } 200
+            })
+            [void]$sp.Children.Add($lb); [void]$sp.Children.Add($sl)
+        }
+    } catch { }
+    # Arreglos rápidos
+    $lf = [System.Windows.Controls.TextBlock]::new()
+    $lf.Text = 'Solucionar un problema'
+    $lf.FontSize = 12
+    $lf.Margin = [System.Windows.Thickness]::new(2, 10, 0, 2)
+    $lf.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+    [void]$sp.Children.Add($lf)
+    $cmb = [System.Windows.Controls.ComboBox]::new()
+    $cmb.Margin = [System.Windows.Thickness]::new(0, 2, 0, 0)
+    try { $cmb.Style = $Script:Ventana.FindResource([System.Windows.Controls.ComboBox]) } catch { }
+    [void]$cmb.Items.Add('Elegí qué te pasa...')
+    foreach ($f in $Script:ArreglosRapidos) { $ci = [System.Windows.Controls.ComboBoxItem]::new(); $ci.Content = [string]$f.N; $ci.Tag = [string]$f.Id; [void]$cmb.Items.Add($ci) }
+    $cmb.SelectedIndex = 0
+    $cmb.Add_SelectionChanged({
+        param($s, $e)
+        $it = $s.SelectedItem
+        if ($it -isnot [System.Windows.Controls.ComboBoxItem]) { return }
+        $id = [string]$it.Tag
+        try { $Script:PanelR.W.Close() } catch { }
+        Bandeja-Arreglo $id
+    })
+    [void]$sp.Children.Add($cmb)
+    # Pie
+    $pie = [System.Windows.Controls.DockPanel]::new()
+    $pie.Margin = [System.Windows.Thickness]::new(0, 12, 0, 0)
+    $bSalir = Boton-Panel 'Salir' 'BotonChico' ''
+    [System.Windows.Controls.DockPanel]::SetDock($bSalir, [System.Windows.Controls.Dock]::Right)
+    $bSalir.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Right
+    $bSalir.Add_Click({ try { $Script:PanelR.W.Close() } catch { }; $Script:Saliendo = $true; $Script:Ventana.Close() })
+    $bAbrir = Boton-Panel 'Abrir Chauri Tune' 'BotonChico' ''
+    $bAbrir.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Left
+    $bAbrir.Add_Click({ try { $Script:PanelR.W.Close() } catch { }; Mostrar-Ventana })
+    [void]$pie.Children.Add($bSalir); [void]$pie.Children.Add($bAbrir)
+    [void]$sp.Children.Add($pie)
+    # Lógica del buscador: primero las acciones rápidas (se hacen ahí mismo), después todo Chauri Tune
+    $P.Indice = $null
+    $P.Rapidas = @(Acciones-RapidasPanel)
+    $tb.Add_TextChanged({
+        $pr = $Script:PanelR
+        $q = $pr.Busca.Text.Trim()
+        $pr.Ph.Visibility = $(if ($q) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible })
+        $pr.Lista.Items.Clear()
+        if (-not $q) { $pr.Lista.Visibility = [System.Windows.Visibility]::Collapsed; return }
+        $qn = Normalizar-Texto $q
+        foreach ($r in @($pr.Rapidas | Where-Object { (Normalizar-Texto ($_.T + ' ' + $_.Busca)).Contains($qn) } | Select-Object -First 4)) {
+            $li = [System.Windows.Controls.ListBoxItem]::new()
+            $li.Content = ('{0}  ·  hacerlo ahora' -f $r.T)
+            $li.Tag = @{ Run = $r.Run }
+            [void]$pr.Lista.Items.Add($li)
+        }
+        if (-not $pr.Indice) { try { $pr.Indice = Indice-Buscador } catch { $pr.Indice = @() } }
+        foreach ($x in @(Buscar-General $q $pr.Indice | Select-Object -First 8)) {
+            $li = [System.Windows.Controls.ListBoxItem]::new()
+            $li.Content = ('{0}  ·  {1}' -f $x.T, $x.Tipo)
+            $li.Tag = @{ Ir = $x }
+            [void]$pr.Lista.Items.Add($li)
+        }
+        $pr.Lista.Visibility = $(if ($pr.Lista.Items.Count -gt 0) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed })
+        if ($pr.Lista.Items.Count -gt 0) { $pr.Lista.SelectedIndex = 0 }
+    })
+    $lst.Add_MouseLeftButtonUp({ Elegir-ResultadoPanel })
+    $w.Add_PreviewKeyDown({
+        param($s, $e)
+        $pr = $Script:PanelR
+        $n = $pr.Lista.Items.Count
+        if ($e.Key -eq [System.Windows.Input.Key]::Escape) { $s.Close(); $e.Handled = $true }
+        elseif ($e.Key -eq [System.Windows.Input.Key]::Return -and $n -gt 0) { Elegir-ResultadoPanel; $e.Handled = $true }
+        elseif ($e.Key -eq [System.Windows.Input.Key]::Down -and $n -gt 0) { $pr.Lista.SelectedIndex = [math]::Min($n - 1, $pr.Lista.SelectedIndex + 1); $e.Handled = $true }
+        elseif ($e.Key -eq [System.Windows.Input.Key]::Up -and $n -gt 0) { $pr.Lista.SelectedIndex = [math]::Max(0, $pr.Lista.SelectedIndex - 1); $e.Handled = $true }
+    })
+    $raiz.Child = $sp
+    $w.Content = $raiz
+    $w.Add_SizeChanged({
+        param($s, $e)
+        $wa = [System.Windows.SystemParameters]::WorkArea
+        $s.Left = $wa.Right - $s.ActualWidth - 12
+        $s.Top = $wa.Bottom - $s.ActualHeight - 12
+    })
+    $w.Add_Deactivated({ param($s, $e) try { if ($s.IsVisible) { $s.Close() } } catch { } })
+    $w.Add_Closed({ $Script:FlyoutBandeja = $null; $Script:PanelCerradoEn = Get-Date })
+    $Script:FlyoutBandeja = $w
+    $w.Show()
+    [void]$w.Activate()
+    [void]$tb.Focus()
+}
+function Elegir-ResultadoPanel {
+    $pr = $Script:PanelR
+    $it = $pr.Lista.SelectedItem
+    if (-not $it) { return }
+    $d = $it.Tag
+    try { $pr.W.Close() } catch { }
+    if ($d.Run) { try { & $d.Run } catch { } }
+    elseif ($d.Ir) { Mostrar-Ventana; try { Ir-ResultadoBusqueda $d.Ir } catch { } }
+}
+
 function Mostrar-Globo {
-    param([string]$Titulo, [string]$Texto)
+    param([string]$Titulo, [string]$Texto, [scriptblock]$AlClic)
     try {
         Add-Type -AssemblyName System.Windows.Forms, System.Drawing
         if ($Script:Bandeja) { $Script:Bandeja.ShowBalloonTip(8000, $Titulo, $Texto, [System.Windows.Forms.ToolTipIcon]::Info); return }
         $ni = New-Object System.Windows.Forms.NotifyIcon
-        $ni.Icon = [System.Drawing.SystemIcons]::Information
+        try { $ni.Icon = [System.Drawing.Icon]::new((Crear-IconoPropio), [System.Windows.Forms.SystemInformation]::SmallIconSize) } catch { $ni.Icon = [System.Drawing.SystemIcons]::Information }
+        $ni.Text = 'Chauri Tune'
         $ni.Visible = $true
-        $ni.ShowBalloonTip(10000, $Titulo, $Texto, [System.Windows.Forms.ToolTipIcon]::Info)
-        $fin = (Get-Date).AddSeconds(10)
-        while ((Get-Date) -lt $fin) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 200 }
+        $Script:GloboTocado = $false
+        if ($AlClic) { $ni.Add_BalloonTipClicked({ $Script:GloboTocado = $true }); $ni.Add_Click({ $Script:GloboTocado = $true }) }
+        $ni.ShowBalloonTip(15000, $Titulo, $Texto, [System.Windows.Forms.ToolTipIcon]::Info)
+        $fin = (Get-Date).AddSeconds($(if ($AlClic) { 30 } else { 10 }))
+        while ((Get-Date) -lt $fin -and -not $Script:GloboTocado) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 200 }
         $ni.Dispose()
+        if ($Script:GloboTocado -and $AlClic) { & $AlClic }
     } catch { }
 }
 
@@ -13165,7 +14219,15 @@ function Mostrar-Globo {
 #  ESTABILIDAD Y LATENCIA: energía de USB y de la placa de red
 # =====================================================================
 function Valores-UsbEnergia {
+    param([switch]$SoloConectados)
     $res = [System.Collections.ArrayList]::new()
+    $conectados = $null
+    if ($SoloConectados) {
+        try {
+            $conectados = @{}
+            foreach ($d in @(Get-CimInstance Win32_PnPEntity -Filter "DeviceID LIKE 'USB%'" -OperationTimeoutSec 15 -ErrorAction Stop)) { $conectados[([string]$d.DeviceID).ToUpper()] = $true }
+        } catch { $conectados = $null }
+    }
     $base = 'SYSTEM\CurrentControlSet\Enum\USB'
     $k = $null
     try { $k = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($base) } catch { }
@@ -13175,6 +14237,7 @@ function Valores-UsbEnergia {
         try { $kd = $k.OpenSubKey($dev) } catch { }
         if (-not $kd) { continue }
         foreach ($inst in $kd.GetSubKeyNames()) {
+            if ($conectados -and -not $conectados.ContainsKey(('USB\' + $dev + '\' + $inst).ToUpper())) { continue }
             foreach ($sub in 'Device Parameters', 'Device Parameters\WDF') {
                 $kp = $null
                 try { $kp = $kd.OpenSubKey($inst + '\' + $sub) } catch { }
@@ -14707,6 +15770,8 @@ if ($DeshacerTodo) {
         }
         Write-Host ''
         Write-Host 'Listo. Reiniciá la PC para completar la restauración.' -ForegroundColor Green
+        # Ya no hay "última optimización" que deshacer.
+        try { Remove-Item -LiteralPath (Join-Path $Script:Dir 'ultima-optimizacion.json') -Force -ErrorAction SilentlyContinue } catch { }
     }
     try {
         foreach ($t in @(Get-ScheduledTask -TaskPath '\OptimizadorChauri\' -ErrorAction SilentlyContinue)) {
@@ -14983,7 +16048,7 @@ $estilosAvanzados = @'
           </Grid.ColumnDefinitions>
           <Border x:Name="Caja" Width="18" Height="18" CornerRadius="4" BorderThickness="1.5" VerticalAlignment="Top" Margin="0,1,0,0"
                   BorderBrush="{DynamicResource BrTextoSuave}" Background="{DynamicResource BrFondo}">
-            <Path x:Name="Tilde" Data="M3,8.5 L7,12.5 L14,4" Stroke="{DynamicResource BrFondo}" StrokeThickness="2.2"
+            <Path x:Name="Tilde" Data="M0,4.5 L3.8,8.3 L10.5,0" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0.5,0,0" Stroke="{DynamicResource BrFondo}" StrokeThickness="2.2"
                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed"/>
           </Border>
           <ContentPresenter Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Top" RecognizesAccessKey="True"/>
@@ -15151,7 +16216,21 @@ $estilosAvanzados = @'
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
           </Grid.ColumnDefinitions>
-          <DockPanel Grid.Column="0" Margin="0,0,10,0">
+          <DockPanel Grid.Column="0" Margin="0,0,4,0">
+            <Thumb x:Name="TiradorLateral" DockPanel.Dock="Right" Width="6" Margin="0,0,0,0" Cursor="SizeWE" Focusable="False">
+              <Thumb.Template>
+                <ControlTemplate TargetType="Thumb">
+                  <Border x:Name="Raya" Background="Transparent" Width="6">
+                    <Border x:Name="Linea" Width="2" HorizontalAlignment="Center" CornerRadius="1" Background="{DynamicResource BrBorde}" Opacity="0"/>
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Linea" Property="Opacity" Value="1"/></Trigger>
+                    <Trigger Property="IsDragging" Value="True"><Setter TargetName="Linea" Property="Opacity" Value="1"/><Setter TargetName="Linea" Property="Background" Value="{DynamicResource BrAcento}"/></Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Thumb.Template>
+            </Thumb>
+            <Button x:Name="BtnPlegarLateral" DockPanel.Dock="Top" Style="{DynamicResource BotonLista}" HorizontalAlignment="Left" Margin="2,0,0,4" Padding="12,6,12,6" FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE700;"/>
             <StackPanel x:Name="PieLateral" DockPanel.Dock="Bottom" Margin="4,8,0,2">
               <Button x:Name="BtnComunidadLateral" Style="{DynamicResource BotonLista}" Visibility="Collapsed" HorizontalAlignment="Stretch"/>
               <Button x:Name="BtnApoyoLateral" Style="{DynamicResource BotonLista}" Visibility="Collapsed" HorizontalAlignment="Stretch"/>
@@ -15424,6 +16503,7 @@ $xaml = @'
                 <TextBlock x:Name="TxtEstadoMiPc" TextWrapping="Wrap" FontWeight="SemiBold">Revisando el estado actual de tu Windows...</TextBlock>
                 <WrapPanel>
                   <Button x:Name="BtnMarcarPerdidas" Style="{StaticResource Boton}" HorizontalAlignment="Left" Margin="0,8,10,0" Visibility="Collapsed" ToolTip="Las vuelve a aplicar (antes te muestra la lista para confirmar).">Restaurar las optimizaciones que se perdieron</Button>
+                  <Button x:Name="BtnVerPerdidas" Style="{StaticResource BotonGris}" HorizontalAlignment="Left" Margin="0,8,10,0" Visibility="Collapsed" ToolTip="Muestra cuáles se perdieron y por qué, antes de decidir.">Ver cuáles se perdieron</Button>
                   <Button x:Name="BtnCuidado" Style="{StaticResource BotonGris}" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed" ToolTip="Activa tres avisos automáticos que no borran ni cambian nada solos: si Windows deshizo optimizaciones, una revisión mensual de espacio y programas nuevos al inicio, y si al disco le queda poco espacio. Se apagan en Herramientas > Tareas automáticas.">Activar el cuidado automático</Button>
                 </WrapPanel>
               </StackPanel>
@@ -19325,15 +20405,25 @@ function Ajustar-Lateral {
     if (-not $c.Tabs -or $Script:EstilosSimples -or -not $Script:Ventana) { return }
     $w = $Script:Ventana.ActualWidth
     if ($w -le 0) { return }
-    $compacto = ($Script:Modo -ne 'simple') -and ($w -lt $(if ($Script:LateralCompacto) { 1420 } else { 1380 }))
+    Preparar-TiradorLateral
+    # Si la persona eligió un ancho (arrastrando el borde o con el botón de arriba), se respeta; si no, depende de la ventana.
+    $anchoElegido = $(if ($Script:Modo -ne 'simple' -and $Script:AnchoLateral) { [double]$Script:AnchoLateral } else { $null })
+    if ($anchoElegido) { $compacto = ($anchoElegido -lt 130) }
+    else { $compacto = ($Script:Modo -ne 'simple') -and ($w -lt $(if ($Script:LateralCompacto) { 1420 } else { 1380 })) }
+    $anchoFinal = $(if ($anchoElegido) { $anchoElegido } elseif ($compacto) { 52 } else { 200 })
     # Ventanas bajas (768 px de alto o menos): secciones más juntas y sin títulos de grupo (solo un espacio entre
     # grupos), así entran todas sin tener que desplazar el menú.
     $h0 = $Script:Ventana.ActualHeight
     $denso = ($Script:Modo -ne 'simple') -and ($h0 -gt 0) -and ($h0 -lt $(if ($Script:LateralDenso) { 920 } else { 880 }))
+    try { $lat = $c.Tabs.Template.FindName('Lateral', $c.Tabs); if ($lat) { $lat.Width = $anchoFinal } } catch { }
+    try {
+        $vis = $(if ($Script:Modo -eq 'simple') { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible })
+        foreach ($n in 'BtnPlegarLateral', 'TiradorLateral') { $x = $c.Tabs.Template.FindName($n, $c.Tabs); if ($x) { $x.Visibility = $vis } }
+    } catch { }
+    try { $bp = $c.Tabs.Template.FindName('BtnPlegarLateral', $c.Tabs); if ($bp) { $bp.ToolTip = $(if ($compacto) { 'Mostrar los nombres del menú (también podés arrastrar su borde derecho)' } else { 'Mostrar solo los íconos (también podés arrastrar el borde derecho del menú)' }) } } catch { }
     if ($compacto -eq $Script:LateralCompacto -and $denso -eq $Script:LateralDenso) { return }
     $Script:LateralCompacto = $compacto
     $Script:LateralDenso = $denso
-    try { $lat = $c.Tabs.Template.FindName('Lateral', $c.Tabs); if ($lat) { $lat.Width = $(if ($compacto) { 52 } else { 200 }) } } catch { }
     try { Preparar-PieLateral; $pie = $c.Tabs.Template.FindName('PieLateral', $c.Tabs); if ($pie) { $pie.Visibility = $(if ($compacto) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }) } } catch { }
     foreach ($ti in @($c.Tabs.Items)) {
         try {
@@ -19349,6 +20439,38 @@ function Ajustar-Lateral {
             $ti.Padding = $(if ($denso) { [System.Windows.Thickness]::new(12, 4, 12, 4) } else { [System.Windows.Thickness]::new(12, 8, 12, 8) })
         } catch { }
     }
+}
+
+# El menú lateral se agranda o achica arrastrando su borde derecho (de 52 a 320 px; por debajo de 130 px quedan
+# solo los íconos). El botón de arriba alterna entre solo íconos y con nombres. Doble clic en el borde vuelve al
+# tamaño automático. El ancho elegido se guarda para la próxima vez.
+$Script:TiradorListo = $false
+function Preparar-TiradorLateral {
+    if ($Script:TiradorListo) { return }
+    $t = $Script:Ctl.Tabs
+    if (-not $t -or -not $t.Template) { return }
+    $th = $t.Template.FindName('TiradorLateral', $t)
+    $bp = $t.Template.FindName('BtnPlegarLateral', $t)
+    if (-not $th -or -not $bp) { return }
+    $Script:TiradorListo = $true
+    $th.Add_DragDelta({
+        param($s, $e)
+        try {
+            $lat = $Script:Ctl.Tabs.Template.FindName('Lateral', $Script:Ctl.Tabs)
+            $actual = $(if ($lat) { [double]$lat.ActualWidth } else { 200 })
+            $nuevo = [math]::Max(52, [math]::Min(320, $actual + $e.HorizontalChange))
+            $Script:AnchoLateral = $nuevo
+            Ajustar-Lateral
+        } catch { }
+    })
+    $th.Add_DragCompleted({ try { Guardar-Config } catch { } })
+    $th.Add_MouseDoubleClick({ $Script:AnchoLateral = $null; $Script:LateralCompacto = $null; Ajustar-Lateral; try { Guardar-Config } catch { } })
+    $th.ToolTip = 'Arrastrá para agrandar o achicar el menú (doble clic: tamaño automático)'
+    $bp.Add_Click({
+        $Script:AnchoLateral = $(if ($Script:LateralCompacto) { 200 } else { 52 })
+        Ajustar-Lateral
+        try { Guardar-Config } catch { }
+    })
 }
 
 # Pie del menú lateral: la versión y, si hay enlaces de apoyo cargados, "Apoyar el proyecto" (abre un menú con los enlaces).
@@ -20549,6 +21671,7 @@ function Conectar-Eventos {
     $c.BtnRedVelocidad.Add_Click({ Correr-Tarea 'Prueba de velocidad' { Prueba-Velocidad } })
     $c.BtnProgGuardar.Add_Click({ Correr-Tarea 'Tareas automáticas' { Guardar-Programadas } })
     $c.BtnMarcarPerdidas.Add_Click({ Restaurar-Perdidas })
+    $c.BtnVerPerdidas.Add_Click({ Detalle-Perdidas })
     $c.BtnCuidado.Add_Click({ Activar-Cuidado })
     $c.CmbAlCerrar.SelectedIndex = $(switch ($Script:AlCerrar) { 'bandeja' { 1 } 'salir' { 2 } default { 0 } })
     $c.CmbAlCerrar.Add_SelectionChanged({
@@ -20626,7 +21749,7 @@ function Conectar-Eventos {
             $modo = $Script:AlCerrar
             if (-not $modo) {
                 $activos = $(if ($Script:MonTimer -or $Script:AutoTimer -or $Script:MemAutoTimer -or $Script:BatTimer) { "`n`nAhora tenés funciones activas (monitor de temperaturas, modo juego automático, memoria o batería): junto al reloj siguen andando; si salís, se apagan." } else { '' })
-                $r = Dialogo ("¿Querés salir de Chauri Tune o dejarlo junto al reloj?`n`nJunto al reloj queda su ícono, casi sin usar recursos, con accesos rápidos: liberar memoria, modo partida y brillo de los monitores. Doble clic en el ícono vuelve a abrir la ventana." + $activos + "`n`nPara que no pregunte más, elegilo en Configuración > Al cerrar la ventana.") 'Chauri Tune' 'Pregunta' @('Dejar junto al reloj', 'Salir', 'Cancelar') -Cancelar 2
+                $r = Dialogo ("¿Querés salir de Chauri Tune o dejarlo junto al reloj?`n`nJunto al reloj queda su ícono, casi sin usar recursos. Un clic abre el panel rápido: buscador, liberar memoria, modo partida, modo presentación, frecuencia de la pantalla, brillo y arreglos de problemas comunes. Doble clic vuelve a abrir la ventana." + $activos + "`n`nPara que no pregunte más, elegilo en Configuración > Al cerrar la ventana.") 'Chauri Tune' 'Pregunta' @('Dejar junto al reloj', 'Salir', 'Cancelar') -Cancelar 2
                 if ($r -ne 0 -and $r -ne 1) { $e.Cancel = $true; return }
                 $modo = $(if ($r -eq 0) { 'bandeja' } else { 'salir' })
             }
@@ -20638,7 +21761,7 @@ function Conectar-Eventos {
                 $Script:Ventana.Hide()
                 if (-not $Script:GloboBandejaVisto) {
                     $Script:GloboBandejaVisto = $true
-                    try { $Script:Bandeja.ShowBalloonTip(5000, 'Chauri Tune', 'Sigo acá, junto al reloj. Clic derecho: accesos rápidos. Doble clic: abrir la ventana.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
+                    try { $Script:Bandeja.ShowBalloonTip(5000, 'Chauri Tune', 'Sigo acá, junto al reloj. Clic: panel rápido. Clic derecho: menú. Doble clic: abrir la ventana.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
                 }
                 return
             }
@@ -20822,7 +21945,7 @@ try {
                    'PanelAcc', 'PanelGuias', 'BtnIrGuia', 'BtnGuiaGenerar', 'BtnGuiaGuardar', 'BtnGuiaCopiar', 'TxtGuia', 'BtnGuiaPdf', 'BtnGuiaTexto', 'SvGuia', 'PanelGuia', 'TabAjustes', 'TabGuia',
                    'BtnJuegoElegir', 'TxtJuegoRuta', 'ChkJuegoGpu', 'ChkJuegoFso', 'ChkJuegoPrioridad', 'BtnJuegoAplicar', 'BtnJuegoQuitar', 'BtnJuegoListar', 'TxtJuegosLista', 'BtnDesmarcar', 'BtnDesBloat', 'BtnDesAv', 'BtnDesSinUso', 'BtnDesMasUso', 'CmbDesDias', 'BtnOcultosBuscar', 'BtnOcultosAplicar', 'BtnOcultosRestaurar', 'PanelOcultos', 'BtnDesWinget', 'BtnDesForzar', 'BtnDesOrdNombre', 'BtnDesOrdTamano', 'BtnDesOrdFecha', 'BtnRestosBuscar', 'BtnRestosBorrar', 'PanelRestos', 'BtnEspacioAnalizar', 'BtnEspacioSubir', 'BtnEspacioElegir', 'BtnEspacioAbrir', 'TxtEspacioRuta', 'TxtEspacioInfo', 'PanelEspacio', 'BtnEspacioGrandes', 'ChkLimVolcados', 'ChkLimInstDrivers', 'ChkLimRegistros', 'ChkLimDriversViejos', 'ChkLimPuntos', 'ChkLimWindowsViejo', 'BtnLimMedir', 'BtnLimLimpiar', 'BtnLimDescargas', 'TxtLimResumen',
                    'ChkTempUsuario', 'ChkTempWindows', 'ChkTempTodo', 'BtnTempMedir', 'BtnTempLimpiar', 'BtnTempAbrir', 'BtnAppsOptimizar', 'BtnAppsDeshacer', 'BtnAppsMedir', 'BtnAppsActualizar', 'BtnAppsTodas', 'BtnAppsNav', 'BtnAppsCom', 'BtnAppsJuegos', 'BtnAppsMulti', 'BtnAppsTrabajo', 'BtnAppsOrdUso', 'BtnAppsOrdNombre', 'BtnAppsOrdCache', 'PanelMisApps', 'TxtAppsResumen',
-                   'BtnRedPing', 'BtnRedVelocidad', 'TxtRed', 'ChkProgLimpieza', 'ChkProgSalud', 'ChkProgActualizar', 'ChkProgRevision', 'ChkProgMensual', 'ChkProgPunto', 'ChkProgLimpiezaProf', 'ChkProgDisco', 'ChkProgTema', 'BtnProgGuardar', 'BtnMarcarPerdidas', 'BtnCuidado', 'CmbAlCerrar', 'TxtDesBuscar', 'BtnDesDesinstalar', 'BtnDesActualizar', 'BtnDesTodos', 'BtnDesProgramas', 'BtnDesJuegos', 'BtnDesTienda', 'LstDes', 'TxtDesDetalle',
+                   'BtnRedPing', 'BtnRedVelocidad', 'TxtRed', 'ChkProgLimpieza', 'ChkProgSalud', 'ChkProgActualizar', 'ChkProgRevision', 'ChkProgMensual', 'ChkProgPunto', 'ChkProgLimpiezaProf', 'ChkProgDisco', 'ChkProgTema', 'BtnProgGuardar', 'BtnMarcarPerdidas', 'BtnVerPerdidas', 'BtnCuidado', 'CmbAlCerrar', 'TxtDesBuscar', 'BtnDesDesinstalar', 'BtnDesActualizar', 'BtnDesTodos', 'BtnDesProgramas', 'BtnDesJuegos', 'BtnDesTienda', 'LstDes', 'TxtDesDetalle',
                    'TxtMonCpu', 'TxtMonCpuDet', 'CnvMonCpu', 'TxtMonRam', 'TxtMonRamDet', 'CnvMonRam', 'TxtMonGpu', 'TxtMonGpuDet', 'CnvMonGpu', 'TxtMonDisco', 'TxtMonDiscoDet', 'CnvMonDisco', 'TxtMonRed', 'TxtMonRedDet', 'CnvMonRed', 'BtnMonPausa', 'TxtMonEstado', 'GrdMonMemoria', 'TxtMemUso', 'TxtMemMod', 'TxtMemEspera', 'TxtMemLibre', 'BtnMemEspera', 'BtnMemEsperaBaja', 'BtnMemConjuntos', 'BtnMemModificada', 'BtnMemAcceso', 'PanelPartida', 'BtnPartidaIniciar', 'BtnPartidaVolver', 'BtnPartidaLista', 'BtnBrilloDetectar', 'PanelBrillo', 'BtnBatRevisar', 'ChkBatAviso', 'ChkBatTarea', 'TxtBatLimite', 'PanelBaterias', 'ChkMemAuto', 'ChkMemSinJuego', 'ChkMemTarea', 'TxtMemRecom', 'BtnMemRecom', 'TxtMemAutoLibre', 'TxtMemAutoEspera', 'RbMonCpu', 'RbMonRam', 'RbMonIo', 'TxtMonProcesos', 'TxtMonRedProg',
                    'BtnSalud', 'BtnBateria', 'BtnCopiarSalud', 'TxtSalud', 'PanelSalud', 'BtnSaludTexto', 'BtnMonIniciar', 'BtnMonDetener', 'TxtLimCpu', 'TxtLimGpu', 'TxtMonitor',
                    'BtnRespElegir', 'TxtRespDestino', 'BtnRespTodo', 'ChkRespEscritorio', 'ChkRespDocumentos', 'ChkRespDescargas', 'ChkRespImagenes', 'ChkRespMusica',
@@ -20953,7 +22076,23 @@ try {
     $Script:Ventana.Add_ContentRendered({
         if (-not $Script:EstadoRevisado) {
             $Script:EstadoRevisado = $true
+            if ($Script:EventoMostrar) {
+                $tm = New-Object System.Windows.Threading.DispatcherTimer
+                $tm.Interval = [TimeSpan]::FromMilliseconds(700)
+                $tm.Add_Tick({
+                    try {
+                        if ($Script:EventoMostrar.WaitOne(0)) {
+                            Mostrar-Ventana
+                            $fl = Join-Path $Script:Dir 'ver-perdidas.flag'
+                            if (Test-Path -LiteralPath $fl) { Remove-Item -LiteralPath $fl -Force -ErrorAction SilentlyContinue; Revision-Perdidas; Detalle-Perdidas }
+                        }
+                    } catch { }
+                })
+                $tm.Start()
+                $Script:TimerMostrar = $tm
+            }
             Armar-JuegosYGuia
+            if (-not $Autoprueba) { try { Revisar-AutoPerfilTecnico } catch { } }
             if (-not $Script:ModoElegido -and -not $Autoprueba) {
                 Aplicar-Modo (Elegir-Modo)
                 $Script:ModoElegido = $true
@@ -20967,6 +22106,8 @@ try {
             # Borra las copias compiladas de versiones anteriores (si alguna está en uso, queda para la próxima).
             try { foreach ($v in @(Get-ChildItem -LiteralPath $Script:Dir -Filter 'nativo-*.dll' -File -ErrorAction SilentlyContinue)) { if ($v.FullName -ne $Script:NativoDll) { try { Remove-Item -LiteralPath $v.FullName -Force -ErrorAction Stop } catch { } } } } catch { }
             try { Actualizar-BotonMemoria } catch { }
+            if ($Script:AutoHzBateria -and -not $Autoprueba) { try { Iniciar-AutoHz } catch { } }
+            if (Estado-ModoPresentacion) { Registrar 'El modo presentación sigue activo (escritorio sin íconos y sin notificaciones). Para apagarlo: panel rápido (clic en el ícono junto al reloj) > Salir de presentación, o Configuración > Modo presentación.' 'AVISO' }
             if ($Script:MemAuto -and -not $Autoprueba) { try { Iniciar-MemAuto } catch { } }
             if ($Script:BatAviso -and -not $Autoprueba) { try { Iniciar-AvisoBateria } catch { } }
             if ($Autoprueba) {
@@ -20978,6 +22119,7 @@ try {
             $Script:MostrarResultado = $false
             Correr-Tarea 'Revisar estado actual' {
                 Revision-Perdidas; Revisar-Retirados; Mostrar-Ultima -Avisar; try { Medir-DespuesAutomatico } catch { }
+                if ($VerPerdidas -and @($Script:Perdidas).Count -gt 0) { try { Detalle-Perdidas } catch { } }
                 try {
                     $nv = @(Revisar-InicioNuevo)
                     if ($nv.Count -gt 0) { Registrar ('Desde la última vez se agregaron programas que arrancan con Windows: {0}. Si no los querés, desactivalos en la pestaña Inicio.' -f ($nv -join ', ')) 'AVISO' }

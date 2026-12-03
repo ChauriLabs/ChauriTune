@@ -1,12 +1,40 @@
 ﻿# Chauri Tune: historial de cambios
 
+## Cambios en la versión 8.0 (desde la 7.7)
+
+- **Panel rápido junto al reloj:** con Chauri Tune en la bandeja, un clic en su ícono abre una ventanita con los colores del tema. Tiene un buscador de todo el programa (ajustes, herramientas, pestañas y arreglos; Enter lo hace o te lleva ahí), cuatro botones de uso diario (liberar memoria, modo partida, modo presentación y frecuencia de la pantalla), el brillo y los arreglos rápidos. El clic derecho abre un menú corto con lo mismo.
+- **Arreglos de un clic** para los problemas más comunes, desde el panel rápido, el menú del ícono o Configuración: barra de tareas o menú Inicio que no responden (reinicia el Explorador), búsqueda que no funciona, hay internet pero las páginas no cargan, no se escucha el sonido, impresora trabada y fotos sin miniatura. Cada uno pide confirmación y avisa cómo terminó.
+- **Modo presentación:** oculta los íconos del escritorio y silencia las notificaciones emergentes para compartir pantalla, grabar o transmitir. Al apagarlo vuelve todo como estaba (y si se cortó la luz con el modo activo, Chauri Tune lo avisa al abrir).
+- **Frecuencia de la pantalla (Hz):** se cambia desde el ícono junto al reloj (cada pantalla por separado). En notebooks, opción para bajar a 60 Hz al desenchufar el cargador y volver al enchufarlo.
+- **Medir FPS explica los tirones:** si hubo tirones, dice si coincidieron con el disco al máximo o con poca memoria disponible.
+- **Pendrive de técnico:** un `autoperfil.json` junto a Chauri Tune se ofrece en Mi PC para marcarlo con un clic.
+- **Menú lateral a gusto:** se agranda o achica arrastrando su borde derecho, o con el botón de arriba (solo íconos o con nombres). Doble clic en el borde vuelve al tamaño automático. Se guarda para la próxima vez.
+- El tilde de las casillas quedó centrado en su cuadrito.
+- **Una sola copia abierta:** si Chauri Tune ya está abierto (o esperando junto al reloj) y lo abrís de nuevo, aparece la ventana que ya estaba en vez de abrirse otra copia con un segundo ícono.
+- **Ajustes nuevos:** auriculares Bluetooth siempre en calidad alta (sin modo manos libres), solución para audio Bluetooth entrecortado (desactivar AAC), solución para tirones con joystick (Microsoft GameInput), pantalla de bloqueo sin Windows Spotlight, ruta completa en la barra de título del Explorador y volcados chicos en los pantallazos azules. Los que son "solo si te pasa" nunca se marcan solos.
+- "Placa de red sin ahorro de energía" también apaga la baja automática de velocidad de Realtek, y "Actualizadores de Google en manual" incluye el actualizador nuevo de Google (GoogleUpdater).
+- **Salud** avisa si Microsoft GameInput está duplicado, si la placa de red tuvo cortes (Realtek 2.5GbE e Intel I225/I226) y, si Windows Update falla una y otra vez, qué significa el código y cómo se arregla.
+- **Más seguro al deshacer:** si dos ajustes cambian el mismo servicio, deshacer uno no lo devuelve mientras el otro siga aplicado. Al deshacer un plan de energía de Chauri Tune se borran también los ajustes de energía que se habían hecho sobre ese plan. El modo rescate borra el registro de "última optimización".
+- "Medir" los archivos temporales ya no entra en enlaces de carpeta, igual que la limpieza: lo medido coincide con lo que se borra.
+- "No registrar el último acceso de los archivos" usa el valor que fija la persona (1), como `fsutil`, y se reconoce como aplicado aunque lo haya puesto Windows.
+- "Prioridad al rendimiento del procesador (EPP y Boost)" ya no se recomienda en notebooks, y "Modo de energía de Windows: Mejor rendimiento" no se puede marcar junto con un plan de energía (Windows lo ignora apenas se activa otro plan).
+- Arranques ocultos: no repite el nombre del servicio cuando ya viene en su nombre visible y no muestra tareas internas de Windows sin programa.
+- Restos: no sugiere borrar las carpetas de los anti-cheat (Easy Anti-Cheat, BattlEye y Riot Vanguard).
+- **Juegos:** ahora aparecen en la grilla todos los juegos instalados de Steam y Epic, en cualquier disco, aunque no estén en la lista de consejos (por ejemplo ROB RUN o Goat Simulator 3), con su ícono. Marcados, cuentan para el modo juego automático, la limpieza de memoria mientras jugás y "GPU de alto rendimiento para mis juegos". Antes solo se nombraban al final del texto de consejos.
+- Los juegos de Steam que no están en la lista usan el mismo ícono que su acceso directo del Escritorio o del menú Inicio (antes a veces salía el del lanzador o el anti-cheat). Para el modo juego automático se toma el ejecutable real del juego (en los de Unreal, el "-Shipping").
+- **Optimizaciones que se perdieron:** además de "Restaurar", Mi PC tiene "Ver cuáles se perdieron": muestra la lista con el motivo de cada una y deja elegir entre verlas marcadas en la pestaña Ajustes o restaurarlas. El aviso que aparece al iniciar sesión, si lo tocás, abre Chauri Tune directo en ese detalle.
+- Arreglo: los juegos de Steam con símbolos en el nombre (por ejemplo "F1® 25") se leían mal y no se reconocían.
+- Arreglo: "Que Windows no apague los puertos USB" aparecía como "aplicado" y a la vez en "Sin aplicar". Ahora la revisión cuenta solo los dispositivos conectados (Windows guarda una entrada por cada puerto donde alguna vez enchufaste algo) y queda "en parte" si solo faltan los que conectaste después.
+- Arreglo: si un ajuste se aplicó pero la revisión ve que ya no está en efecto (por ejemplo, la placa de red después de actualizar su driver), ya no dice "aplicado": dice "aplicado antes, ya no está en efecto" y explica por qué. "Que Windows no apague la placa de red" también reconoce lo que hacían las versiones anteriores.
+- Abre un poco más rápido: las consultas de hardware del arranque se reutilizan en Salud y en la guía.
+
 ## Cambios en la versión 7.7 (desde la 7.6)
 
 - **Para usarlo día a día:**
   - Cuando una actualización de Windows deshace optimizaciones, Mi PC ofrece **Restaurar las optimizaciones que se perdieron**: te muestra la lista y las vuelve a aplicar con un clic.
   - **Cuidado automático:** un solo botón en Mi PC activa tres avisos que no borran ni cambian nada por su cuenta (si Windows deshizo optimizaciones, una revisión mensual de espacio y programas nuevos al inicio, y si al disco le queda poco espacio).
   - **Al cerrar la ventana**, Chauri Tune pregunta si querés salir o dejarlo junto al reloj (con su propio ícono, ya no el de PowerShell). Para que no pregunte más, se elige en Configuración > Al cerrar la ventana.
-  - **Menú rápido en la bandeja:** cuando Chauri Tune sigue funcionando junto al reloj, el clic derecho en su ícono permite liberar memoria, activar el modo partida con los programas que ya elegiste (y volver a abrirlos), y cambiar el brillo de los monitores, sin abrir la ventana. Al pasar el mouse muestra la memoria disponible.
+  - **Menú rápido en la bandeja:** cuando Chauri Tune sigue funcionando junto al reloj, el clic derecho en su ícono permite liberar memoria, activar el modo partida con los programas que ya elegiste (y volver a abrirlos), y cambiar el brillo de los monitores, sin abrir la ventana. Al pasar el mouse muestra la memoria disponible. El menú usa los colores del tema elegido (Claro, Oscuro o Medianoche) y cambia al momento si cambiás de tema.
 - Compatible con Windows 10 desde la versión 1809 (incluidas la LTSC 2019, la LTSC 2021 y la 22H2). Se ocultan solos los 18 ajustes de funciones que solo existen en Windows 11 (menú contextual, Widgets, Inicio, Galería, Snap, etc.); en la 1809 / LTSC 2019 se ocultan además HAGS y el almacenamiento reservado, que esa versión no tiene. Todo lo demás funciona igual: ajustes, asistente, perfiles, Historial, Salud, Instalar, Desinstalar, Servicios y Juegos.
 - Los textos que nombraban "Windows 11" ahora dicen la versión que tenés.
 - Windows 10, después de probarlo en una 22H2: "Fondo nítido en la pantalla de inicio de sesión" vuelve a verse (esa opción existe desde Windows 10 1903), así que se ocultan exactamente 18 ajustes y no 19.

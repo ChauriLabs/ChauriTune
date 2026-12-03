@@ -4,7 +4,7 @@ Optimizá Windows 10 y 11 al instalarlo, o cuando lo sientas pesado, sin romper 
 
 **Gratis, de código abierto (GPLv3) y sin conexiones a internet por su cuenta.** Cada ajuste explica en criollo qué cambia y qué dicen las pruebas reales, y casi todo se deshace con un clic. Privacidad, rendimiento, procesador, placa de video (NVIDIA, AMD e Intel), tipo de disco (HDD, SSD, NVMe), programas, inicio de Windows, juegos y reparaciones, en una sola herramienta en español.
 
-Autor: **Chauri**. Versión 7.7. Antes se llamaba "Optimizador by Chauri".
+Autor: **Chauri**. Versión 8.0. Antes se llamaba "Optimizador by Chauri".
 
 Página del proyecto y descargas: **[github.com/ChauriLabs/ChauriTune](https://github.com/ChauriLabs/ChauriTune)**. Comunidad y ayuda: **[Discord de Chauri Tune](https://discord.gg/ek6TN52VF)**.
 
@@ -99,7 +99,8 @@ Quitar apps preinstaladas, quitar OneDrive y las limpiezas de archivos. Están m
 - **Arranques ocultos:** servicios y tareas que instalan los programas (actualizadores de Adobe, Google, etc.) para frenarlos, con vuelta atrás.
 - **Pestaña Historial:** todos los cambios aplicados, con fecha y un botón para deshacer cada ajuste por separado (o todo junto).
 - **Pestaña Herramientas:** pausa de Windows Update de 1 a 5 semanas, limpieza de archivos temporales (%TEMP% y C:\Windows\Temp, con opción de borrar también los recientes), limpieza profunda (informes de cuelgues, restos de instaladores de drivers, registros viejos, versiones viejas de drivers, puntos de restauración viejos y Windows.old), analizador de espacio en disco con gráfico y lista de los archivos más grandes, ping / jitter / pérdida y velocidad de red, y tareas automáticas (limpieza semanal y limpieza profunda mensual, salud, actualizaciones, punto de restauración semanal, revisión mensual, aviso de disco casi lleno, tema claro de día y oscuro de noche, y aviso si Windows deshizo optimizaciones).
-- **Restos y bandeja:** busca carpetas que dejan los programas desinstalados (las manda a la papelera) y puede seguir funcionando en la bandeja del sistema, con un menú rápido para liberar memoria, el modo partida y el brillo.
+- **Restos:** busca carpetas que dejan los programas desinstalados (las manda a la papelera).
+- **Junto al reloj (panel rápido):** al cerrar la ventana puede quedar en la bandeja del sistema. Un clic en su ícono abre un panel con los colores del tema: buscador de todo Chauri Tune, liberar memoria, modo partida, **modo presentación** (escritorio sin íconos y sin notificaciones para compartir pantalla o transmitir), **frecuencia de la pantalla** (60 Hz o el máximo; en notebooks puede bajar sola a 60 Hz sin cargador), brillo y **arreglos de un clic** para los problemas más comunes: barra de tareas o Inicio trabados, búsqueda que no anda, internet que no carga páginas, sin sonido, impresora trabada y miniaturas que no aparecen. El clic derecho abre un menú corto con lo mismo.
 - **Cuidado automático:** un botón en Mi PC activa avisos que no cambian nada solos (si Windows deshizo optimizaciones, revisión mensual y disco casi lleno), y si una actualización deshace algo, se restaura con un clic.
 - **Pestaña Respaldo:** antes de formatear guarda tus archivos, la lista de programas (reinstalables con un clic), los drivers y tu perfil de Chauri Tune, también para dejar otras PC iguales.
 - **Pestaña Salud:** chequeo de discos (SMART, desgaste, horas de uso), batería y errores de hardware, más un monitor de temperaturas en vivo con avisos.
@@ -108,13 +109,13 @@ Quitar apps preinstaladas, quitar OneDrive y las limpiezas de archivos. Están m
 - **Actualizar todo:** Windows Update (con drivers) y programas desde un botón.
 - **Modo juego automático:** al abrir un juego activa el plan de energía de alto rendimiento y al cerrarlo vuelve al anterior.
 - **Pestaña Servicios:** todos los servicios de Windows con buscador; manual, desactivado o automático, con los esenciales protegidos y vuelta atrás. Además, la pestaña Ajustes trae 12 grupos de servicios explicados (Bluetooth, impresión, Escritorio remoto, red local, sensores y más).
-- **Pestaña Medir FPS:** mide FPS promedio, 1 % low, 0,1 % low y tirones con PresentMon (Intel, código abierto) y compara antes contra después.
+- **Pestaña Medir FPS:** mide FPS promedio, 1 % low, 0,1 % low y tirones con PresentMon (Intel, código abierto) y compara antes contra después. Si hubo tirones, dice si coincidieron con el disco al máximo o con poca memoria disponible.
 - **Basada en pruebas:** cada ajuste indica su impacto esperado en FPS y qué midieron los sitios especializados; las guías separan lo que sirve de los mitos de internet.
 - **Instalar** programas con winget (packs básico, gaming, producción y trabajo), **Inicio** de Windows, **Guías y drivers**, reparaciones, respaldo de drivers e informe de cambios.
 - **Ayuda y diagnóstico** (Configuración): informe para soporte en un .zip y autoprueba.
 - Registro de actividad con colores (errores en rojo, avisos en amarillo) y filtro *Solo problemas*.
 - **Íconos en toda la interfaz**, sin internet: los reales de tus juegos, programas de inicio y arranques ocultos (leídos de sus .exe) y símbolos de Windows en botones, títulos, ajustes, guías, servicios e historial.
-- Temas **Claro**, **Oscuro** y **Medianoche**.
+- Temas **Claro**, **Oscuro** y **Medianoche**. El menú lateral se agranda o achica arrastrando su borde (o con el botón de arriba), y se acuerda del tamaño.
 
 ## Seguridad y transparencia
 
@@ -128,10 +129,10 @@ Quitar apps preinstaladas, quitar OneDrive y las limpiezas de archivos. Están m
 
 ### Verificar que el archivo no fue modificado
 
-Huella SHA-256 de `ChauriTune.ps1` (versión 7.7):
+Huella SHA-256 de `ChauriTune.ps1` (versión 8.0):
 
 ```
-4565d6ab06c6418365dab6dfe742a61a816ff61f04affd3fc889e68ac28376a5
+724a64ea936b306c8d966a7fc109c29dc4fac0b4bb252ed047a03713d38d49b7
 ```
 
 En la herramienta: pestaña **Configuración > Verificar la integridad de este script (SHA-256)**. O en PowerShell: `Get-FileHash .\ChauriTune.ps1 -Algorithm SHA256`. Si no coincide con la huella publicada por el autor, no lo ejecutes.
@@ -157,6 +158,10 @@ powershell -ExecutionPolicy Bypass -File .\ChauriTune.ps1 -DeshacerUltima
 ```
 
 Sin `-Aplicar` solo simula. Los perfiles son `recomendados`, `basico`, `gaming`, `produccion`, `trabajo` y `minimo`. Sirve para técnicos que dejan varias PC iguales. Códigos de salida: 0 = bien, 1 = hubo errores, 2 = parámetros incorrectos.
+
+### Pendrive de técnico
+
+Exportá tu perfil desde la pestaña Ajustes, renombralo `autoperfil.json` y dejalo junto a `Iniciar-ChauriTune.bat` en el pendrive. Al abrir Chauri Tune en cualquier PC, Mi PC ofrece marcarlo con un clic. Solo lo marca: vos revisás y decidís si aplicar.
 ### Autoprueba
 
 Doble clic en `Autoprueba-ChauriTune.bat`: recorre toda la herramienta en modo simulación, sin cambiar nada, y deja un informe en el Escritorio. Sirve para probar una versión nueva, por ejemplo en una máquina virtual.
