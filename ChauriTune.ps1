@@ -43,7 +43,7 @@
 #>
 #Requires -Version 5.1
 param(
-    [switch]$Relanzado, [switch]$DeshacerTodo, [switch]$Autoprueba, [string]$Tarea = '', [switch]$LiberarMemoria, [switch]$VigilarMemoria, [switch]$VigilarBateria, [switch]$VerPerdidas, [switch]$Bandeja,
+    [switch]$Relanzado, [switch]$DeshacerTodo, [switch]$Autoprueba, [string]$Tarea = '', [switch]$LiberarMemoria, [switch]$VigilarMemoria, [switch]$VigilarBateria, [switch]$VerPerdidas, [switch]$JuntoAlReloj,
     # Línea de comandos (sin ventana): ver -Ayuda
     [string]$Perfil = '', [string]$Ids = '', [string]$Excluir = '',
     [switch]$Aplicar, [switch]$SinPunto, [switch]$Listar, [switch]$DeshacerUltima, [switch]$Ayuda, [switch]$Pausar
@@ -14031,7 +14031,7 @@ function Activar-InicioWindows {
     try {
         $yo = [Security.Principal.WindowsIdentity]::GetCurrent().Name
         $ruta = Copiar-ScriptSeguro
-        $acc = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File "{0}" -Relanzado -Bandeja' -f $ruta)
+        $acc = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File "{0}" -Relanzado -JuntoAlReloj' -f $ruta)
         $trig = New-ScheduledTaskTrigger -AtLogOn -User $yo
         $trig.Delay = 'PT30S'   # medio minuto después de iniciar sesión, para no sumar al arranque
         $pri = New-ScheduledTaskPrincipal -UserId $yo -LogonType Interactive -RunLevel Highest
@@ -22264,7 +22264,7 @@ try {
     Cargar-Respaldo
     Cargar-Config
     Cargar-Mediciones
-    if (-not $Bandeja) { Mostrar-Splash }
+    if (-not $JuntoAlReloj) { Mostrar-Splash }
     if ($Script:Splash) { Mostrar-Consola $false }
     Paso-Splash 'Detectando procesador, placa de video, memoria y discos...' 10
     Detectar-Hardware
@@ -22428,7 +22428,7 @@ try {
     $Script:Ventana.Add_ContentRendered({
         if (-not $Script:EstadoRevisado) {
             $Script:EstadoRevisado = $true
-            if ($Bandeja) {
+            if ($JuntoAlReloj) {
                 # Abierto al iniciar Windows: directo junto al reloj, sin mostrar la ventana
                 Crear-Bandeja
                 $Script:Ventana.Hide()
@@ -22478,7 +22478,7 @@ try {
                 try { Revisar-ResumenSemanal } catch { }
                 try {
                     $dv = Driver-VideoViejo
-                    if ($dv -and $dv.Viejo) { $Script:UrlDriver = $dv.Url; $Script:Ctl.BtnDriverVideo.Visibility = [System.Windows.Visibility]::Visible; Revisar-DriverViejo -Globo:$Bandeja }
+                    if ($dv -and $dv.Viejo) { $Script:UrlDriver = $dv.Url; $Script:Ctl.BtnDriverVideo.Visibility = [System.Windows.Visibility]::Visible; Revisar-DriverViejo -Globo:$JuntoAlReloj }
                 } catch { }
             }
             if ($Autoprueba) {
@@ -22496,7 +22496,7 @@ try {
                     if ($nv.Count -gt 0) { Registrar ('Desde la última vez se agregaron programas que arrancan con Windows: {0}. Si no los querés, desactivalos en la pestaña Inicio.' -f ($nv -join ', ')) 'AVISO' }
                 } catch { }
             }
-            if ($Script:MostrarResultado -and -not $Bandeja) { try { Mostrar-AntesDespues; Mostrar-ResultadoOptimizacion } catch { } }
+            if ($Script:MostrarResultado -and -not $JuntoAlReloj) { try { Mostrar-AntesDespues; Mostrar-ResultadoOptimizacion } catch { } }
             Marca-Tiempo 'estado revisado'
             try { foreach ($k in @($Script:Previos.Keys)) { try { $Script:Previos[$k].Ps.Dispose() } catch { } }; $Script:Previos = @{}; if ($Script:PoolPrevios) { $Script:PoolPrevios.Close(); $Script:PoolPrevios.Dispose(); $Script:PoolPrevios = $null } } catch { }
             try { Add-Content -LiteralPath $Script:RutaLog -Value ('{0:HH:mm:ss} [INFO] Tiempos de arranque: {1}' -f (Get-Date), ($Script:TiemposArranque -join ' · ')) -Encoding UTF8 } catch { }
@@ -22511,7 +22511,7 @@ try {
     })
     Marca-Tiempo 'ventana lista'
     Paso-Splash 'Listo.' 100
-    if ($Bandeja) {
+    if ($JuntoAlReloj) {
         # Se dibuja fuera de la pantalla y sin botón en la barra de tareas; al terminar de cargar se oculta junto al reloj.
         $Script:EstadoPendiente = @{ Estado = $Script:Ventana.WindowState; Ubic = $Script:Ventana.WindowStartupLocation; Izq = $Script:Ventana.Left; Arr = $Script:Ventana.Top }
         $Script:Ventana.ShowInTaskbar = $false
