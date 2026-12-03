@@ -43,7 +43,7 @@
 #>
 #Requires -Version 5.1
 param(
-    [switch]$Relanzado, [switch]$DeshacerTodo, [switch]$Autoprueba, [string]$Tarea = '', [switch]$LiberarMemoria, [switch]$VigilarMemoria, [switch]$VigilarBateria, [switch]$VerPerdidas,
+    [switch]$Relanzado, [switch]$DeshacerTodo, [switch]$Autoprueba, [string]$Tarea = '', [switch]$LiberarMemoria, [switch]$VigilarMemoria, [switch]$VigilarBateria, [switch]$VerPerdidas, [switch]$Bandeja,
     # Línea de comandos (sin ventana): ver -Ayuda
     [string]$Perfil = '', [string]$Ids = '', [string]$Excluir = '',
     [switch]$Aplicar, [switch]$SinPunto, [switch]$Listar, [switch]$DeshacerUltima, [switch]$Ayuda, [switch]$Pausar
@@ -1949,6 +1949,10 @@ $Script:CfgAsistente    = $null
 $Script:AccesoOfrecido  = $false
 $Script:AccesoConId    = $false
 $Script:AperturaRapida = $false
+$Script:AvisosJuego    = $true    # avisos al empezar y terminar de jugar (modo juego automático)
+$Script:AvisoDriverEl  = ''       # último aviso de driver de video viejo (como mucho uno por mes)
+$Script:VersionVista   = ''       # versión de Chauri Tune vista la última vez y desde cuándo (para sugerir buscar una nueva)
+$Script:VersionDesde   = ''
 $Script:AnchoLateral   = $null   # ancho del menú lateral elegido arrastrando su borde ($null = automático según la ventana)
 $Script:AlCerrar       = ''   # al cerrar la ventana: '' = preguntar, 'bandeja' = quedar junto al reloj, 'salir'
 $Script:AvisoVisto     = ''
@@ -2683,6 +2687,11 @@ function Cargar-Config {
             if ($c.AccesoMemoria) { $Script:AccesoMemoria = $true }
             if ($c.MemAuto) { $Script:MemAuto = $true }
             if ($c.AutoHzBateria) { $Script:AutoHzBateria = $true }
+            if ($c.AtajoNo) { $Script:AtajoPanel = $false }
+            if ($c.AvisosJuegoNo) { $Script:AvisosJuego = $false }
+            if ($c.AvisoDriverEl) { $Script:AvisoDriverEl = [string]$c.AvisoDriverEl }
+            if ($c.VersionVista) { $Script:VersionVista = [string]$c.VersionVista }
+            if ($c.VersionDesde) { $Script:VersionDesde = [string]$c.VersionDesde }
             if ($c.MemTarea) { $Script:MemTarea = $true }
             if ($c.MemSinJuego) { $Script:MemSinJuego = $true }
             if ($c.BatAviso) { $Script:BatAviso = $true }
@@ -2735,6 +2744,10 @@ function Guardar-Config {
         if ($Script:AccesoMemoria) { $o.AccesoMemoria = $true }
         if ($Script:MemAuto) { $o.MemAuto = $true }
         if ($Script:AutoHzBateria) { $o.AutoHzBateria = $true }
+        if (-not $Script:AtajoPanel) { $o.AtajoNo = $true }
+        if (-not $Script:AvisosJuego) { $o.AvisosJuegoNo = $true }
+        if ($Script:AvisoDriverEl) { $o.AvisoDriverEl = $Script:AvisoDriverEl }
+        if ($Script:VersionVista) { $o.VersionVista = $Script:VersionVista; $o.VersionDesde = $Script:VersionDesde }
         if ($Script:BatAviso) { $o.BatAviso = $true }
         $o.BatLimite = $Script:BatLimite
         $o.DiasSinUso = $Script:DiasSinUso
@@ -3520,6 +3533,7 @@ function Limpiar-Temporales {
             } catch { }
         }
         $txt = 'Limpiado {0}: {1} archivos borrados (~{2} MB liberados)' -f $d, $ok, ([math]::Round($bytes / 1MB, 1))
+        if (Get-Command Sumar-Estad -ErrorAction SilentlyContinue) { Sumar-Estad 'Disco' ($bytes / 1MB) }
         if ($vacias -gt 0) { $txt += (', {0} carpetas vacías quitadas' -f $vacias) }
         if ($enUso -gt 0) { $txt += ('; {0} en uso por algún programa se dejaron (se pueden borrar después de reiniciar)' -f $enUso) }
         Registrar $txt 'OK'
@@ -7047,6 +7061,7 @@ function Aplicar-Inicio {
             }
             $i.Activo = $quiere
             $cambios++
+            if (-not $quiere -and (Get-Command Sumar-Estad -ErrorAction SilentlyContinue)) { Sumar-Estad 'Inicio' }
             $v2 = if ($quiere) { 'activado' } else { 'desactivado' }
             Registrar ('Inicio {0}: {1}' -f $v2, $i.Nombre) 'OK'
         } catch {
@@ -10092,6 +10107,7 @@ function Evaluar-Estados {
     Guardar-Instantanea
     if ($nPar -gt 0) { Registrar 'Las que están "en parte" explican debajo de su nombre qué les falta. "Marcar los que están en parte" + "Aplicar seleccionados" las completa.' 'INFO' }
     Actualizar-Contador
+    if (Get-Command Contar-Restauradas -ErrorAction SilentlyContinue) { Contar-Restauradas }
 }
 
 # Recuadro de estado de Mi PC: en modo simple, una frase corta; en avanzado, con el detalle y el plan de energía.
@@ -10910,6 +10926,14 @@ function Chequeo-Salud {
             }
         }
     } catch { }
+    # Driver de la placa de video viejo (se mira la fecha del instalado, sin conectarse a internet)
+    try {
+        if (Get-Command Driver-VideoViejo -ErrorAction SilentlyContinue) {
+            $dv = Driver-VideoViejo
+            if ($dv -and $dv.Viejo) { [void]$l.Add(('  [ ! ] El driver de tu {0} es del {1:dd/MM/yyyy} (hace {2} meses). Los nuevos suelen traer más FPS y arreglos para juegos recientes: bajalo de {3} (Configuración > Actualizar el driver de video lo abre).' -f $dv.Nombre, $dv.Fecha, $dv.Meses, $dv.Url)) }
+            elseif ($dv) { [void]$l.Add(('  [ok] Driver de video al día: {0}, del {1:dd/MM/yyyy}.' -f $dv.Nombre, $dv.Fecha)) }
+        }
+    } catch { }
     [void]$l.Add('')
     [void]$l.Add('MEMORIA RAM')
     $ram = Revisar-Ram
@@ -11544,6 +11568,8 @@ function Tick-Auto {
     if ($exes.Count -gt 0) { $proc = Get-Process -ErrorAction SilentlyContinue | Where-Object { $exes -contains $_.ProcessName.ToLower() } | Select-Object -First 1 }
     if ($proc -and -not $Script:AutoJuego) {
         $Script:AutoJuego = $proc.ProcessName
+        $Script:InicioJuego = Get-Date
+        $Script:MemJuegoMB = 0.0
         if ($Script:Ctl.ChkAutoPlan.IsChecked -ne $true) {
             Registrar ('Juego detectado ({0}).' -f $proc.ProcessName) 'INFO'
         } elseif ($Script:Hw.CpuX3DDual) {
@@ -11569,9 +11595,30 @@ function Tick-Auto {
             try { $proc.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::High; Registrar ('Prioridad de {0} subida a Alta.' -f $proc.ProcessName) 'OK' }
             catch { Registrar 'No se pudo cambiar la prioridad del juego (algunos anti-cheat lo impiden).' 'INFO' }
         }
+        if ($Script:AvisosJuego -and -not $Script:Simulacion) {
+            $que = [System.Collections.ArrayList]::new()
+            if ($Script:AutoPlanPrevio) { [void]$que.Add('plan de energía de alto rendimiento') }
+            if ($Script:Ctl.ChkAutoPrioridad.IsChecked -eq $true) { [void]$que.Add('prioridad alta') }
+            if ($Script:Ctl.ChkMemAuto -and $Script:Ctl.ChkMemAuto.IsChecked -eq $true) { [void]$que.Add('memoria vigilada') }
+            $det = $(if ($que.Count) { ' (' + ($que -join ', ') + ')' } else { '' })
+            Avisar-App ('Modo juego activado para {0}' -f $proc.ProcessName) ('Chauri Tune preparó la PC para jugar{0}. Cuando cierres el juego se vuelve todo a como estaba.' -f $det) $null
+        }
     } elseif (-not $proc -and $Script:AutoJuego) {
         Registrar ('Se cerró {0}.' -f $Script:AutoJuego) 'INFO'
         Restaurar-PlanAuto
+        if ($Script:InicioJuego) {
+            $min = ((Get-Date) - $Script:InicioJuego).TotalMinutes
+            if ($min -ge 2) {
+                Sumar-Estad 'Partidas'
+                Sumar-Estad 'MinJuego' $min
+                if ($Script:AvisosJuego -and -not $Script:Simulacion) {
+                    $dur = $(if ($min -ge 60) { '{0} h {1} min' -f [math]::Floor($min / 60), [int]($min % 60) } else { '{0} min' -f [int]$min })
+                    $mem = $(if ($Script:MemJuegoMB -ge 50) { (' Durante la partida se liberaron {0} de memoria.' -f (Texto-Bytes ($Script:MemJuegoMB * 1MB))) } else { '' })
+                    Avisar-App ('Jugaste {0} a {1}' -f $dur, $Script:AutoJuego) ('La PC volvió a su modo normal.{0}' -f $mem) $null
+                }
+            }
+        }
+        $Script:InicioJuego = $null
         $Script:AutoJuego = $null
     }
 }
@@ -12940,6 +12987,7 @@ function Borrar-Archivos {
         if ($n % 200 -eq 0) { Actualizar-UI }
     }
     $m = '{0}: {1} archivos borrados ({2} liberados)' -f $Que, $ok, (Texto-Tamano $lib)
+    if (Get-Command Sumar-Estad -ErrorAction SilentlyContinue) { Sumar-Estad 'Disco' ($lib / 1MB) }
     if ($fal -gt 0) { $m += ('; {0} no se pudieron borrar (en uso o protegidos por Windows)' -f $fal) }
     Registrar $m $(if ($ok -gt 0 -or $fal -eq 0) { 'OK' } else { 'AVISO' })
 }
@@ -12970,7 +13018,7 @@ function Limpiar-DriversViejos {
         else { Registrar ('{0} {1} versión {2}: Windows no dejó borrarla (algún dispositivo la usa); se deja.' -f $d.Proveedor, $d.Nombre, $d.Version) 'INFO' }
         Actualizar-UI
     }
-    if (-not $Script:Simulacion) { Registrar ('Versiones viejas de drivers: {0} borradas ({1} liberados).' -f $ok, (Texto-Tamano $lib)) 'OK' }
+    if (-not $Script:Simulacion) { Registrar ('Versiones viejas de drivers: {0} borradas ({1} liberados).' -f $ok, (Texto-Tamano $lib)) 'OK'; if (Get-Command Sumar-Estad -ErrorAction SilentlyContinue) { Sumar-Estad 'Disco' ($lib / 1MB) } }
 }
 
 function Limpiar-PuntosViejos {
@@ -13594,6 +13642,19 @@ $Script:Bandeja = $null
 $Script:Saliendo = $false
 
 function Mostrar-Ventana {
+    if ($Script:EstadoPendiente) {
+        # Primera vez que se muestra después de abrirse junto al reloj al iniciar Windows
+        $ep = $Script:EstadoPendiente
+        $Script:EstadoPendiente = $null
+        $Script:Ventana.ShowInTaskbar = $true
+        if ([double]::IsNaN($ep.Izq) -or $ep.Ubic -ne [System.Windows.WindowStartupLocation]::Manual) {
+            $wa = [System.Windows.SystemParameters]::WorkArea
+            $Script:Ventana.Left = $wa.Left + [math]::Max(0, ($wa.Width - $Script:Ventana.Width) / 2)
+            $Script:Ventana.Top = $wa.Top + [math]::Max(0, ($wa.Height - $Script:Ventana.Height) / 2)
+        } else { $Script:Ventana.Left = $ep.Izq; $Script:Ventana.Top = $ep.Arr }
+        $Script:Ventana.Show()
+        if ($ep.Estado -eq [System.Windows.WindowState]::Maximized) { $Script:Ventana.WindowState = [System.Windows.WindowState]::Maximized }
+    }
     $Script:Ventana.Show()
     if ($Script:Ventana.WindowState -eq [System.Windows.WindowState]::Minimized) { $Script:Ventana.WindowState = [System.Windows.WindowState]::Normal }
     # Al frente aunque otra ventana tenga el foco (Windows no deja robarlo: se pone arriba un instante)
@@ -13718,6 +13779,7 @@ function Crear-Bandeja {
     $ni.ContextMenuStrip = $menu
     $ni.Add_MouseClick({ param($s, $e) if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) { Abrir-PanelBandeja } })
     $ni.Add_DoubleClick({ try { if ($Script:FlyoutBandeja) { $Script:FlyoutBandeja.Close() } } catch { }; Mostrar-Ventana })
+    $ni.Add_BalloonTipClicked({ Ejecutar-AccionGlobo })
     # Al pasar el mouse: memoria libre (el texto de la bandeja admite hasta 63 caracteres).
     $ni.Add_MouseMove({ try { Asegurar-Recursos; $m = [Nativo.Recursos]::Memoria(); $Script:Bandeja.Text = ('Chauri Tune · memoria lista para usar: {0}' -f (Texto-Bytes $m[1])) } catch { } })
     $ni.Visible = $true
@@ -13735,7 +13797,7 @@ function Bandeja-LiberarMemoria {
         $despues = [Nativo.Recursos]::Memoria()
         $lib = [math]::Max([double]0, $despues[1] - $antes[1])
         $txt = $(if ($Script:Simulacion) { 'Modo simulación: no se liberó nada.' } else { ('Se liberaron {0}. Memoria disponible: {1}.' -f (Texto-Bytes $lib), (Texto-Bytes $despues[1])) })
-        $Script:Bandeja.ShowBalloonTip(4000, 'Liberar memoria', $txt, [System.Windows.Forms.ToolTipIcon]::Info)
+        $Script:AccionGlobo = $null; $Script:Bandeja.ShowBalloonTip(4000, 'Liberar memoria', $txt, [System.Windows.Forms.ToolTipIcon]::Info)
     } catch { }
 }
 
@@ -13758,7 +13820,7 @@ function Bandeja-Brillo {
             $n++
         }
     } catch { }
-    if ($n -eq 0) { $Script:Bandeja.ShowBalloonTip(5000, 'Brillo de los monitores', 'Ningún monitor permite cambiar el brillo desde Windows (en los externos hay que activar DDC/CI en su menú).', [System.Windows.Forms.ToolTipIcon]::Info) }
+    if ($n -eq 0) { $Script:AccionGlobo = $null; $Script:Bandeja.ShowBalloonTip(5000, 'Brillo de los monitores', 'Ningún monitor permite cambiar el brillo desde Windows (en los externos hay que activar DDC/CI en su menú).', [System.Windows.Forms.ToolTipIcon]::Info) }
 }
 
 function Bandeja-Partida {
@@ -13767,7 +13829,266 @@ function Bandeja-Partida {
     if ((Dialogo ("Se van a cerrar: {0}.`n`nGuardá lo que tengas abierto en esos programas antes de seguir. ¿Continuar?" -f ($lista -join ', ')) 'Modo partida' 'Pregunta' @('Sí', 'No') -Cancelar 1) -ne 0) { return }
     Iniciar-ModoPartida -Lista $lista -Confirmado
     $n = @($Script:PartidaCerrados).Count
-    $Script:Bandeja.ShowBalloonTip(5000, 'Modo partida', $(if ($Script:Simulacion) { 'Modo simulación: no se cerró nada.' } else { ('Se cerraron {0} programas. Para reabrirlos: clic derecho en este ícono > Volver a abrir lo que cerré.' -f $n) }), [System.Windows.Forms.ToolTipIcon]::Info)
+    $Script:AccionGlobo = $null; $Script:Bandeja.ShowBalloonTip(5000, 'Modo partida', $(if ($Script:Simulacion) { 'Modo simulación: no se cerró nada.' } else { ('Se cerraron {0} programas. Para reabrirlos: clic derecho en este ícono > Volver a abrir lo que cerré.' -f $n) }), [System.Windows.Forms.ToolTipIcon]::Info)
+}
+
+# =====================================================================
+#  USO DE TODOS LOS DÍAS: estadísticas, avisos, atajo, versión nueva y drivers
+# =====================================================================
+# Lo que Chauri Tune hizo por la PC, acumulado y de la última semana (estadisticas.json). Solo se cuenta lo real:
+# en modo simulación no se suma nada.
+$Script:RutaEstad = Join-Path $Script:Dir 'estadisticas.json'
+$Script:CamposEstad = @('Mem', 'Disco', 'Restauradas', 'Arreglos', 'Inicio', 'Partidas', 'MinJuego')
+function Leer-Estad {
+    $e = @{ Desde = (Get-Date).ToString('s'); Total = @{}; Semana = @{}; SemanaInicio = (Get-Date).ToString('s') }
+    foreach ($c in $Script:CamposEstad) { $e.Total[$c] = 0.0; $e.Semana[$c] = 0.0 }
+    if (Test-Path -LiteralPath $Script:RutaEstad) {
+        try {
+            $o = Get-Content -LiteralPath $Script:RutaEstad -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($o.Desde) { $e.Desde = [string]$o.Desde }
+            if ($o.SemanaInicio) { $e.SemanaInicio = [string]$o.SemanaInicio }
+            foreach ($c in $Script:CamposEstad) {
+                if ($o.Total -and $null -ne $o.Total.$c) { $e.Total[$c] = [double]$o.Total.$c }
+                if ($o.Semana -and $null -ne $o.Semana.$c) { $e.Semana[$c] = [double]$o.Semana.$c }
+            }
+        } catch { }
+    }
+    return $e
+}
+function Guardar-Estad {
+    param($E)
+    try { Escribir-Atomico $Script:RutaEstad ($E | ConvertTo-Json -Depth 4) } catch { }
+}
+function Sumar-Estad {
+    param([string]$Campo, [double]$Valor = 1)
+    if ($Script:Simulacion -or $Valor -le 0) { return }
+    try {
+        $e = Leer-Estad
+        $e.Total[$Campo] = [double]$e.Total[$Campo] + $Valor
+        $e.Semana[$Campo] = [double]$e.Semana[$Campo] + $Valor
+        Guardar-Estad $e
+        Poner-Acumulado
+    } catch { }
+}
+function Texto-Estad {
+    param($T)
+    $p = [System.Collections.ArrayList]::new()
+    if ($T.Mem -ge 1) { [void]$p.Add(('{0} de memoria liberada' -f (Texto-Bytes ($T.Mem * 1MB)))) }
+    if ($T.Disco -ge 1) { [void]$p.Add(('{0} de disco liberado' -f (Texto-Bytes ($T.Disco * 1MB)))) }
+    if ($T.Restauradas -ge 1) { [void]$p.Add($(if ([int]$T.Restauradas -eq 1) { '1 optimización restaurada' } else { '{0} optimizaciones restauradas' -f [int]$T.Restauradas })) }
+    if ($T.Arreglos -ge 1) { [void]$p.Add($(if ([int]$T.Arreglos -eq 1) { '1 problema resuelto' } else { '{0} problemas resueltos' -f [int]$T.Arreglos })) }
+    if ($T.Inicio -ge 1) { [void]$p.Add($(if ([int]$T.Inicio -eq 1) { '1 programa sacado del arranque' } else { '{0} programas sacados del arranque' -f [int]$T.Inicio })) }
+    if ($T.Partidas -ge 1) { [void]$p.Add($(if ([int]$T.Partidas -eq 1) { '1 partida con el modo juego ({0} h)' -f [math]::Round($T.MinJuego / 60, 1) } else { '{0} partidas con el modo juego ({1} h)' -f [int]$T.Partidas, [math]::Round($T.MinJuego / 60, 1) })) }
+    return @($p)
+}
+function Poner-Acumulado {
+    try {
+        $e = Leer-Estad
+        $p = @(Texto-Estad $e.Total)
+        $tb = $Script:Ctl.TxtAcumulado
+        if (-not $tb) { return }
+        if ($p.Count -eq 0) { $tb.Visibility = [System.Windows.Visibility]::Collapsed; return }
+        $tb.Text = ('Desde que usás Chauri Tune ({0:dd/MM/yyyy}): {1}.' -f ([datetime]$e.Desde), ($p -join ' · '))
+        $tb.Visibility = [System.Windows.Visibility]::Visible
+    } catch { }
+}
+# Cada lunes (o la primera vez que se abre después de 7 días): un aviso corto con lo de la semana.
+function Revisar-ResumenSemanal {
+    $e = Leer-Estad
+    $ini = [datetime]$e.SemanaInicio
+    if (((Get-Date) - $ini).TotalDays -lt 7) { return }
+    $p = @(Texto-Estad $e.Semana)
+    if ($p.Count -gt 0) {
+        $txt = 'Esta semana: ' + ($p -join ', ') + '.'
+        if ($Script:VersionDesde -and ((Get-Date) - [datetime]$Script:VersionDesde).TotalDays -gt 60) { $txt += ' Hace más de 2 meses que tenés esta versión: fijate si hay una nueva (Configuración).' }
+        Avisar-App 'Tu semana con Chauri Tune' $txt { Mostrar-Ventana; Ir-Pestana 'Mi PC' }
+    }
+    foreach ($c in $Script:CamposEstad) { $e.Semana[$c] = 0.0 }
+    $e.SemanaInicio = (Get-Date).Date.ToString('s')
+    Guardar-Estad $e
+}
+# Las optimizaciones que se habían perdido y ahora volvieron a estar en efecto
+function Contar-Restauradas {
+    if (@($Script:Perdidas).Count -eq 0 -or -not $Script:EstadoAj) { return }
+    $vuelta = @($Script:Perdidas | Where-Object { $Script:EstadoAj[$_.Id] -eq 'si' })
+    if ($vuelta.Count -eq 0) { return }
+    Sumar-Estad 'Restauradas' $vuelta.Count
+    $Script:Perdidas = @($Script:Perdidas | Where-Object { $Script:EstadoAj[$_.Id] -ne 'si' })
+    if ($Script:Perdidas.Count -eq 0) {
+        try { $Script:Ctl.BtnMarcarPerdidas.Visibility = [System.Windows.Visibility]::Collapsed; $Script:Ctl.BtnVerPerdidas.Visibility = [System.Windows.Visibility]::Collapsed } catch { }
+    }
+}
+function Ir-Pestana {
+    param([string]$Tag)
+    try { $ti = @($Script:Ctl.Tabs.Items | Where-Object { [string]$_.Tag -eq $Tag })[0]; if ($ti) { $Script:Ctl.Tabs.SelectedItem = $ti } } catch { }
+}
+
+# --- Avisos de Windows (globos) que se pueden tocar ---
+# Si Chauri Tune está junto al reloj se usa su ícono; si no, uno temporal que se va solo a los 15 segundos.
+$Script:AccionGlobo = $null
+$Script:AccionGloboEn = [datetime]::MinValue
+$Script:Notificador = $null
+function Avisar-App {
+    param([string]$Titulo, [string]$Texto, [scriptblock]$AlClic)
+    try {
+        Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+        $Script:AccionGlobo = $AlClic
+        $Script:AccionGloboEn = Get-Date
+        $ni = $Script:Bandeja
+        if (-not $ni) {
+            if (-not $Script:Notificador) {
+                $n = New-Object System.Windows.Forms.NotifyIcon
+                try { $n.Icon = [System.Drawing.Icon]::new((Crear-IconoPropio), [System.Windows.Forms.SystemInformation]::SmallIconSize) } catch { $n.Icon = [System.Drawing.SystemIcons]::Information }
+                $n.Text = 'Chauri Tune'
+                $n.Add_BalloonTipClicked({ Ejecutar-AccionGlobo })
+                $n.Add_Click({ Ejecutar-AccionGlobo })
+                $Script:Notificador = $n
+            }
+            $ni = $Script:Notificador
+            $ni.Visible = $true
+            $t = New-Object System.Windows.Threading.DispatcherTimer
+            $t.Interval = [TimeSpan]::FromSeconds(15)
+            $t.Add_Tick({ param($s, $e) $s.Stop(); try { if ($Script:Notificador) { $Script:Notificador.Visible = $false } } catch { } })
+            $t.Start()
+        }
+        $ni.ShowBalloonTip(10000, $Titulo, $Texto, [System.Windows.Forms.ToolTipIcon]::Info)
+    } catch { }
+}
+function Ejecutar-AccionGlobo {
+    $a = $Script:AccionGlobo
+    $Script:AccionGlobo = $null
+    # Solo si el aviso tocado es el último que se mostró (no uno viejo de hace rato)
+    if ($a -and ((Get-Date) - $Script:AccionGloboEn).TotalSeconds -lt 60) { try { & $a } catch { } }
+}
+
+# --- Revisión periódica mientras Chauri Tune está abierto o junto al reloj (cada 10 minutos) ---
+function Iniciar-RevisionPeriodica {
+    if ($Script:TimerPeriodico) { return }
+    $t = New-Object System.Windows.Threading.DispatcherTimer
+    $t.Interval = [TimeSpan]::FromMinutes(10)
+    $t.Add_Tick({ Tick-Periodico })
+    $Script:TimerPeriodico = $t
+    $t.Start()
+}
+function Tick-Periodico {
+    try { Revisar-InicioEnVivo } catch { }
+    try { Revisar-ResumenSemanal } catch { }
+    try { Revisar-DriverViejo -Globo } catch { }
+}
+# Un programa se agregó solo a los que arrancan con Windows: se avisa en el momento, no un mes después.
+function Revisar-InicioEnVivo {
+    $nuevos = @(Revisar-InicioNuevo)
+    if ($nuevos.Count -eq 0) { return }
+    $quien = $(if ($nuevos.Count -eq 1) { [string]$nuevos[0] } else { ('{0} y {1} más' -f $nuevos[0], ($nuevos.Count - 1)) })
+    Registrar ('Se agregó a los programas que arrancan con Windows: {0}.' -f ($nuevos -join ', ')) 'AVISO'
+    Avisar-App 'Programa nuevo al iniciar Windows' ('{0} se agregó a los programas que arrancan con Windows. Tocá este aviso para revisarlo y, si querés, sacarlo.' -f $quien) { Mostrar-Ventana; Ir-Pestana 'Inicio'; try { Cargar-PanelInicio } catch { } }
+}
+
+# --- Driver de la placa de video viejo (sin internet: se mira la fecha del driver instalado) ---
+function Driver-VideoViejo {
+    try {
+        foreach ($g in @(Get-CimInstance Win32_VideoController -ErrorAction Stop | Sort-Object { if ([string]$_.Name -match 'NVIDIA|Radeon RX|Arc') { 0 } else { 1 } })) {
+            $n = [string]$g.Name
+            if (-not $g.DriverDate -or $n -match 'Basic|Básico|Microsoft|VirtualBox|VMware|Hyper-V|Parsec|Remote') { continue }
+            $v = $(if ($n -match 'NVIDIA|GeForce|RTX|GTX') { 'nvidia' } elseif ($n -match 'AMD|Radeon') { 'amd' } elseif ($n -match 'Intel') { 'intel' } else { '' })
+            if (-not $v) { continue }
+            $f = [datetime]$g.DriverDate
+            $meses = [int][math]::Floor(((Get-Date) - $f).TotalDays / 30.4)
+            # Intel integrada saca drivers más de vez en cuando: se avisa recién al año.
+            $limite = $(if ($v -eq 'intel' -and $n -notmatch 'Arc') { 12 } else { 6 })
+            $url = switch ($v) { 'nvidia' { 'https://www.nvidia.com/es-la/drivers/' } 'amd' { 'https://www.amd.com/es/support/download/drivers.html' } default { 'https://www.intel.la/content/www/xl/es/support/detect.html' } }
+            return @{ Nombre = $n; Fecha = $f; Meses = $meses; Viejo = ($meses -ge $limite); Url = $url }
+        }
+    } catch { }
+    return $null
+}
+function Revisar-DriverViejo {
+    param([switch]$Globo)
+    $d = Driver-VideoViejo
+    if (-not $d -or -not $d.Viejo) { return }
+    if ($Globo) {
+        # Como mucho una vez por mes, para no molestar
+        if ($Script:AvisoDriverEl -and ((Get-Date) - [datetime]$Script:AvisoDriverEl).TotalDays -lt 30) { return }
+        $Script:AvisoDriverEl = (Get-Date).ToString('s')
+        Guardar-Config
+        $Script:UrlDriver = $d.Url
+        Avisar-App 'Driver de video para actualizar' ('El driver de tu {0} es del {1:dd/MM/yyyy} (hace {2} meses). Los drivers nuevos suelen traer más FPS y arreglos para juegos recientes. Tocá este aviso para abrir la página oficial de descarga.' -f $d.Nombre, $d.Fecha, $d.Meses) { Start-Process $Script:UrlDriver }
+    }
+    Registrar ('El driver de tu {0} es del {1:dd/MM/yyyy} (hace {2} meses): conviene actualizarlo desde {3}' -f $d.Nombre, $d.Fecha, $d.Meses, $d.Url) 'AVISO'
+}
+
+# --- ¿Hay versión nueva? Chauri Tune no se conecta solo a internet: abre la página de versiones en el navegador. ---
+function Buscar-VersionNueva {
+    $u = ($Script:LinkProyecto + '/releases/latest')
+    Registrar ('Se abrió la página de versiones de Chauri Tune en el navegador. Tenés la {0}: si allá hay una más nueva, bajala y abrila con Iniciar-ChauriTune.bat (tus ajustes y tu historial se conservan).' -f $Script:VersionScript) 'INFO'
+    Start-Process $u
+}
+
+# --- Abrir Chauri Tune al iniciar Windows, directo junto al reloj ---
+$Script:TareaInicioWin = 'Abrir junto al reloj al iniciar sesion'
+function Activar-InicioWindows {
+    if ($Script:Simulacion) { Registrar 'Se crearía la tarea para abrir Chauri Tune junto al reloj al iniciar sesión (modo simulación: no se crea).' 'SIM'; return $false }
+    try {
+        $yo = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+        $ruta = Copiar-ScriptSeguro
+        $acc = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File "{0}" -Relanzado -Bandeja' -f $ruta)
+        $trig = New-ScheduledTaskTrigger -AtLogOn -User $yo
+        $trig.Delay = 'PT30S'   # medio minuto después de iniciar sesión, para no sumar al arranque
+        $pri = New-ScheduledTaskPrincipal -UserId $yo -LogonType Interactive -RunLevel Highest
+        $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority 7
+        Register-ScheduledTask -TaskPath $Script:CarpetaTareas -TaskName $Script:TareaInicioWin -Action $acc -Trigger $trig -Principal $pri -Settings $set -Description 'Abre Chauri Tune junto al reloj al iniciar sesión (sin ventana y sin el cartel de permisos). La crea Chauri Tune (Configuración) y se quita desde ahí.' -Force | Out-Null
+        Registrar 'Listo: al iniciar sesión, Chauri Tune se abre solo junto al reloj (medio minuto después, sin ventana). Usa unos 80 MB de memoria y casi nada de procesador.' 'OK'
+        return $true
+    } catch {
+        Registrar ('No se pudo crear la tarea para abrir al iniciar Windows: {0}' -f $_.Exception.Message) 'ERROR'
+        return $false
+    }
+}
+function Quitar-InicioWindows {
+    if ($Script:Simulacion) { Registrar 'Se quitaría la tarea para abrir Chauri Tune al iniciar sesión (modo simulación: no se quita).' 'SIM'; return }
+    try { Unregister-ScheduledTask -TaskPath $Script:CarpetaTareas -TaskName $Script:TareaInicioWin -Confirm:$false -ErrorAction Stop; Registrar 'Chauri Tune ya no se abre al iniciar sesión.' 'OK' } catch { }
+}
+
+# --- Atajo de teclado: Ctrl + Alt + C abre el panel rápido desde cualquier lado ---
+$Script:AtajoPanel = $true
+$Script:Atajo = $null
+function Iniciar-Atajo {
+    if ($Script:Atajo -or -not $Script:AtajoPanel) { return }
+    try {
+        if (-not ('ChauriTune.AtajoTeclado' -as [type])) {
+            Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+namespace ChauriTune {
+    public class AtajoTeclado : NativeWindow, IDisposable {
+        [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hWnd, int id, uint mods, uint vk);
+        [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+        public event EventHandler Pulsado;
+        public bool Registrado;
+        public AtajoTeclado(uint mods, uint vk) {
+            CreateParams cp = new CreateParams();
+            cp.Parent = new IntPtr(-3);
+            CreateHandle(cp);
+            Registrado = RegisterHotKey(Handle, 0x4354, mods | 0x4000, vk);
+        }
+        protected override void WndProc(ref Message m) {
+            if (m.Msg == 0x0312 && Pulsado != null) { Pulsado(this, EventArgs.Empty); }
+            base.WndProc(ref m);
+        }
+        public void Dispose() { try { UnregisterHotKey(Handle, 0x4354); } catch { } DestroyHandle(); }
+    }
+}
+"@
+        }
+        $a = New-Object ChauriTune.AtajoTeclado([uint32]3, [uint32]0x43)
+        if (-not $a.Registrado) { $a.Dispose(); Registrar 'Otro programa ya usa Ctrl + Alt + C: el atajo del panel rápido no se pudo activar.' 'AVISO'; return }
+        $a.Add_Pulsado({ try { Abrir-PanelBandeja } catch { } })
+        $Script:Atajo = $a
+    } catch { Registrar ('No se pudo activar el atajo de teclado: {0}' -f $_.Exception.Message) 'AVISO' }
+}
+function Detener-Atajo {
+    if ($Script:Atajo) { try { $Script:Atajo.Dispose() } catch { }; $Script:Atajo = $null }
 }
 
 # --- Arreglos rápidos (bandeja, panel rápido y Configuración) ---
@@ -13832,8 +14153,9 @@ function Bandeja-Arreglo {
     if ((Dialogo $txt 'Chauri Tune: solucionar un problema' 'Pregunta' @('Sí', 'No') -Cancelar 1) -ne 0) { return }
     $err0 = $Script:ErroresLog
     try { & $f.Accion } catch { Registrar ('{0}: {1}' -f $f.N, $_.Exception.Message) 'ERROR' }
+    if (-not $Script:Simulacion -and $Script:ErroresLog -eq $err0) { Sumar-Estad 'Arreglos' }
     $msj = $(if ($Script:Simulacion) { 'Modo simulación: no se cambió nada (mirá en el registro qué se haría).' } elseif ($Script:ErroresLog -gt $err0) { 'No se pudo completar. El detalle está en el registro de Chauri Tune.' } elseif ($Id -eq 'internet') { 'Listo. Reiniciá la PC para terminar de restablecer la red.' } else { 'Listo. Probá de nuevo.' })
-    try { $Script:Bandeja.ShowBalloonTip(5000, [string]$f.N, $msj, [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
+    try { $Script:AccionGlobo = $null; $Script:Bandeja.ShowBalloonTip(5000, [string]$f.N, $msj, [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
 }
 
 # --- Frecuencia de pantalla (Hz) ---
@@ -13903,7 +14225,7 @@ function Tick-AutoHz {
     if (-not $pa) { return }
     if ($bat -and -not $Script:HzAntesBateria -and $pa.Hz -gt 60 -and ($pa.Lista -contains 60)) {
         $Script:HzAntesBateria = $pa.Hz
-        if (Cambiar-HzPantalla $pa.Disp 60 $pa.Nom) { try { $Script:Bandeja.ShowBalloonTip(3000, 'Chauri Tune', ('Sin cargador: pantalla a 60 Hz para que dure más la batería (estaba a {0} Hz).' -f $Script:HzAntesBateria), [System.Windows.Forms.ToolTipIcon]::Info) } catch { } }
+        if (Cambiar-HzPantalla $pa.Disp 60 $pa.Nom) { try { $Script:AccionGlobo = $null; $Script:Bandeja.ShowBalloonTip(3000, 'Chauri Tune', ('Sin cargador: pantalla a 60 Hz para que dure más la batería (estaba a {0} Hz).' -f $Script:HzAntesBateria), [System.Windows.Forms.ToolTipIcon]::Info) } catch { } }
     } elseif (-not $bat -and $Script:HzAntesBateria) {
         $volver = $Script:HzAntesBateria
         $Script:HzAntesBateria = $null
@@ -14200,7 +14522,7 @@ function Mostrar-Globo {
     param([string]$Titulo, [string]$Texto, [scriptblock]$AlClic)
     try {
         Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-        if ($Script:Bandeja) { $Script:Bandeja.ShowBalloonTip(8000, $Titulo, $Texto, [System.Windows.Forms.ToolTipIcon]::Info); return }
+        if ($Script:Bandeja) { $Script:AccionGlobo = $null; $Script:Bandeja.ShowBalloonTip(8000, $Titulo, $Texto, [System.Windows.Forms.ToolTipIcon]::Info); return }
         $ni = New-Object System.Windows.Forms.NotifyIcon
         try { $ni.Icon = [System.Drawing.Icon]::new((Crear-IconoPropio), [System.Windows.Forms.SystemInformation]::SmallIconSize) } catch { $ni.Icon = [System.Drawing.SystemIcons]::Information }
         $ni.Text = 'Chauri Tune'
@@ -14752,6 +15074,10 @@ function Vaciar-Memoria {
             default { ('Se liberaron {0} de memoria en espera. Memoria libre: {1}.' -f (Texto-Bytes ([math]::Max([double]0, $antes[4] - $despues[4]))), (Texto-Bytes $despues[2])) }
         }
         Registrar ('{0}: {1}' -f $nom, $txt) 'OK'
+        # Para el contador de Mi PC y el aviso al terminar de jugar (no existe en los modos sin ventana)
+        $libMB = $(if ($Comando -eq 2) { [math]::Max([double]0, $despues[1] - $antes[1]) } else { [math]::Max([double]0, $antes[4] - $despues[4]) }) / 1MB
+        if ($Script:AutoJuego) { $Script:MemJuegoMB += $libMB }
+        if (Get-Command Sumar-Estad -ErrorAction SilentlyContinue) { Sumar-Estad 'Mem' $libMB }
     } catch { Registrar ('{0}: no se pudo ({1}).' -f $nom, $_.Exception.Message) 'ERROR' }
 }
 
@@ -15034,7 +15360,7 @@ function Avisar-Notificacion {
     param([string]$Texto)
     try {
         Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-        if ($Script:Bandeja) { $Script:Bandeja.ShowBalloonTip(8000, 'Chauri Tune', $Texto, [System.Windows.Forms.ToolTipIcon]::Warning); return }
+        if ($Script:Bandeja) { $Script:AccionGlobo = $null; $Script:Bandeja.ShowBalloonTip(8000, 'Chauri Tune', $Texto, [System.Windows.Forms.ToolTipIcon]::Warning); return }
         $ni = New-Object System.Windows.Forms.NotifyIcon
         $ni.Icon = [System.Drawing.SystemIcons]::Warning
         $ni.Visible = $true
@@ -16501,6 +16827,7 @@ $xaml = @'
             <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,14">
               <StackPanel>
                 <TextBlock x:Name="TxtEstadoMiPc" TextWrapping="Wrap" FontWeight="SemiBold">Revisando el estado actual de tu Windows...</TextBlock>
+                <TextBlock x:Name="TxtAcumulado" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource BrTextoSuave}" Margin="0,6,0,0" Visibility="Collapsed"/>
                 <WrapPanel>
                   <Button x:Name="BtnMarcarPerdidas" Style="{StaticResource Boton}" HorizontalAlignment="Left" Margin="0,8,10,0" Visibility="Collapsed" ToolTip="Las vuelve a aplicar (antes te muestra la lista para confirmar).">Restaurar las optimizaciones que se perdieron</Button>
                   <Button x:Name="BtnVerPerdidas" Style="{StaticResource BotonGris}" HorizontalAlignment="Left" Margin="0,8,10,0" Visibility="Collapsed" ToolTip="Muestra cuáles se perdieron y por qué, antes de decidir.">Ver cuáles se perdieron</Button>
@@ -17317,6 +17644,15 @@ $xaml = @'
                 </ComboBox>
                 <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{DynamicResource BrTextoSuave}">Junto al reloj queda un ícono con accesos rápidos (liberar memoria, modo partida y brillo).</TextBlock>
               </StackPanel>
+              <CheckBox x:Name="ChkInicioWindows" Margin="0,10,0,0" ToolTip="Medio minuto después de iniciar sesión, Chauri Tune se abre solo junto al reloj, sin ventana y sin el cartel de permisos. Usa unos 80 MB de memoria. Así funcionan los avisos, el modo juego automático y el atajo de teclado sin que tengas que abrirlo.">Abrir Chauri Tune junto al reloj al iniciar Windows</CheckBox>
+              <CheckBox x:Name="ChkAtajo" Margin="0,6,0,0" ToolTip="Mientras Chauri Tune está abierto o junto al reloj, Ctrl + Alt + C abre el panel rápido desde cualquier programa.">Ctrl + Alt + C abre el panel rápido desde cualquier lado</CheckBox>
+              <CheckBox x:Name="ChkAvisosJuego" Margin="0,6,0,0" ToolTip="Con el modo juego automático (pestaña Juegos): un aviso corto al empezar a jugar y otro al cerrar el juego con cuánto jugaste.">Avisar al empezar y al terminar de jugar</CheckBox>
+              <TextBlock Text="Versión" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
+              <TextBlock x:Name="TxtVersionConfig" TextWrapping="Wrap" Foreground="{DynamicResource BrTextoSuave}" Margin="0,0,0,8"/>
+              <WrapPanel>
+                <Button x:Name="BtnVersionNueva" Style="{StaticResource Boton}" ToolTip="Abre en tu navegador la página de versiones de Chauri Tune. El programa no se conecta solo a internet.">¿Hay una versión nueva?</Button>
+                <Button x:Name="BtnDriverVideo" Style="{StaticResource BotonGris}" Visibility="Collapsed" ToolTip="Abre en tu navegador la página oficial de drivers de tu placa de video">Actualizar el driver de video</Button>
+              </WrapPanel>
               <TextBlock Text="Ayuda y diagnóstico" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
               <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource BrTextoSuave}" Margin="0,0,0,8">Si algo no funcionó como esperabas, el informe junta en un .zip del Escritorio el registro de actividad, el estado de cada ajuste y los datos de tu equipo, para que quien te ayude vea qué pasó. La autoprueba recorre toda la herramienta en modo simulación (sin cambiar nada) y deja un resumen.</TextBlock>
               <WrapPanel>
@@ -18608,6 +18944,7 @@ function Agregar-Acciones {
             $acc = $rep.Accion
             $nom = $rep.N
             if ($rep.Tarea) { Correr-Tarea $nom $acc } else { & $acc }
+            if (-not $Script:Simulacion -and @($Script:ArreglosRapidos | Where-Object { [string]$_.N -eq $nom -or $nom -match 'Destrabar|Arreglar|Restablecer la red|Vaciar la cola|Reparar|Reconstruir' }).Count -gt 0) { Sumar-Estad 'Arreglos' }
         })
         [void][System.Windows.Controls.DockPanel]::SetDock($b, [System.Windows.Controls.Dock]::Left)
         $d = [System.Windows.Controls.TextBlock]::new()
@@ -21678,6 +22015,21 @@ function Conectar-Eventos {
         $Script:AlCerrar = @('', 'bandeja', 'salir')[[math]::Max(0, $Script:Ctl.CmbAlCerrar.SelectedIndex)]
         Guardar-Config
     })
+    $c.ChkInicioWindows.IsChecked = (Tarea-Existe $Script:TareaInicioWin)
+    $c.ChkInicioWindows.Add_Click({
+        if ($Script:Ctl.ChkInicioWindows.IsChecked -eq $true) { if (-not (Activar-InicioWindows)) { $Script:Ctl.ChkInicioWindows.IsChecked = $false } }
+        else { Quitar-InicioWindows }
+    })
+    $c.ChkAtajo.IsChecked = $Script:AtajoPanel
+    $c.ChkAtajo.Add_Click({
+        $Script:AtajoPanel = ($Script:Ctl.ChkAtajo.IsChecked -eq $true)
+        if ($Script:AtajoPanel) { Iniciar-Atajo; if ($Script:Atajo) { Registrar 'Atajo activado: Ctrl + Alt + C abre el panel rápido.' 'OK' } } else { Detener-Atajo; Registrar 'Atajo de teclado desactivado.' 'INFO' }
+        Guardar-Config
+    })
+    $c.ChkAvisosJuego.IsChecked = $Script:AvisosJuego
+    $c.ChkAvisosJuego.Add_Click({ $Script:AvisosJuego = ($Script:Ctl.ChkAvisosJuego.IsChecked -eq $true); Guardar-Config })
+    $c.BtnVersionNueva.Add_Click({ Buscar-VersionNueva })
+    $c.BtnDriverVideo.Add_Click({ if ($Script:UrlDriver) { Start-Process $Script:UrlDriver } })
 
     # --- Instalar ---
     $c.BtnInstalar.Add_Click({
@@ -21761,7 +22113,7 @@ function Conectar-Eventos {
                 $Script:Ventana.Hide()
                 if (-not $Script:GloboBandejaVisto) {
                     $Script:GloboBandejaVisto = $true
-                    try { $Script:Bandeja.ShowBalloonTip(5000, 'Chauri Tune', 'Sigo acá, junto al reloj. Clic: panel rápido. Clic derecho: menú. Doble clic: abrir la ventana.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
+                    try { $Script:AccionGlobo = $null; $Script:Bandeja.ShowBalloonTip(5000, 'Chauri Tune', 'Sigo acá, junto al reloj. Clic: panel rápido. Clic derecho: menú. Doble clic: abrir la ventana.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
                 }
                 return
             }
@@ -21912,7 +22264,7 @@ try {
     Cargar-Respaldo
     Cargar-Config
     Cargar-Mediciones
-    Mostrar-Splash
+    if (-not $Bandeja) { Mostrar-Splash }
     if ($Script:Splash) { Mostrar-Consola $false }
     Paso-Splash 'Detectando procesador, placa de video, memoria y discos...' 10
     Detectar-Hardware
@@ -21950,7 +22302,7 @@ try {
                    'BtnSalud', 'BtnBateria', 'BtnCopiarSalud', 'TxtSalud', 'PanelSalud', 'BtnSaludTexto', 'BtnMonIniciar', 'BtnMonDetener', 'TxtLimCpu', 'TxtLimGpu', 'TxtMonitor',
                    'BtnRespElegir', 'TxtRespDestino', 'BtnRespTodo', 'ChkRespEscritorio', 'ChkRespDocumentos', 'ChkRespDescargas', 'ChkRespImagenes', 'ChkRespMusica',
                    'ChkRespVideos', 'ChkRespPartidas', 'ChkRespNavegadores', 'BtnRespArchivos', 'BtnRespProgramas', 'BtnRespReinstalar', 'BtnPerfilExportar', 'BtnPerfilImportar',
-                   'ChkAuto', 'ChkAutoPrioridad', 'ChkAutoPlan', 'ChkAutoAfinidad', 'BtnVigiaInstalar', 'BtnVigiaQuitar', 'TxtVigia', 'TxtAutoExtra', 'BtnActualizarTodo', 'BtnJuegosDetectar', 'BtnJuegosMarcar', 'BtnJuegosGpu', 'PanelMisJuegos', 'TxtJuegosRecom', 'BtnMarcarParcial', 'TxtContador', 'TxtEstadoMiPc', 'BtnEstado', 'BtnMarcarActivos', 'BtnSvcManual', 'BtnSvcDesactivar', 'BtnSvcAuto', 'BtnSvcRestaurar', 'BtnSvcActualizar', 'TxtSvcBuscar', 'ChkSvcAuto', 'LstSvc', 'TxtSvcDesc', 'HdrSvcEstado', 'HdrSvcInicio', 'HdrSvcNota',
+                   'ChkAuto', 'ChkAutoPrioridad', 'ChkAutoPlan', 'ChkAutoAfinidad', 'BtnVigiaInstalar', 'BtnVigiaQuitar', 'TxtVigia', 'TxtAutoExtra', 'BtnActualizarTodo', 'BtnJuegosDetectar', 'BtnJuegosMarcar', 'BtnJuegosGpu', 'PanelMisJuegos', 'TxtJuegosRecom', 'BtnMarcarParcial', 'TxtContador', 'TxtAcumulado', 'ChkInicioWindows', 'ChkAtajo', 'ChkAvisosJuego', 'TxtVersionConfig', 'BtnVersionNueva', 'BtnDriverVideo', 'TxtEstadoMiPc', 'BtnEstado', 'BtnMarcarActivos', 'BtnSvcManual', 'BtnSvcDesactivar', 'BtnSvcAuto', 'BtnSvcRestaurar', 'BtnSvcActualizar', 'TxtSvcBuscar', 'ChkSvcAuto', 'LstSvc', 'TxtSvcDesc', 'HdrSvcEstado', 'HdrSvcInicio', 'HdrSvcNota',
                    'PanelIrA', 'ChkSoloPerf', 'ChkSoloRec', 'RbEstTodos', 'RbEstEfecto', 'RbEstParte', 'RbEstSin', 'RbEstMarcados', 'BtnMarcarRec', 'ImgLogo', 'BtnAsistente', 'TxtAsistTitulo', 'TxtAsistDesc', 'BrdAsistente', 'BrdAsistIcono', 'TxtAsistIcono', 'TxtPaso1', 'FilaEstadoAj', 'BtnModo', 'TxtIntro', 'BrdUltima', 'TxtUltima', 'TxtProblemas', 'BtnOcultarProblemas', 'BtnDeshacerUltima', 'PanelMiPcAvanzado', 'PanelOrdenSugerido', 'PanelAntesDespues', 'BtnMedirAntes', 'BtnMedirDespues', 'BtnTarjeta', 'BtnInformeSoporte', 'BtnAutoprueba', 'BtnAccesoDirecto', 'BtnAperturaRapida', 'TxtApoyoTitulo', 'PanelApoyo', 'BtnPmInstalar', 'BtnPmBuscar', 'TxtPmEstado', 'BtnPmProcesos', 'TxtPmProceso',
                    'LstPmProcesos', 'TxtPmDuracion', 'TxtPmEspera', 'TxtPmEtiqueta', 'BtnPmMedir', 'BtnPmCarpeta', 'BtnPmBorrar', 'TxtPmResultados', 'BtnInicioAplicar', 'BtnInicioActualizar', 'PanelInicio', 'RbInicioTodos', 'RbInicioActivos', 'RbInicioDesact', 'TxtBuscarInicio', 'PanelFeat', 'BtnFeat', 'PanelFix',
                    'Progreso', 'TxtLog', 'BtnCopiarLog', 'BtnLimpiarLog', 'ChkLogProblemas', 'BtnPlegarLog', 'TxtLogUltimo', 'BtnModoSimple', 'BtnModoAvanzado', 'BtnBuscarTodo', 'BtnMasAj', 'FilaLog', 'ColLog', 'SepLogV', 'SepLogH', 'BrdLog', 'BotonesLog',
@@ -22076,6 +22428,12 @@ try {
     $Script:Ventana.Add_ContentRendered({
         if (-not $Script:EstadoRevisado) {
             $Script:EstadoRevisado = $true
+            if ($Bandeja) {
+                # Abierto al iniciar Windows: directo junto al reloj, sin mostrar la ventana
+                Crear-Bandeja
+                $Script:Ventana.Hide()
+                $Script:Ventana.ShowInTaskbar = $true
+            }
             if ($Script:EventoMostrar) {
                 $tm = New-Object System.Windows.Threading.DispatcherTimer
                 $tm.Interval = [TimeSpan]::FromMilliseconds(700)
@@ -22110,6 +22468,19 @@ try {
             if (Estado-ModoPresentacion) { Registrar 'El modo presentación sigue activo (escritorio sin íconos y sin notificaciones). Para apagarlo: panel rápido (clic en el ícono junto al reloj) > Salir de presentación, o Configuración > Modo presentación.' 'AVISO' }
             if ($Script:MemAuto -and -not $Autoprueba) { try { Iniciar-MemAuto } catch { } }
             if ($Script:BatAviso -and -not $Autoprueba) { try { Iniciar-AvisoBateria } catch { } }
+            if (-not $Autoprueba) {
+                # Uso de todos los días: contador, atajo, revisión cada 10 minutos, resumen semanal y driver de video
+                if ([string]$Script:VersionVista -ne [string]$Script:VersionScript) { $Script:VersionVista = $Script:VersionScript; $Script:VersionDesde = (Get-Date).ToString('s'); Guardar-Config }
+                try { $Script:Ctl.TxtVersionConfig.Text = ('Tenés Chauri Tune {0} (desde el {1:dd/MM/yyyy}). El programa nunca se conecta solo a internet: el botón abre la página de versiones en tu navegador.' -f $Script:VersionScript, ([datetime]$Script:VersionDesde)) } catch { }
+                try { Poner-Acumulado } catch { }
+                try { Iniciar-Atajo } catch { }
+                try { Iniciar-RevisionPeriodica } catch { }
+                try { Revisar-ResumenSemanal } catch { }
+                try {
+                    $dv = Driver-VideoViejo
+                    if ($dv -and $dv.Viejo) { $Script:UrlDriver = $dv.Url; $Script:Ctl.BtnDriverVideo.Visibility = [System.Windows.Visibility]::Visible; Revisar-DriverViejo -Globo:$Bandeja }
+                } catch { }
+            }
             if ($Autoprueba) {
                 $Script:Ctl.ChkSim.IsChecked = $true
                 Correr-Tarea 'Autoprueba' { Ejecutar-Autoprueba }
@@ -22125,7 +22496,7 @@ try {
                     if ($nv.Count -gt 0) { Registrar ('Desde la última vez se agregaron programas que arrancan con Windows: {0}. Si no los querés, desactivalos en la pestaña Inicio.' -f ($nv -join ', ')) 'AVISO' }
                 } catch { }
             }
-            if ($Script:MostrarResultado) { try { Mostrar-AntesDespues; Mostrar-ResultadoOptimizacion } catch { } }
+            if ($Script:MostrarResultado -and -not $Bandeja) { try { Mostrar-AntesDespues; Mostrar-ResultadoOptimizacion } catch { } }
             Marca-Tiempo 'estado revisado'
             try { foreach ($k in @($Script:Previos.Keys)) { try { $Script:Previos[$k].Ps.Dispose() } catch { } }; $Script:Previos = @{}; if ($Script:PoolPrevios) { $Script:PoolPrevios.Close(); $Script:PoolPrevios.Dispose(); $Script:PoolPrevios = $null } } catch { }
             try { Add-Content -LiteralPath $Script:RutaLog -Value ('{0:HH:mm:ss} [INFO] Tiempos de arranque: {1}' -f (Get-Date), ($Script:TiemposArranque -join ' · ')) -Encoding UTF8 } catch { }
@@ -22134,13 +22505,25 @@ try {
 
     $Script:Ventana.Add_Closed({
         try { if ($Script:Bandeja) { $Script:Bandeja.Visible = $false; $Script:Bandeja.Dispose() } } catch { }
+        try { if ($Script:Notificador) { $Script:Notificador.Visible = $false; $Script:Notificador.Dispose() } } catch { }
+        try { Detener-Atajo } catch { }
         [System.Windows.Threading.Dispatcher]::CurrentDispatcher.InvokeShutdown()
     })
     Marca-Tiempo 'ventana lista'
     Paso-Splash 'Listo.' 100
-    $Script:Ventana.Show()
-    Cerrar-Splash
-    [void]$Script:Ventana.Activate()
+    if ($Bandeja) {
+        # Se dibuja fuera de la pantalla y sin botón en la barra de tareas; al terminar de cargar se oculta junto al reloj.
+        $Script:EstadoPendiente = @{ Estado = $Script:Ventana.WindowState; Ubic = $Script:Ventana.WindowStartupLocation; Izq = $Script:Ventana.Left; Arr = $Script:Ventana.Top }
+        $Script:Ventana.ShowInTaskbar = $false
+        $Script:Ventana.WindowStartupLocation = [System.Windows.WindowStartupLocation]::Manual
+        $Script:Ventana.WindowState = [System.Windows.WindowState]::Normal
+        $Script:Ventana.Left = -32000; $Script:Ventana.Top = -32000
+        $Script:Ventana.Show()
+    } else {
+        $Script:Ventana.Show()
+        Cerrar-Splash
+        [void]$Script:Ventana.Activate()
+    }
     # Red de seguridad: si un botón falla por algo no previsto, se anota en el registro y la ventana sigue abierta
     # (antes el error cortaba todo y Chauri Tune se cerraba).
     [System.Windows.Threading.Dispatcher]::CurrentDispatcher.add_UnhandledException({

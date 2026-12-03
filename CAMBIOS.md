@@ -9,6 +9,12 @@
 - **Medir FPS explica los tirones:** si hubo tirones, dice si coincidieron con el disco al máximo o con poca memoria disponible.
 - **Pendrive de técnico:** un `autoperfil.json` junto a Chauri Tune se ofrece en Mi PC para marcarlo con un clic.
 - **Menú lateral a gusto:** se agranda o achica arrastrando su borde derecho, o con el botón de arriba (solo íconos o con nombres). Doble clic en el borde vuelve al tamaño automático. Se guarda para la próxima vez.
+- **Atajo de teclado:** Ctrl + Alt + C abre el panel rápido desde cualquier programa mientras Chauri Tune está abierto o junto al reloj (se apaga en Configuración).
+- **Abrir junto al reloj al iniciar Windows** (opcional, apagado de fábrica): medio minuto después de iniciar sesión queda en la bandeja, sin ventana y sin el cartel de permisos.
+- **Avisos que se pueden tocar:** si un programa se agrega solo a los que arrancan con Windows, avisa en el momento (tocando el aviso vas directo a la pestaña Inicio). Con el modo juego automático, avisa al empezar a jugar y, al cerrar el juego, cuánto jugaste y cuánta memoria se liberó (se apaga en Configuración).
+- **Lo que Chauri Tune hizo por tu PC:** Mi PC muestra el acumulado (memoria y disco liberados, optimizaciones restauradas, problemas resueltos, programas sacados del arranque y partidas con el modo juego) y una vez por semana llega un resumen corto.
+- **Driver de video viejo:** si el de tu placa NVIDIA, AMD o Intel tiene más de 6 meses (un año en las integradas de Intel), Salud lo avisa y Configuración tiene un botón que abre la página oficial de descarga. Se mira la fecha del driver instalado: no se conecta a internet.
+- **¿Hay una versión nueva?** en Configuración abre la página de versiones en tu navegador (el programa nunca se conecta solo).
 - El tilde de las casillas quedó centrado en su cuadrito.
 - **Una sola copia abierta:** si Chauri Tune ya está abierto (o esperando junto al reloj) y lo abrís de nuevo, aparece la ventana que ya estaba en vez de abrirse otra copia con un segundo ícono.
 - **Ajustes nuevos:** auriculares Bluetooth siempre en calidad alta (sin modo manos libres), solución para audio Bluetooth entrecortado (desactivar AAC), solución para tirones con joystick (Microsoft GameInput), pantalla de bloqueo sin Windows Spotlight, ruta completa en la barra de título del Explorador y volcados chicos en los pantallazos azules. Los que son "solo si te pasa" nunca se marcan solos.
