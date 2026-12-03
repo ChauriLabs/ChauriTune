@@ -9356,6 +9356,16 @@
  },
  {
   "c": "s",
+  "es": "  [ ! ] El driver de tu {0} es del {1:dd/MM/yyyy} (hace {2} meses). Los nuevos suelen traer más FPS y arreglos para juegos recientes: bajalo de {3} (Configuración > Actualizar el driver de video lo abre).",
+  "en": "  [ ! ] Your {0} driver is from {1:dd/MM/yyyy} ({2} months ago). Newer ones usually bring more FPS and fixes for recent games: get it from {3} (Settings > Update graphics driver opens it)."
+ },
+ {
+  "c": "s",
+  "es": "  [ok] Driver de video al día: {0}, del {1:dd/MM/yyyy}.",
+  "en": "  [ok] Graphics driver up to date: {0}, from {1:dd/MM/yyyy}."
+ },
+ {
+  "c": "s",
   "es": " · tu procesador garantiza hasta {0} MT/s",
   "en": " · your processor guarantees up to {0} MT/s"
  },
@@ -9866,8 +9876,33 @@
  },
  {
   "c": "s",
+  "es": "plan de energía de alto rendimiento",
+  "en": "high performance power plan"
+ },
+ {
+  "c": "s",
+  "es": "Modo juego activado para {0}",
+  "en": "Game mode on for {0}"
+ },
+ {
+  "c": "s",
+  "es": "Chauri Tune preparó la PC para jugar{0}. Cuando cierres el juego se vuelve todo a como estaba.",
+  "en": "Chauri Tune got the PC ready to play{0}. When you close the game everything goes back to how it was."
+ },
+ {
+  "c": "s",
   "es": "Se cerró {0}.",
   "en": "{0} closed."
+ },
+ {
+  "c": "s",
+  "es": " Durante la partida se liberaron {0} de memoria.",
+  "en": " {0} of memory were freed during the session."
+ },
+ {
+  "c": "s",
+  "es": "La PC volvió a su modo normal.{0}",
+  "en": "The PC is back to normal mode.{0}"
  },
  {
   "c": "s",
@@ -11118,6 +11153,146 @@
   "c": "s",
   "es": "Se cerraron {0} programas. Para reabrirlos: clic derecho en este ícono > Volver a abrir lo que cerré.",
   "en": "Closed {0} programs. To reopen them: right-click this icon > Reopen what I closed."
+ },
+ {
+  "c": "s",
+  "es": "{0} de memoria liberada",
+  "en": "{0} of memory freed"
+ },
+ {
+  "c": "s",
+  "es": "{0} de disco liberado",
+  "en": "{0} of disk space freed"
+ },
+ {
+  "c": "s",
+  "es": "1 optimización restaurada",
+  "en": "1 optimization restored"
+ },
+ {
+  "c": "s",
+  "es": "1 programa sacado del arranque",
+  "en": "1 program removed from startup"
+ },
+ {
+  "c": "s",
+  "es": "{0} programas sacados del arranque",
+  "en": "{0} programs removed from startup"
+ },
+ {
+  "c": "s",
+  "es": "1 partida con el modo juego ({0} h)",
+  "en": "1 game session with game mode ({0} h)"
+ },
+ {
+  "c": "s",
+  "es": "{0} partidas con el modo juego ({1} h)",
+  "en": "{0} game sessions with game mode ({1} h)"
+ },
+ {
+  "c": "s",
+  "es": "Desde que usás Chauri Tune ({0:dd/MM/yyyy}): {1}.",
+  "en": "Since you started using Chauri Tune ({0:dd/MM/yyyy}): {1}."
+ },
+ {
+  "c": "s",
+  "es": "Esta semana: ",
+  "en": "This week: "
+ },
+ {
+  "c": "s",
+  "es": " Hace más de 2 meses que tenés esta versión: fijate si hay una nueva (Configuración).",
+  "en": " You've had this version for more than 2 months: check if there's a new one (Settings)."
+ },
+ {
+  "c": "s",
+  "es": "Tu semana con Chauri Tune",
+  "en": "Your week with Chauri Tune"
+ },
+ {
+  "c": "s",
+  "es": "{0} y {1} más",
+  "en": "{0} and {1} more"
+ },
+ {
+  "c": "s",
+  "es": "Se agregó a los programas que arrancan con Windows: {0}.",
+  "en": "Added to the programs that start with Windows: {0}."
+ },
+ {
+  "c": "s",
+  "es": "Programa nuevo al iniciar Windows",
+  "en": "New program at Windows startup"
+ },
+ {
+  "c": "s",
+  "es": "{0} se agregó a los programas que arrancan con Windows. Tocá este aviso para revisarlo y, si querés, sacarlo.",
+  "en": "{0} was added to the programs that start with Windows. Click this notice to review it and, if you want, remove it."
+ },
+ {
+  "c": "s",
+  "es": "Driver de video para actualizar",
+  "en": "Graphics driver needs an update"
+ },
+ {
+  "c": "s",
+  "es": "El driver de tu {0} es del {1:dd/MM/yyyy} (hace {2} meses). Los drivers nuevos suelen traer más FPS y arreglos para juegos recientes. Tocá este aviso para abrir la página oficial de descarga.",
+  "en": "Your {0} driver is from {1:dd/MM/yyyy} ({2} months ago). Newer drivers usually bring more FPS and fixes for recent games. Click this notice to open the official download page."
+ },
+ {
+  "c": "s",
+  "es": "El driver de tu {0} es del {1:dd/MM/yyyy} (hace {2} meses): conviene actualizarlo desde {3}",
+  "en": "Your {0} driver is from {1:dd/MM/yyyy} ({2} months ago): it is worth updating it from {3}"
+ },
+ {
+  "c": "s",
+  "es": "Se abrió la página de versiones de Chauri Tune en el navegador. Tenés la {0}: si allá hay una más nueva, bajala y abrila con Iniciar-ChauriTune.bat (tus ajustes y tu historial se conservan).",
+  "en": "The Chauri Tune releases page was opened in your browser. You have {0}: if there is a newer one, download it and open it with Iniciar-ChauriTune.bat (your settings and history are kept)."
+ },
+ {
+  "c": "s",
+  "es": "Abrir junto al reloj al iniciar sesion",
+  "en": "Abrir junto al reloj al iniciar sesion"
+ },
+ {
+  "c": "s",
+  "es": "Se crearía la tarea para abrir Chauri Tune junto al reloj al iniciar sesión (modo simulación: no se crea).",
+  "en": "The task to open Chauri Tune next to the clock at sign-in would be created (simulation mode: not created)."
+ },
+ {
+  "c": "s",
+  "es": "Abre Chauri Tune junto al reloj al iniciar sesión (sin ventana y sin el cartel de permisos). La crea Chauri Tune (Configuración) y se quita desde ahí.",
+  "en": "Opens Chauri Tune next to the clock at sign-in (no window and no permission prompt). Created by Chauri Tune (Settings) and removed from there."
+ },
+ {
+  "c": "s",
+  "es": "Listo: al iniciar sesión, Chauri Tune se abre solo junto al reloj (medio minuto después, sin ventana). Usa unos 80 MB de memoria y casi nada de procesador.",
+  "en": "Done: at sign-in, Chauri Tune opens by itself next to the clock (half a minute later, no window). It uses about 80 MB of memory and almost no CPU."
+ },
+ {
+  "c": "s",
+  "es": "No se pudo crear la tarea para abrir al iniciar Windows: {0}",
+  "en": "Could not create the task to open at Windows startup: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Se quitaría la tarea para abrir Chauri Tune al iniciar sesión (modo simulación: no se quita).",
+  "en": "The task to open Chauri Tune at sign-in would be removed (simulation mode: not removed)."
+ },
+ {
+  "c": "s",
+  "es": "Chauri Tune ya no se abre al iniciar sesión.",
+  "en": "Chauri Tune no longer opens at sign-in."
+ },
+ {
+  "c": "s",
+  "es": "Otro programa ya usa Ctrl + Alt + C: el atajo del panel rápido no se pudo activar.",
+  "en": "Another program already uses Ctrl + Alt + C: the quick panel shortcut could not be enabled."
+ },
+ {
+  "c": "s",
+  "es": "No se pudo activar el atajo de teclado: {0}",
+  "en": "Could not enable the keyboard shortcut: {0}"
  },
  {
   "c": "s",
@@ -14341,6 +14516,61 @@
  },
  {
   "c": "x",
+  "es": "Medio minuto después de iniciar sesión, Chauri Tune se abre solo junto al reloj, sin ventana y sin el cartel de permisos. Usa unos 80 MB de memoria. Así funcionan los avisos, el modo juego automático y el atajo de teclado sin que tengas que abrirlo.",
+  "en": "Half a minute after sign-in, Chauri Tune opens by itself next to the clock, with no window and no permission prompt. It uses about 80 MB of memory. That way notices, automatic game mode and the keyboard shortcut work without you having to open it."
+ },
+ {
+  "c": "x",
+  "es": "Abrir Chauri Tune junto al reloj al iniciar Windows",
+  "en": "Open Chauri Tune next to the clock when Windows starts"
+ },
+ {
+  "c": "x",
+  "es": "Mientras Chauri Tune está abierto o junto al reloj, Ctrl + Alt + C abre el panel rápido desde cualquier programa.",
+  "en": "While Chauri Tune is open or next to the clock, Ctrl + Alt + C opens the quick panel from any program."
+ },
+ {
+  "c": "x",
+  "es": "Ctrl + Alt + C abre el panel rápido desde cualquier lado",
+  "en": "Ctrl + Alt + C opens the quick panel from anywhere"
+ },
+ {
+  "c": "x",
+  "es": "Con el modo juego automático (pestaña Juegos): un aviso corto al empezar a jugar y otro al cerrar el juego con cuánto jugaste.",
+  "en": "With automatic game mode (Games tab): a short notice when you start playing and another when you close the game with how long you played."
+ },
+ {
+  "c": "x",
+  "es": "Avisar al empezar y al terminar de jugar",
+  "en": "Notify when I start and finish playing"
+ },
+ {
+  "c": "x",
+  "es": "Versión",
+  "en": "Version"
+ },
+ {
+  "c": "x",
+  "es": "Abre en tu navegador la página de versiones de Chauri Tune. El programa no se conecta solo a internet.",
+  "en": "Opens the Chauri Tune releases page in your browser. The program never connects to the internet by itself."
+ },
+ {
+  "c": "x",
+  "es": "¿Hay una versión nueva?",
+  "en": "Is there a new version?"
+ },
+ {
+  "c": "x",
+  "es": "Abre en tu navegador la página oficial de drivers de tu placa de video",
+  "en": "Opens your graphics card's official driver page in your browser"
+ },
+ {
+  "c": "x",
+  "es": "Actualizar el driver de video",
+  "en": "Update graphics driver"
+ },
+ {
+  "c": "x",
   "es": "Ayuda y diagnóstico",
   "en": "Help and diagnostics"
  },
@@ -17231,6 +17461,16 @@
  },
  {
   "c": "s",
+  "es": "Atajo activado: Ctrl + Alt + C abre el panel rápido.",
+  "en": "Shortcut enabled: Ctrl + Alt + C opens the quick panel."
+ },
+ {
+  "c": "s",
+  "es": "Atajo de teclado desactivado.",
+  "en": "Keyboard shortcut disabled."
+ },
+ {
+  "c": "s",
   "es": "Marcá al menos un programa.",
   "en": "Check at least one program."
  },
@@ -17363,6 +17603,11 @@
   "c": "s",
   "es": "El modo presentación sigue activo (escritorio sin íconos y sin notificaciones). Para apagarlo: panel rápido (clic en el ícono junto al reloj) > Salir de presentación, o Configuración > Modo presentación.",
   "en": "Presentation mode is still on (desktop without icons and without notifications). To turn it off: quick panel (click the icon next to the clock) > Exit presentation, or Settings > Presentation mode."
+ },
+ {
+  "c": "s",
+  "es": "Tenés Chauri Tune {0} (desde el {1:dd/MM/yyyy}). El programa nunca se conecta solo a internet: el botón abre la página de versiones en tu navegador.",
+  "en": "You have Chauri Tune {0} (since {1:dd/MM/yyyy}). The program never connects to the internet by itself: the button opens the releases page in your browser."
  },
  {
   "c": "s",
