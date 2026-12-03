@@ -61,6 +61,11 @@
  },
  {
   "c": "s",
+  "es": "Al iniciar Windows se abre directo junto al reloj, sin pantalla de carga",
+  "en": "At Windows startup it opens straight next to the clock, without the loading screen"
+ },
+ {
+  "c": "s",
   "es": "Cargando el programa...",
   "en": "Loading..."
  },
