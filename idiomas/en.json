@@ -166,6 +166,11 @@
  },
  {
   "c": "s",
+  "es": " aplicado antes, ya no está en efecto",
+  "en": " applied before, no longer in effect"
+ },
+ {
+  "c": "s",
   "es": "Por qué está en parte: ",
   "en": "Why it is partial: "
  },
@@ -173,6 +178,16 @@
   "c": "s",
   "es": ". Para completarlo: marcalo y tocá \"Aplicar seleccionados\" (solo se aplica lo que falta).",
   "en": ". To complete it: check it and click \"Apply selected\" (only what is missing gets applied)."
+ },
+ {
+  "c": "s",
+  "es": "Por qué ya no está en efecto: ",
+  "en": "Why it is no longer in effect: "
+ },
+ {
+  "c": "s",
+  "es": ". Para volver a aplicarlo: marcalo y tocá \"Aplicar seleccionados\".",
+  "en": ". To apply it again: select it and click \"Apply selected\"."
  },
  {
   "c": "s",
@@ -971,6 +986,31 @@
  },
  {
   "c": "s",
+  "es": "Perfil del pendrive (autoperfil.json)",
+  "en": "USB drive profile (autoperfil.json)"
+ },
+ {
+  "c": "s",
+  "es": "Marcar este perfil",
+  "en": "Select this profile"
+ },
+ {
+  "c": "s",
+  "es": "Hay un perfil en la carpeta de Chauri Tune: \"{0}\" ({1} ajustes). Sirve para dejar varias PC iguales: se marcan y vos decidís si aplicarlos.",
+  "en": "There is a profile in the Chauri Tune folder: \"{0}\" ({1} tweaks). Useful to set up several PCs the same way: they get selected and you decide whether to apply them."
+ },
+ {
+  "c": "s",
+  "es": "Se encontró autoperfil.json junto a Chauri Tune: \"{0}\". Lo podés marcar desde Mi PC.",
+  "en": "Found autoperfil.json next to Chauri Tune: \"{0}\". You can select it from My PC."
+ },
+ {
+  "c": "s",
+  "es": "Hay un autoperfil.json junto a Chauri Tune pero no se pudo leer: {0}",
+  "en": "There is an autoperfil.json next to Chauri Tune but it could not be read: {0}"
+ },
+ {
+  "c": "s",
   "es": " ({0} no existen en esta versión y se ignoraron)",
   "en": " ({0} do not exist in this version and were ignored)"
  },
@@ -1491,6 +1531,16 @@
  },
  {
   "c": "s",
+  "es": "Pantalla de bloqueo sin imágenes ni sugerencias de internet (Windows Spotlight)",
+  "en": "Lock screen without internet pictures or suggestions (Windows Spotlight)"
+ },
+ {
+  "c": "s",
+  "es": "Apaga el \"Contenido destacado de Windows\" de la pantalla de bloqueo, así no baja imágenes todos los días ni muestra sugerencias y datos curiosos de Bing. Después elegís tu propia foto en Configuración > Personalización > Pantalla de bloqueo.",
+  "en": "Turns off \"Windows spotlight\" on the lock screen, so it no longer downloads pictures every day or shows Bing suggestions and fun facts. Then pick your own picture in Settings > Personalization > Lock screen."
+ },
+ {
+  "c": "s",
   "es": "Desactivar el reconocimiento de voz en línea y la personalización de escritura",
   "en": "Turn off online speech recognition and inking & typing personalization"
  },
@@ -1716,8 +1766,18 @@
  },
  {
   "c": "s",
-  "es": "Pasa a \"manual\" los servicios Google Update (gupdate y gupdatem) y Google Chrome Elevation Service: dejan de arrancar con Windows, pero Chrome los sigue usando cuando necesita actualizarse, así que no perdés las actualizaciones de seguridad. Si no tenés Chrome, se omite. (Desactivarlos del todo dejaría a Chrome sin actualizarse, por eso no se hace.)",
-  "en": "Sets the Google Update services (gupdate and gupdatem) and Google Chrome Elevation Service to \"manual\": they stop starting with Windows, but Chrome still uses them when it needs to update, so you do not lose security updates. If you do not have Chrome, it is skipped. (Disabling them completely would leave Chrome without updates, so that is not done.)"
+  "es": "Pasa a \"manual\" los servicios Google Update (gupdate, gupdatem y el actualizador nuevo GoogleUpdater) y Google Chrome Elevation Service: dejan de arrancar con Windows, pero Chrome los sigue usando cuando necesita actualizarse, así que no perdés las actualizaciones de seguridad. Si no tenés Chrome, se omite. (Desactivarlos del todo dejaría a Chrome sin actualizarse, por eso no se hace.)",
+  "en": "Sets the Google Update services (gupdate, gupdatem and the new GoogleUpdater) and Google Chrome Elevation Service to \"manual\": they no longer start with Windows, but Chrome still uses them when it needs to update, so you keep getting security updates. If you don't have Chrome, it is skipped. (Disabling them completely would leave Chrome without updates, so that is not done.)"
+ },
+ {
+  "c": "s",
+  "es": "Servicio de actualización de Google",
+  "en": "Google update service"
+ },
+ {
+  "c": "s",
+  "es": "Servicio interno de actualización de Google",
+  "en": "Google internal update service"
  },
  {
   "c": "s",
@@ -2611,6 +2671,16 @@
  },
  {
   "c": "s",
+  "es": "Solución: tirones al jugar con joystick (desactivar Microsoft GameInput)",
+  "en": "Fix: stutters when playing with a controller (disable Microsoft GameInput)"
+ },
+ {
+  "c": "s",
+  "es": "Solo si te pasa: a veces quedan instaladas dos versiones de \"Microsoft GameInput\" (la de Windows y una vieja en Archivos de programas) que chocan en segundo plano y causan tirones fuertes o congelamientos cada varios minutos, sobre todo con joystick. Esto apaga su servicio. OJO: algunos juegos de Game Pass o de la Microsoft Store y los mandos más nuevos lo necesitan. Si tu joystick deja de responder en algún juego, deshacelo desde Historial. Lo mejor es desinstalar la copia vieja de \"Microsoft GameInput\" desde la pestaña Desinstalar (Salud te avisa si la tenés).",
+  "en": "Only if it happens to you: sometimes two versions of \"Microsoft GameInput\" end up installed (the Windows one and an old one in Program Files) and they clash in the background, causing heavy stutters or freezes every few minutes, especially with a controller. This turns off its service. NOTE: some Game Pass or Microsoft Store games and the newest controllers need it. If your controller stops responding in a game, undo it from History. The best fix is to uninstall the old copy of \"Microsoft GameInput\" from the Uninstall tab (Health tells you if you have it)."
+ },
+ {
+  "c": "s",
   "es": "Gráficos NVIDIA",
   "en": "NVIDIA graphics"
  },
@@ -2768,6 +2838,26 @@
   "c": "s",
   "es": "Cuando Windows detecta una llamada (Discord, Teams, WhatsApp), baja solo el volumen de todo lo demás un 80 %. Esto lo pone en \"No hacer nada\": el juego y la música mantienen su volumen.",
   "en": "When Windows detects a call (Discord, Teams, WhatsApp), it lowers everything else by 80 % on its own. This sets it to \"Do nothing\": the game and music keep their volume."
+ },
+ {
+  "c": "s",
+  "es": "Auriculares Bluetooth siempre en calidad alta (sin modo manos libres)",
+  "en": "Bluetooth headphones always in high quality (no hands-free mode)"
+ },
+ {
+  "c": "s",
+  "es": "Cuando abrís un juego con chat de voz o entrás a Discord, Windows pasa los auriculares Bluetooth al modo \"manos libres\" para usar su micrófono, y el sonido se escucha apagado y en mono, como una llamada telefónica vieja. Esto apaga la puerta de enlace de manos libres: los auriculares suenan siempre en estéreo y con calidad normal. SOLO si usás otro micrófono (de mesa, USB o el de la notebook): el micrófono del auricular Bluetooth deja de funcionar hasta que lo deshagas.",
+  "en": "When you open a game with voice chat or join Discord, Windows switches Bluetooth headphones to \"hands-free\" mode to use their microphone, and the sound becomes dull and mono, like an old phone call. This turns off the hands-free audio gateway: the headphones always play in stereo and normal quality. ONLY if you use another microphone (desk, USB or the laptop's): the headphones' own microphone stops working until you undo it."
+ },
+ {
+  "c": "s",
+  "es": "Solución: audio Bluetooth entrecortado o con retraso (desactivar AAC)",
+  "en": "Fix: choppy or delayed Bluetooth audio (disable AAC)"
+ },
+ {
+  "c": "s",
+  "es": "Solo si te pasa: Windows usa el códec AAC con los auriculares Bluetooth que lo admiten, y con varios adaptadores (sobre todo cerca de Wi-Fi de 2,4 GHz o de puertos USB 3.0) eso provoca microcortes, ruido o retraso en el sonido. Esto hace que use el códec estándar SBC, más estable en PC. Si tus auriculares ya se escuchan bien, no lo apliques. Hay que reiniciar (o apagar y prender el Bluetooth).",
+  "en": "Only if it happens to you: Windows uses the AAC codec with Bluetooth headphones that support it, and with several adapters (especially near 2.4 GHz Wi-Fi or USB 3.0 ports) that causes dropouts, noise or audio delay. This makes it use the standard SBC codec, which is more stable on PCs. If your headphones already sound fine, don't apply it. Requires a restart (or turning Bluetooth off and on)."
  },
  {
   "c": "s",
@@ -3008,6 +3098,16 @@
   "c": "s",
   "es": "Al abrir el Explorador de archivos empieza en \"Este equipo\" (discos y carpetas) en lugar de \"Inicio\" con archivos recientes y recomendados.",
   "en": "File Explorer starts at \"This PC\" (drives and folders) instead of \"Home\" with recent and recommended files."
+ },
+ {
+  "c": "s",
+  "es": "Ruta completa en la barra de título del Explorador",
+  "en": "Full path in the File Explorer title bar"
+ },
+ {
+  "c": "s",
+  "es": "Muestra la ubicación entera de la carpeta (por ejemplo C:\\Proyectos\\Web\\src en vez de solo \"src\"). Cómodo cuando tenés abiertas varias carpetas con nombres parecidos.",
+  "en": "Shows the full folder location (for example C:\\Projects\\Web\\src instead of just \"src\"). Handy when you have several folders with similar names open."
  },
  {
   "c": "s",
@@ -3426,8 +3526,8 @@
  },
  {
   "c": "s",
-  "es": "Desactiva \"Energy Efficient Ethernet\", \"Green Ethernet\", \"Giga Lite\" y el modo de ahorro de la placa de red por cable. Esas funciones bajan el consumo unos pocos vatios, pero son una causa conocida de microcortes, picos de ping y desconexiones con algunos routers. Solo cambia las opciones que tu placa realmente tiene. Requiere reiniciar.",
-  "en": "Disables \"Energy Efficient Ethernet\", \"Green Ethernet\", \"Giga Lite\" and the wired network card's power saving mode. Those features save a few watts, but they are a known cause of micro-dropouts, ping spikes and disconnects with some routers. It only changes the options your card actually has. Requires a restart."
+  "es": "Desactiva \"Energy Efficient Ethernet\", \"Green Ethernet\", \"Giga Lite\", la baja automática de velocidad de Realtek y el modo de ahorro de la placa de red por cable. Esas funciones bajan el consumo unos pocos vatios, pero son una causa conocida de microcortes, picos de ping y desconexiones con algunos routers. Solo cambia las opciones que tu placa realmente tiene. Requiere reiniciar.",
+  "en": "Disables \"Energy Efficient Ethernet\", \"Green Ethernet\", \"Giga Lite\", Realtek's automatic speed reduction and the power-saving mode of the wired network adapter. These features save a few watts, but they are a known cause of micro-cuts, ping spikes and disconnections with some routers. It only changes the options your adapter actually has. Requires a restart."
  },
  {
   "c": "s",
@@ -3538,6 +3638,16 @@
   "c": "s",
   "es": "Define las \"horas activas\": Windows no reinicia solo para instalar actualizaciones dentro de ese rango (el máximo permitido es de 18 horas). Evita reinicios en plena partida o en pleno trabajo. También apaga \"Ajustar automáticamente las horas activas\", que si no las pisaría.",
   "en": "Sets the \"active hours\": Windows does not restart on its own to install updates within that range (the maximum allowed is 18 hours). Prevents restarts mid-match or mid-work. It also turns off \"Automatically adjust active hours\", which would otherwise override them."
+ },
+ {
+  "c": "s",
+  "es": "Guardar solo un volcado chico en los pantallazos azules (sin MEMORY.DMP de varios GB)",
+  "en": "Save only a small dump on blue screens (no multi-GB MEMORY.DMP)"
+ },
+ {
+  "c": "s",
+  "es": "Cuando hay un pantallazo azul, Windows puede escribir en el disco C: un archivo MEMORY.DMP de varios GB. Con esto guarda solo el volcado chico (unos cientos de KB en C:\\Windows\\Minidump), que alcanza para saber qué driver falló, sin ocupar espacio del SSD. Hay que reiniciar.",
+  "en": "When a blue screen happens, Windows can write a MEMORY.DMP file of several GB to drive C:. With this it only saves the small dump (a few hundred KB in C:\\Windows\\Minidump), which is enough to know which driver failed, without taking up SSD space. Requires a restart."
  },
  {
   "c": "s",
@@ -3711,8 +3821,8 @@
  },
  {
   "c": "s",
-  "es": "Acelera la subida de frecuencia; en juegos el efecto suele ser chico porque los núcleos ya trabajan a alta frecuencia.",
-  "en": "Speeds up clock ramp-up; in games the effect is usually small because the cores already run at high clock speeds."
+  "es": "Acelera la subida de frecuencia; en juegos el efecto suele ser chico porque los núcleos ya trabajan a alta frecuencia. En notebooks no se usa porque el calor extra le quita margen a la placa de video.",
+  "en": "Speeds up frequency ramp-up; in games the effect is usually small because the cores already run at high frequency. Not used on laptops because the extra heat takes headroom away from the graphics card."
  },
  {
   "c": "s",
@@ -3913,6 +4023,31 @@
   "c": "s",
   "es": "No sube los FPS: evita desconexiones y microcortes de mouse, teclado, auriculares y joysticks.",
   "en": "It does not raise FPS: it prevents disconnects and micro-dropouts of mouse, keyboard, headsets and controllers."
+ },
+ {
+  "c": "s",
+  "es": "No cambia los FPS: evita que el audio de los auriculares Bluetooth baje a calidad telefónica al usar el micrófono en juegos o Discord.",
+  "en": "Does not change FPS: prevents Bluetooth headphone audio from dropping to phone-call quality when using the microphone in games or Discord."
+ },
+ {
+  "c": "s",
+  "es": "Solución puntual para cortes de audio Bluetooth; no cambia los FPS.",
+  "en": "Specific fix for Bluetooth audio dropouts; does not change FPS."
+ },
+ {
+  "c": "s",
+  "es": "Solución reportada en foros de soporte para tirones causados por versiones duplicadas de GameInput; si no tenés ese problema, no cambia nada.",
+  "en": "Fix reported on support forums for stutters caused by duplicate GameInput versions; if you don't have that problem, it changes nothing."
+ },
+ {
+  "c": "s",
+  "es": "Privacidad y menos descargas de fondo; no cambia los FPS.",
+  "en": "Privacy and fewer background downloads; does not change FPS."
+ },
+ {
+  "c": "s",
+  "es": "Ahorra varios GB de escritura y de espacio si hay un pantallazo azul.",
+  "en": "Saves several GB of writes and disk space if a blue screen happens."
  },
  {
   "c": "s",
@@ -4421,6 +4556,36 @@
  },
  {
   "c": "s",
+  "es": "cond|Recomendado si usás auriculares Bluetooth con otro micrófono",
+  "en": "cond|Recommended if you use Bluetooth headphones with a separate microphone"
+ },
+ {
+  "c": "s",
+  "es": "sol|Solo si te pasa: audio Bluetooth que se corta o se atrasa",
+  "en": "sol|Only if it happens to you: Bluetooth audio that cuts out or lags"
+ },
+ {
+  "c": "s",
+  "es": "sol|Solo si te pasa: tirones fuertes al jugar con joystick",
+  "en": "sol|Only if it happens to you: heavy stutters when playing with a controller"
+ },
+ {
+  "c": "s",
+  "es": "opc|Opcional: si preferís una foto fija en la pantalla de bloqueo",
+  "en": "opc|Optional: if you prefer a fixed picture on the lock screen"
+ },
+ {
+  "c": "s",
+  "es": "opc|Opcional: cómodo si trabajás con muchas carpetas",
+  "en": "opc|Optional: handy if you work with many folders"
+ },
+ {
+  "c": "s",
+  "es": "opc|Opcional: evita archivos MEMORY.DMP de varios GB",
+  "en": "opc|Optional: avoids multi-GB MEMORY.DMP files"
+ },
+ {
+  "c": "s",
   "es": "opc|Opcional: para equipos potentes que priorizan lo visual",
   "en": "opc|Optional: for powerful PCs that prioritize visuals"
  },
@@ -4638,6 +4803,11 @@
   "c": "s",
   "es": "No recomendado: tenés una VPN instalada ({0})",
   "en": "Not recommended: you have a VPN installed ({0})"
+ },
+ {
+  "c": "s",
+  "es": "No aplica: tu equipo no tiene Bluetooth",
+  "en": "Not applicable: your PC has no Bluetooth"
  },
  {
   "c": "s",
@@ -5043,6 +5213,11 @@
   "c": "s",
   "es": "No hay cambios registrados para deshacer: {0}",
   "en": "There are no recorded changes to undo: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Se mantiene el servicio {0}: lo sigue usando el ajuste \"{1}\".",
+  "en": "Keeping the service {0}: the tweak \"{1}\" still uses it."
  },
  {
   "c": "s",
@@ -6338,6 +6513,56 @@
   "c": "s",
   "es": "Reinicia los componentes de Windows Update y renombra sus carpetas de caché. Útil cuando las actualizaciones se traban o fallan.",
   "en": "Resets the Windows Update components and renames their cache folders. Useful when updates get stuck or fail."
+ },
+ {
+  "c": "s",
+  "es": "Destrabar la barra de tareas y el menú Inicio",
+  "en": "Unfreeze the taskbar and Start menu"
+ },
+ {
+  "c": "s",
+  "es": "Reinicia el Explorador de Windows, que dibuja la barra de tareas, el menú Inicio y el escritorio. Es lo primero que conviene probar cuando no responden: la barra desaparece un segundo y vuelve, sin reiniciar la PC.",
+  "en": "Restarts Windows Explorer, which draws the taskbar, the Start menu and the desktop. It's the first thing to try when they stop responding: the taskbar disappears for a second and comes back, without restarting the PC."
+ },
+ {
+  "c": "s",
+  "es": "Destrabar la búsqueda de Windows",
+  "en": "Unfreeze Windows search"
+ },
+ {
+  "c": "s",
+  "es": "Para cuando no se puede escribir en la búsqueda o no aparece nada: la cierra y reinicia el servicio Windows Search. Vuelve a arrancar sola la próxima vez que busques.",
+  "en": "For when you can't type in search or nothing shows up: it closes search and restarts the Windows Search service. It starts again by itself the next time you search."
+ },
+ {
+  "c": "s",
+  "es": "Modo presentación (activar o desactivar)",
+  "en": "Presentation mode (turn on or off)"
+ },
+ {
+  "c": "s",
+  "es": "Para compartir pantalla, grabar o transmitir: oculta los íconos del escritorio y silencia las notificaciones emergentes. Tocándolo de nuevo (o desde el panel rápido junto al reloj) vuelve todo como estaba.",
+  "en": "To share your screen, record or stream: hides desktop icons and silences pop-up notifications. Clicking it again (or from the quick panel next to the clock) puts everything back as it was."
+ },
+ {
+  "c": "s",
+  "es": "Arreglar el sonido",
+  "en": "Fix the sound"
+ },
+ {
+  "c": "s",
+  "es": "Reinicia los servicios de audio de Windows (y los vuelve a activar si alguien los desactivó). Arregla el \"no se escucha nada\" más común sin reiniciar la PC.",
+  "en": "Restarts the Windows audio services (and turns them back on if someone disabled them). Fixes the most common \"no sound at all\" without restarting the PC."
+ },
+ {
+  "c": "s",
+  "es": "Arreglar las miniaturas de fotos y videos",
+  "en": "Fix photo and video thumbnails"
+ },
+ {
+  "c": "s",
+  "es": "Cuando las fotos y videos se ven con un ícono genérico en vez de la miniatura: borra la caché de miniaturas y Windows la vuelve a crear.",
+  "en": "When photos and videos show a generic icon instead of a thumbnail: it deletes the thumbnail cache and Windows creates it again."
  },
  {
   "c": "s",
@@ -8171,6 +8396,26 @@
  },
  {
   "c": "s",
+  "es": "el disco estuvo al máximo durante {0} segundos (una descarga o actualización en segundo plano, el juego instalado en un disco mecánico o la compilación de shaders)",
+  "en": "the disk was maxed out for {0} seconds (a background download or update, the game installed on a hard drive, or shader compilation)"
+ },
+ {
+  "c": "s",
+  "es": "la memoria disponible bajó hasta {0} MB (probá el modo partida antes de jugar o la liberación automática de memoria en Monitor)",
+  "en": "available memory dropped to {0} MB (try match mode before playing, or automatic memory freeing in Monitor)"
+ },
+ {
+  "c": "s",
+  "es": "Posible causa de los {0} tirones: {1}.",
+  "en": "Possible cause of the {0} stutters: {1}."
+ },
+ {
+  "c": "s",
+  "es": "Durante los tirones el disco y la memoria estuvieron bien: lo más probable es el propio juego, el driver de video o la temperatura (mirala en Monitor).",
+  "en": "During the stutters the disk and memory were fine: the most likely causes are the game itself, the graphics driver or temperature (check it in Monitor)."
+ },
+ {
+  "c": "s",
   "es": "¿Borrar todo el historial de mediciones? Los archivos CSV quedan en la carpeta de mediciones.",
   "en": "Delete the whole measurement history? The CSV files stay in the measurements folder."
  },
@@ -8521,8 +8766,8 @@
  },
  {
   "c": "s",
-  "es": "{0} puertos o dispositivos USB todavía tienen el ahorro de energía activo (suelen ser dispositivos conectados después de aplicar)",
-  "en": "{0} USB ports or devices still have power saving on (usually devices connected after applying)"
+  "es": "{0} de {1} dispositivos USB conectados todavía tienen el ahorro de energía activo (pasa con lo que conectás después de aplicar o en otro puerto)",
+  "en": "{0} of {1} connected USB devices still have power saving on (it happens with what you plug in after applying, or into another port)"
  },
  {
   "c": "s",
@@ -8536,8 +8781,8 @@
  },
  {
   "c": "s",
-  "es": "Windows todavía puede apagar la placa de red para ahorrar energía: {0} (si ya lo habías aplicado, pasa al reinstalar su driver)",
-  "en": "Windows can still turn off the network card to save power: {0} (if you had already applied it, this happens when its driver is reinstalled)"
+  "es": "Windows todavía puede apagar la placa de red para ahorrar energía: {0} (si ya lo habías aplicado, pasa al actualizar o reinstalar su driver)",
+  "en": "Windows can still turn off the network card to save power: {0} (if you had already applied it, this happens when its driver is updated or reinstalled)"
  },
  {
   "c": "s",
@@ -8731,6 +8976,11 @@
  },
  {
   "c": "s",
+  "es": "Juego instalado que no está en la lista de consejos: marcado, cuenta para el modo juego automático, la limpieza de memoria mientras jugás y la GPU de alto rendimiento.",
+  "en": "Installed game that is not in the tips list: when selected, it counts for automatic game mode, memory cleanup while you play and high-performance GPU."
+ },
+ {
+  "c": "s",
   "es": "Marcá arriba los juegos que jugás para ver consejos de cada uno.",
   "en": "Check the games you play above to see tips for each one."
  },
@@ -8756,13 +9006,8 @@
  },
  {
   "c": "s",
-  "es": "También detecté: ",
-  "en": "Also detected: "
- },
- {
-  "c": "s",
-  "es": ". Para ellos valen los consejos generales de \"Mi guía\" (PASO 7) y la guía \"Dentro del juego\".",
-  "en": ". For them, the general tips in \"My guide\" (STEP 7) and the \"Inside the game\" guide apply."
+  "es": "   Para estos juegos valen los consejos generales de \"Mi guía\" (PASO 7) y la guía \"Dentro del juego\". Marcados, cuentan para el modo juego automático, la limpieza de memoria mientras jugás y \"GPU de alto rendimiento para mis juegos\".",
+  "en": "   For these games the general tips in \"My guide\" (STEP 7) and the \"In-game\" guide apply. When selected, they count for automatic game mode, memory cleanup while you play and \"High-performance GPU for my games\"."
  },
  {
   "c": "s",
@@ -8781,6 +9026,16 @@
  },
  {
   "c": "s",
+  "es": "{0}: no se encontró su ejecutable; asignalo a mano con \"Elegir juego (.exe)\".",
+  "en": "{0}: its executable was not found; assign it manually with \"Choose game (.exe)\"."
+ },
+ {
+  "c": "s",
+  "es": "No se pudo asignar la GPU a {0}: {1}",
+  "en": "Could not assign the GPU to {0}: {1}"
+ },
+ {
+  "c": "s",
   "es": "{0}: no se pudo ubicar su ejecutable; asignalo a mano con \"Elegir juego (.exe)\".",
   "en": "{0}: its executable could not be located; assign it by hand with \"Choose game (.exe)\"."
  },
@@ -8788,11 +9043,6 @@
   "c": "s",
   "es": "{0}: no se encontró el ejecutable dentro de la carpeta del juego.",
   "en": "{0}: the executable was not found inside the game folder."
- },
- {
-  "c": "s",
-  "es": "No se pudo asignar la GPU a {0}: {1}",
-  "en": "Could not assign the GPU to {0}: {1}"
  },
  {
   "c": "s",
@@ -9101,6 +9351,11 @@
  },
  {
   "c": "s",
+  "es": "  [ ! ] Microsoft GameInput duplicado: tenés la versión de Windows y una copia vieja en Archivos de programas (x86). Cuando corren las dos a la vez pueden causar tirones fuertes al jugar, sobre todo con joystick. Desinstalá \"Microsoft GameInput\" desde la pestaña Desinstalar (la de Windows queda intacta) o, si te tironea, probá el ajuste \"Solución: tirones al jugar con joystick\".",
+  "en": "  [ ! ] Duplicate Microsoft GameInput: you have the Windows version and an old copy in Program Files (x86). When both run at the same time they can cause heavy stutters while gaming, especially with a controller. Uninstall \"Microsoft GameInput\" from the Uninstall tab (the Windows one stays intact) or, if you get stutters, try the tweak \"Fix: stutters when playing with a controller\"."
+ },
+ {
+  "c": "s",
   "es": " · tu procesador garantiza hasta {0} MT/s",
   "en": " · your processor guarantees up to {0} MT/s"
  },
@@ -9213,6 +9468,66 @@
   "c": "s",
   "es": "    [ ! ] Revisá drivers (sobre todo el de video), RAM y temperaturas. Configuración > \"Diagnóstico de memoria\" ayuda a descartar la RAM.",
   "en": "    [ ! ] Check drivers (especially the graphics one), RAM and temperatures. Settings > \"Memory diagnostic\" helps rule out the RAM."
+ },
+ {
+  "c": "s",
+  "es": "  Cortes o errores de la placa de red ({0}): {1} (último el {2:dd/MM HH:mm})",
+  "en": "  Network adapter cuts or errors ({0}): {1} (last on {2:dd/MM HH:mm})"
+ },
+ {
+  "c": "s",
+  "es": "    [ ! ] La placa de red registró errores o desconexiones breves (pasa mucho con Realtek 2.5GbE e Intel I225/I226 por sus modos de ahorro). Puede causar picos de ping y tirones en juegos online: aplicá en Ajustes \"Placa de red por cable sin ahorro de energía\" y \"Que Windows no apague la placa de red para ahorrar energía\", y actualizá el driver de red desde la página de tu placa madre.",
+  "en": "    [ ! ] The network adapter logged errors or brief disconnections (common with Realtek 2.5GbE and Intel I225/I226 because of their power-saving modes). It can cause ping spikes and stutters in online games: apply \"Wired network card without power saving (EEE and Green Ethernet)\" and \"Stop Windows from turning off the network card to save power\" in Tweaks, and update the network driver from your motherboard's website."
+ },
+ {
+  "c": "s",
+  "es": "falta espacio libre en el disco C: (usá Herramientas > Limpieza profunda)",
+  "en": "there is not enough free space on drive C: (use Tools > Deep cleanup)"
+ },
+ {
+  "c": "s",
+  "es": "hay archivos de actualización dañados (usá Configuración > Reiniciar Windows Update y después Reparar archivos del sistema)",
+  "en": "there are damaged update files (use Settings > Reset Windows Update and then Repair system files)"
+ },
+ {
+  "c": "s",
+  "es": "faltan archivos base de Windows (usá Configuración > Reparar archivos del sistema)",
+  "en": "core Windows files are missing (use Settings > Repair system files)"
+ },
+ {
+  "c": "s",
+  "es": "falló un instalador de la actualización o falta espacio en la partición del sistema",
+  "en": "an update installer failed or the system partition is out of space"
+ },
+ {
+  "c": "s",
+  "es": "un driver viejo o incompatible está frenando la actualización",
+  "en": "an old or incompatible driver is blocking the update"
+ },
+ {
+  "c": "s",
+  "es": "el reloj de la PC está corrido (usá Configuración > Sincronizar la hora ahora)",
+  "en": "the PC clock is off (use Settings > Sync the time now)"
+ },
+ {
+  "c": "s",
+  "es": "probá Configuración > Reiniciar Windows Update",
+  "en": "try Settings > Reset Windows Update"
+ },
+ {
+  "c": "s",
+  "es": "  Actualizaciones de Windows con error (últimos 7 días): {0}{1}",
+  "en": "  Windows updates with errors (last 7 days): {0}{1}"
+ },
+ {
+  "c": "s",
+  "es": " (código {0})",
+  "en": " (code {0})"
+ },
+ {
+  "c": "s",
+  "es": "    [ ! ] Windows Update falló varias veces seguidas y puede estar gastando procesador y disco al reintentar: {0}.",
+  "en": "    [ ! ] Windows Update failed several times in a row and may be using CPU and disk while retrying: {0}."
  },
  {
   "c": "s",
@@ -9946,8 +10261,8 @@
  },
  {
   "c": "s",
-  "es": "Servicio: {0} ({1}) · arranca con Windows; se pasaría a \"manual\"{2}",
-  "en": "Service: {0} ({1}) · starts with Windows; would be set to \"manual\"{2}"
+  "es": "Servicio: {0} · arranca con Windows; se pasaría a \"manual\"{1}",
+  "en": "Service: {0} · starts with Windows; would be set to \"manual\"{1}"
  },
  {
   "c": "s",
@@ -10641,8 +10956,8 @@
  },
  {
   "c": "s",
-  "es": "{0} optimizaciones se perdieron (posiblemente por una actualización de Windows). Abrí Chauri Tune para volver a aplicarlas.",
-  "en": "{0} optimizations were lost (possibly because of a Windows update). Open Chauri Tune to apply them again."
+  "es": "{0} optimizaciones se perdieron (posiblemente por una actualización de Windows). Tocá este aviso para ver cuáles y volver a aplicarlas.",
+  "en": "{0} optimizations were lost (possibly because of a Windows update). Click this notice to see which ones and apply them again."
  },
  {
   "c": "s",
@@ -10663,6 +10978,41 @@
   "c": "s",
   "es": "Quedaron marcadas las {0} optimizaciones que se perdieron. Tocá \"Aplicar seleccionados\" para recuperarlas.",
   "en": "The {0} lost optimizations are now checked. Click \"Apply selected\" to recover them."
+ },
+ {
+  "c": "s",
+  "es": "No hay optimizaciones perdidas: todo lo que estaba en efecto sigue igual.",
+  "en": "No optimizations were lost: everything that was in effect is still the same."
+ },
+ {
+  "c": "s",
+  "es": "- y {0} más.",
+  "en": "- and {0} more."
+ },
+ {
+  "c": "d",
+  "es": "Estas {0} optimizaciones estaban en efecto y ya no (casi siempre las deshace una actualización de Windows o la reinstalación de un driver):`n`n{1}`n`n\"\"Verlas en Ajustes\"\" las deja marcadas en la pestaña Ajustes para revisarlas una por una. \"\"Restaurarlas ahora\"\" las vuelve a aplicar (antes te muestra la lista para confirmar).",
+  "en": "These {0} optimizations were in effect and no longer are (they are almost always undone by a Windows update or a driver reinstall):`n`n{1}`n`n\"\"See them in Tweaks\"\" leaves them selected in the Tweaks tab so you can review them one by one. \"\"Restore them now\"\" applies them again (it shows you the list to confirm first)."
+ },
+ {
+  "c": "s",
+  "es": "Optimizaciones que se perdieron",
+  "en": "Lost optimizations"
+ },
+ {
+  "c": "s",
+  "es": "Verlas en Ajustes",
+  "en": "See them in Tweaks"
+ },
+ {
+  "c": "s",
+  "es": "Restaurarlas ahora",
+  "en": "Restore them now"
+ },
+ {
+  "c": "s",
+  "es": "Cerrar",
+  "en": "Close"
  },
  {
   "c": "d",
@@ -10696,8 +11046,8 @@
  },
  {
   "c": "s",
-  "es": "Liberar memoria ahora",
-  "en": "Free memory now"
+  "es": "Abrir el panel rápido",
+  "en": "Open the quick panel"
  },
  {
   "c": "s",
@@ -10711,8 +11061,18 @@
  },
  {
   "c": "s",
-  "es": "Brillo de los monitores",
-  "en": "Monitor brightness"
+  "es": "Liberar memoria ahora",
+  "en": "Free memory now"
+ },
+ {
+  "c": "s",
+  "es": "Frecuencia de pantalla (Hz)",
+  "en": "Screen refresh rate (Hz)"
+ },
+ {
+  "c": "s",
+  "es": "Solucionar un problema",
+  "en": "Fix a problem"
  },
  {
   "c": "s",
@@ -10736,6 +11096,11 @@
  },
  {
   "c": "s",
+  "es": "Brillo de los monitores",
+  "en": "Monitor brightness"
+ },
+ {
+  "c": "s",
   "es": "Ningún monitor permite cambiar el brillo desde Windows (en los externos hay que activar DDC/CI en su menú).",
   "en": "No monitor allows changing brightness from Windows (on external ones, turn on DDC/CI in their menu)."
  },
@@ -10753,6 +11118,266 @@
   "c": "s",
   "es": "Se cerraron {0} programas. Para reabrirlos: clic derecho en este ícono > Volver a abrir lo que cerré.",
   "en": "Closed {0} programs. To reopen them: right-click this icon > Reopen what I closed."
+ },
+ {
+  "c": "s",
+  "es": "Se reiniciaría el Explorador (la barra de tareas y el escritorio desaparecen un segundo y vuelven).",
+  "en": "Explorer would restart (the taskbar and desktop disappear for a second and come back)."
+ },
+ {
+  "c": "s",
+  "es": "Explorador reiniciado: la barra de tareas y el menú Inicio deberían responder de nuevo. Las carpetas que tenías abiertas se vuelven a abrir.",
+  "en": "Explorer restarted: the taskbar and Start menu should respond again. Folders you had open are reopened."
+ },
+ {
+  "c": "s",
+  "es": "Se cerraría la búsqueda (SearchHost) y se reiniciaría el servicio Windows Search. Vuelve a arrancar sola la próxima vez que busques.",
+  "en": "Search (SearchHost) would be closed and the Windows Search service restarted. It starts again by itself the next time you search."
+ },
+ {
+  "c": "s",
+  "es": "Búsqueda reiniciada: abrí Inicio y probá buscar de nuevo. Si sigue sin encontrar archivos, usá \"Reconstruir el índice de búsqueda\".",
+  "en": "Search restarted: open Start and try searching again. If it still can't find files, use \"Rebuild the search index\"."
+ },
+ {
+  "c": "s",
+  "es": "Se cerró la búsqueda, pero no se pudo reiniciar el servicio Windows Search: {0}",
+  "en": "Search was closed, but the Windows Search service could not be restarted: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Se reiniciarían los servicios de audio de Windows (el sonido se corta un segundo).",
+  "en": "The Windows audio services would restart (sound cuts out for a second)."
+ },
+ {
+  "c": "s",
+  "es": "El servicio {0} estaba desactivado: se volvió a automático.",
+  "en": "The {0} service was disabled: it was set back to automatic."
+ },
+ {
+  "c": "s",
+  "es": "Servicios de audio reiniciados. Si sigue sin sonar, revisá en el panel de Sonido qué salida está elegida (auriculares, parlantes o el monitor por HDMI).",
+  "en": "Audio services restarted. If there is still no sound, check in the Sound panel which output is selected (headphones, speakers or the monitor over HDMI)."
+ },
+ {
+  "c": "s",
+  "es": "No se pudieron reiniciar los servicios de audio: {0}",
+  "en": "The audio services could not be restarted: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Se borraría la caché de miniaturas y se reiniciaría el Explorador; Windows las vuelve a crear solo.",
+  "en": "The thumbnail cache would be deleted and Explorer restarted; Windows recreates them by itself."
+ },
+ {
+  "c": "s",
+  "es": "Caché de miniaturas borrada: al abrir una carpeta, Windows vuelve a generarlas (la primera vez tarda un poco).",
+  "en": "Thumbnail cache deleted: when you open a folder, Windows generates them again (it takes a moment the first time)."
+ },
+ {
+  "c": "s",
+  "es": "La barra de tareas o el menú Inicio no responden",
+  "en": "The taskbar or Start menu is not responding"
+ },
+ {
+  "c": "s",
+  "es": "La barra de tareas y el escritorio desaparecen un segundo y vuelven.",
+  "en": "The taskbar and desktop disappear for a second and come back."
+ },
+ {
+  "c": "s",
+  "es": "La búsqueda de Windows no funciona",
+  "en": "Windows search is not working"
+ },
+ {
+  "c": "s",
+  "es": "Hay internet pero las páginas no cargan",
+  "en": "There is internet but pages won't load"
+ },
+ {
+  "c": "s",
+  "es": "Restablece la red de Windows (DNS, Winsock y TCP/IP). Después hay que reiniciar la PC.",
+  "en": "Resets the Windows network (DNS, Winsock and TCP/IP). You need to restart the PC afterwards."
+ },
+ {
+  "c": "s",
+  "es": "No se escucha el sonido",
+  "en": "There is no sound"
+ },
+ {
+  "c": "s",
+  "es": "El sonido se corta un segundo.",
+  "en": "Sound cuts out for a second."
+ },
+ {
+  "c": "s",
+  "es": "La impresora no imprime (trabajo trabado)",
+  "en": "The printer won't print (stuck job)"
+ },
+ {
+  "c": "s",
+  "es": "Se borran los trabajos que estaban esperando para imprimir.",
+  "en": "Jobs waiting to be printed are deleted."
+ },
+ {
+  "c": "s",
+  "es": "Las fotos y videos se ven sin miniatura",
+  "en": "Photos and videos show no thumbnail"
+ },
+ {
+  "c": "d",
+  "es": "`n`n¿Seguir?",
+  "en": "`n`nContinue?"
+ },
+ {
+  "c": "s",
+  "es": "Chauri Tune: solucionar un problema",
+  "en": "Chauri Tune: fix a problem"
+ },
+ {
+  "c": "s",
+  "es": "Modo simulación: no se cambió nada (mirá en el registro qué se haría).",
+  "en": "Simulation mode: nothing was changed (check the log for what would be done)."
+ },
+ {
+  "c": "s",
+  "es": "No se pudo completar. El detalle está en el registro de Chauri Tune.",
+  "en": "It could not be completed. The details are in the Chauri Tune log."
+ },
+ {
+  "c": "s",
+  "es": "Listo. Reiniciá la PC para terminar de restablecer la red.",
+  "en": "Done. Restart the PC to finish resetting the network."
+ },
+ {
+  "c": "s",
+  "es": "Listo. Probá de nuevo.",
+  "en": "Done. Try again."
+ },
+ {
+  "c": "s",
+  "es": "Pantalla {0}: se cambiaría a {1} Hz (modo simulación: no se cambia).",
+  "en": "Display {0}: would switch to {1} Hz (simulation mode: nothing changes)."
+ },
+ {
+  "c": "s",
+  "es": "Pantalla {0}: ahora a {1} Hz.",
+  "en": "Display {0}: now at {1} Hz."
+ },
+ {
+  "c": "s",
+  "es": "Pantalla {0}: la placa de video no aceptó {1} Hz.",
+  "en": "Display {0}: the graphics card did not accept {1} Hz."
+ },
+ {
+  "c": "s",
+  "es": "(no se pudo leer la pantalla)",
+  "en": "(could not read the display)"
+ },
+ {
+  "c": "s",
+  "es": " (ahorra batería)",
+  "en": " (saves battery)"
+ },
+ {
+  "c": "s",
+  "es": " (máximo)",
+  "en": " (maximum)"
+ },
+ {
+  "c": "s",
+  "es": "Bajar a 60 Hz cuando desenchufo el cargador",
+  "en": "Drop to 60 Hz when I unplug the charger"
+ },
+ {
+  "c": "s",
+  "es": "Sin cargador: pantalla a 60 Hz para que dure más la batería (estaba a {0} Hz).",
+  "en": "On battery: display at 60 Hz so the battery lasts longer (it was at {0} Hz)."
+ },
+ {
+  "c": "s",
+  "es": "Modo presentación: se {0} los íconos del escritorio y las notificaciones emergentes (modo simulación: no se cambia).",
+  "en": "Presentation mode: desktop icons and pop-up notifications would be {0} (simulation mode: nothing changes)."
+ },
+ {
+  "c": "s",
+  "es": "volverían a mostrar",
+  "en": "shown again"
+ },
+ {
+  "c": "s",
+  "es": "ocultarían",
+  "en": "hidden"
+ },
+ {
+  "c": "s",
+  "es": "Modo presentación activado: escritorio sin íconos y sin notificaciones emergentes. Para volver, tocalo de nuevo en el panel rápido (clic en el ícono junto al reloj).",
+  "en": "Presentation mode on: desktop without icons and without pop-up notifications. To go back, click it again in the quick panel (click the icon next to the clock)."
+ },
+ {
+  "c": "s",
+  "es": "Modo presentación desactivado: volvieron los íconos del escritorio y las notificaciones.",
+  "en": "Presentation mode off: desktop icons and notifications are back."
+ },
+ {
+  "c": "s",
+  "es": "Modo presentación (escritorio limpio, sin notificaciones)",
+  "en": "Presentation mode (clean desktop, no notifications)"
+ },
+ {
+  "c": "s",
+  "es": "modo partida cerrar programas juego",
+  "en": "match mode close programs game"
+ },
+ {
+  "c": "s",
+  "es": "Buscá un ajuste, herramienta o problema y tocá Enter",
+  "en": "Search for a tweak, tool or problem and press Enter"
+ },
+ {
+  "c": "s",
+  "es": "Vacía la memoria en espera (lo que usan programas ya cerrados)",
+  "en": "Empties standby memory (what programs you already closed are using)"
+ },
+ {
+  "c": "s",
+  "es": "Salir de presentación",
+  "en": "Exit presentation"
+ },
+ {
+  "c": "s",
+  "es": "Modo presentación",
+  "en": "Presentation mode"
+ },
+ {
+  "c": "s",
+  "es": "Oculta los íconos del escritorio y silencia las notificaciones emergentes: ideal para compartir pantalla, grabar o transmitir",
+  "en": "Hides desktop icons and silences pop-up notifications: ideal for sharing your screen, recording or streaming"
+ },
+ {
+  "c": "s",
+  "es": "Reabrir lo que cerré",
+  "en": "Reopen what I closed"
+ },
+ {
+  "c": "s",
+  "es": "Cierra los programas que elegiste en la pestaña Juegos, para jugar con más memoria libre",
+  "en": "Closes the programs you chose in the Games tab, so you can play with more free memory"
+ },
+ {
+  "c": "s",
+  "es": "Alterna la pantalla principal entre 60 Hz (gasta menos batería) y el máximo que admite",
+  "en": "Switches the main display between 60 Hz (uses less battery) and the maximum it supports"
+ },
+ {
+  "c": "s",
+  "es": "Elegí qué te pasa...",
+  "en": "Choose what's happening..."
+ },
+ {
+  "c": "s",
+  "es": "{0}  ·  hacerlo ahora",
+  "en": "{0}  ·  do it now"
  },
  {
   "c": "s",
@@ -11773,6 +12398,16 @@
   "c": "x",
   "es": "Restaurar las optimizaciones que se perdieron",
   "en": "Restore the optimizations that were lost"
+ },
+ {
+  "c": "x",
+  "es": "Muestra cuáles se perdieron y por qué, antes de decidir.",
+  "en": "Shows which ones were lost and why, before you decide."
+ },
+ {
+  "c": "x",
+  "es": "Ver cuáles se perdieron",
+  "en": "See which ones were lost"
  },
  {
   "c": "x",
@@ -15096,11 +15731,6 @@
  },
  {
   "c": "s",
-  "es": "Cerrar",
-  "en": "Close"
- },
- {
-  "c": "s",
   "es": "Todavía no hay mediciones. Se toma una sola automáticamente la primera vez que aplicás ajustes de verdad, o tocá \"Medir ahora como antes\".",
   "en": "There are no measurements yet. One is taken automatically the first time you really apply tweaks, or click \"Measure now as before\"."
  },
@@ -15733,6 +16363,21 @@
   "c": "s",
   "es": "Importar un perfil",
   "en": "Import a profile"
+ },
+ {
+  "c": "s",
+  "es": "Mostrar los nombres del menú (también podés arrastrar su borde derecho)",
+  "en": "Show menu names (you can also drag its right edge)"
+ },
+ {
+  "c": "s",
+  "es": "Mostrar solo los íconos (también podés arrastrar el borde derecho del menú)",
+  "en": "Show icons only (you can also drag the menu's right edge)"
+ },
+ {
+  "c": "s",
+  "es": "Arrastrá para agrandar o achicar el menú (doble clic: tamaño automático)",
+  "en": "Drag to make the menu wider or narrower (double-click: automatic size)"
  },
  {
   "c": "s",
@@ -16616,8 +17261,8 @@
  },
  {
   "c": "d",
-  "es": "¿Querés salir de Chauri Tune o dejarlo junto al reloj?`n`nJunto al reloj queda su ícono, casi sin usar recursos, con accesos rápidos: liberar memoria, modo partida y brillo de los monitores. Doble clic en el ícono vuelve a abrir la ventana.",
-  "en": "Do you want to exit Chauri Tune or keep it next to the clock?`n`nIts icon stays next to the clock, using almost no resources, with quick actions: free memory, match mode and monitor brightness. Double-click the icon to open the window again."
+  "es": "¿Querés salir de Chauri Tune o dejarlo junto al reloj?`n`nJunto al reloj queda su ícono, casi sin usar recursos. Un clic abre el panel rápido: buscador, liberar memoria, modo partida, modo presentación, frecuencia de la pantalla, brillo y arreglos de problemas comunes. Doble clic vuelve a abrir la ventana.",
+  "en": "Do you want to exit Chauri Tune or leave it next to the clock?`n`nNext to the clock you get its icon, using almost no resources. One click opens the quick panel: search, free memory, match mode, presentation mode, screen refresh rate, brightness and fixes for common problems. Double-click opens the window again."
  },
  {
   "c": "d",
@@ -16631,8 +17276,8 @@
  },
  {
   "c": "s",
-  "es": "Sigo acá, junto al reloj. Clic derecho: accesos rápidos. Doble clic: abrir la ventana.",
-  "en": "I'm still here, next to the clock. Right-click: quick actions. Double-click: open the window."
+  "es": "Sigo acá, junto al reloj. Clic: panel rápido. Clic derecho: menú. Doble clic: abrir la ventana.",
+  "en": "I'm still here, next to the clock. Click: quick panel. Right-click: menu. Double-click: open the window."
  },
  {
   "c": "s",
@@ -16713,6 +17358,11 @@
   "c": "s",
   "es": "Tu compilación ({0}) es más nueva que la última contemplada por esta herramienta ({1}, Windows 11 26H2). Todo debería funcionar, pero probá primero en modo simulación.",
   "en": "Your build ({0}) is newer than the latest one this tool accounts for ({1}, Windows 11 26H2). Everything should work, but try simulation mode first."
+ },
+ {
+  "c": "s",
+  "es": "El modo presentación sigue activo (escritorio sin íconos y sin notificaciones). Para apagarlo: panel rápido (clic en el ícono junto al reloj) > Salir de presentación, o Configuración > Modo presentación.",
+  "en": "Presentation mode is still on (desktop without icons and without notifications). To turn it off: quick panel (click the icon next to the clock) > Exit presentation, or Settings > Presentation mode."
  },
  {
   "c": "s",
