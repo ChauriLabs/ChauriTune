@@ -1727,6 +1727,7 @@ if (-not ($Perfil -or $Ids -or $Listar -or $DeshacerUltima -or $Ayuda -or $Desha
         [void][Nativo.Consola]::ShowWindow([Nativo.Consola]::GetConsoleWindow(), 0)
     } catch { }
     try {
+        if ($JuntoAlReloj) { throw 'Al iniciar Windows se abre directo junto al reloj, sin pantalla de carga' }
         $sw0 = New-Object System.Windows.Window
         $logo0 = $null
         try {
@@ -13646,6 +13647,7 @@ function Mostrar-Ventana {
         # Primera vez que se muestra después de abrirse junto al reloj al iniciar Windows
         $ep = $Script:EstadoPendiente
         $Script:EstadoPendiente = $null
+        try { Cerrar-Splash } catch { }
         $Script:Ventana.ShowInTaskbar = $true
         if ([double]::IsNaN($ep.Izq) -or $ep.Ubic -ne [System.Windows.WindowStartupLocation]::Manual) {
             $wa = [System.Windows.SystemParameters]::WorkArea
