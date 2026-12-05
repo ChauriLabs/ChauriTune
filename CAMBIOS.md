@@ -9,6 +9,8 @@
 - **Medir FPS explica los tirones:** si hubo tirones, dice si coincidieron con el disco al máximo o con poca memoria disponible.
 - **Pendrive de técnico:** un `autoperfil.json` junto a Chauri Tune se ofrece en Mi PC para marcarlo con un clic.
 - **Menú lateral a gusto:** se agranda o achica arrastrando su borde derecho, o con el botón de arriba (solo íconos o con nombres). Doble clic en el borde vuelve al tamaño automático. Se guarda para la próxima vez.
+- **Salida de audio con un clic** (parlantes, auriculares, monitor): desde el panel rápido (con dos salidas, un botón que alterna; con más, una lista), desde el menú del ícono junto al reloj (Salida de audio, con tilde en la que suena) y en Herramientas. Cambia la salida para todo: juegos, música y llamadas. Usa las funciones de sonido de Windows, sin programas externos.
+- **Actualizar es más fácil:** si al abrir una versión nueva queda otra abierta junto al reloj, Chauri Tune ofrece cerrarla (antes se mostraba la vieja). Y las tareas automáticas y el ícono junto al reloj pasan a usar siempre la versión que abriste.
 - **Atajo de teclado:** Ctrl + Alt + C abre el panel rápido desde cualquier programa mientras Chauri Tune está abierto o junto al reloj (se apaga en Configuración).
 - **Abrir junto al reloj al iniciar Windows** (opcional, apagado de fábrica): medio minuto después de iniciar sesión queda en la bandeja, sin ventana y sin el cartel de permisos.
 - **Avisos que se pueden tocar:** si un programa se agrega solo a los que arrancan con Windows, avisa en el momento (tocando el aviso vas directo a la pestaña Inicio). Con el modo juego automático, avisa al empezar a jugar y, al cerrar el juego, cuánto jugaste y cuánta memoria se liberó (se apaga en Configuración).
@@ -33,6 +35,7 @@
 - Arreglo: "Que Windows no apague los puertos USB" aparecía como "aplicado" y a la vez en "Sin aplicar". Ahora la revisión cuenta solo los dispositivos conectados (Windows guarda una entrada por cada puerto donde alguna vez enchufaste algo) y queda "en parte" si solo faltan los que conectaste después.
 - Arreglo: si un ajuste se aplicó pero la revisión ve que ya no está en efecto (por ejemplo, la placa de red después de actualizar su driver), ya no dice "aplicado": dice "aplicado antes, ya no está en efecto" y explica por qué. "Que Windows no apague la placa de red" también reconoce lo que hacían las versiones anteriores.
 - Abre un poco más rápido: las consultas de hardware del arranque se reutilizan en Salud y en la guía.
+- **Más robusto:** la carpeta de datos nunca sigue enlaces que otro usuario haya dejado preparados (ni al protegerla ni al medir carpetas de restos o de drivers), el modo rescate también apaga el modo presentación si quedó prendido, y el panel rápido abre más rápido y se ubica bien aunque la barra de tareas esté arriba o a la izquierda.
 
 ## Cambios en la versión 7.7 (desde la 7.6)
 

@@ -398,6 +398,121 @@ namespace Nativo {
         }
         public static bool Poner(int i, int valor) { if (i < 0 || i >= lista.Count) return false; return SetMonitorBrightness(lista[i].h, (uint)valor); }
     }
+    // Salida de audio predeterminada (parlantes, auriculares, monitor...) con Core Audio, sin programas externos.
+    // IPolicyConfig no está documentada pero es la que usa el propio Windows (y SoundSwitch, EarTrumpet, etc.)
+    // desde Windows 7 hasta Windows 11: el orden de sus métodos tiene que ser exactamente este.
+    public static class Audio {
+        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class EnumeradorCom { }
+        [ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")] class PoliticaCom { }
+        [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDeviceEnumerator {
+            [PreserveSig] int EnumAudioEndpoints(int flujo, int estados, out IMMDeviceCollection lista);
+            [PreserveSig] int GetDefaultAudioEndpoint(int flujo, int rol, out IMMDevice disp);
+            [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice disp);
+            [PreserveSig] int RegisterEndpointNotificationCallback(IntPtr cliente);
+            [PreserveSig] int UnregisterEndpointNotificationCallback(IntPtr cliente);
+        }
+        [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDeviceCollection {
+            [PreserveSig] int GetCount(out uint n);
+            [PreserveSig] int Item(uint i, out IMMDevice disp);
+        }
+        [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDevice {
+            [PreserveSig] int Activate(ref Guid iid, int contexto, IntPtr param, out IntPtr interfaz);
+            [PreserveSig] int OpenPropertyStore(int acceso, out IPropStoreAudio props);
+            [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+            [PreserveSig] int GetState(out int estado);
+        }
+        [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IPropStoreAudio {
+            [PreserveSig] int GetCount(out uint c);
+            [PreserveSig] int GetAt(uint i, out ClaveAudio k);
+            [PreserveSig] int GetValue(ref ClaveAudio k, out ValorAudio v);
+            [PreserveSig] int SetValue(ref ClaveAudio k, ref ValorAudio v);
+            [PreserveSig] int Commit();
+        }
+        [ComImport, Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IPolicyConfig {
+            [PreserveSig] int GetMixFormat([MarshalAs(UnmanagedType.LPWStr)] string id, IntPtr formato);
+            [PreserveSig] int GetDeviceFormat([MarshalAs(UnmanagedType.LPWStr)] string id, int predeterminado, IntPtr formato);
+            [PreserveSig] int ResetDeviceFormat([MarshalAs(UnmanagedType.LPWStr)] string id);
+            [PreserveSig] int SetDeviceFormat([MarshalAs(UnmanagedType.LPWStr)] string id, IntPtr formato, IntPtr mezcla);
+            [PreserveSig] int GetProcessingPeriod([MarshalAs(UnmanagedType.LPWStr)] string id, int predeterminado, IntPtr periodoDef, IntPtr periodoMin);
+            [PreserveSig] int SetProcessingPeriod([MarshalAs(UnmanagedType.LPWStr)] string id, IntPtr periodo);
+            [PreserveSig] int GetShareMode([MarshalAs(UnmanagedType.LPWStr)] string id, IntPtr modo);
+            [PreserveSig] int SetShareMode([MarshalAs(UnmanagedType.LPWStr)] string id, IntPtr modo);
+            [PreserveSig] int GetPropertyValue([MarshalAs(UnmanagedType.LPWStr)] string id, int efectos, IntPtr clave, IntPtr valor);
+            [PreserveSig] int SetPropertyValue([MarshalAs(UnmanagedType.LPWStr)] string id, int efectos, IntPtr clave, IntPtr valor);
+            [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int rol);
+            [PreserveSig] int SetEndpointVisibility([MarshalAs(UnmanagedType.LPWStr)] string id, int visible);
+        }
+        [StructLayout(LayoutKind.Sequential, Pack = 4)] struct ClaveAudio { public Guid fmtid; public uint pid; }
+        // PROPVARIANT: 16 bytes en 32 bits y 24 en 64 bits; con 24 alcanza para los dos.
+        [StructLayout(LayoutKind.Explicit, Size = 24)] struct ValorAudio {
+            [FieldOffset(0)] public ushort vt;
+            [FieldOffset(8)] public IntPtr p;
+        }
+        [DllImport("ole32.dll")] static extern int PropVariantClear(ref ValorAudio pv);
+        static void Soltar(object o) { if (o != null && Marshal.IsComObject(o)) Marshal.ReleaseComObject(o); }
+        static string IdPredeterminado(IMMDeviceEnumerator en) {
+            IMMDevice d = null;
+            try {
+                if (en.GetDefaultAudioEndpoint(0, 1, out d) != 0 || d == null) return null;
+                string id;
+                return d.GetId(out id) == 0 ? id : null;
+            } finally { Soltar(d); }
+        }
+        static string Nombre(IMMDevice d) {
+            IPropStoreAudio ps = null;
+            try {
+                if (d.OpenPropertyStore(0, out ps) != 0 || ps == null) return null;
+                ClaveAudio k = new ClaveAudio();
+                k.fmtid = new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"); k.pid = 14;   // PKEY_Device_FriendlyName
+                ValorAudio v = new ValorAudio();
+                if (ps.GetValue(ref k, out v) != 0) return null;
+                try { return (v.vt == 31 && v.p != IntPtr.Zero) ? Marshal.PtrToStringUni(v.p) : null; }
+                finally { PropVariantClear(ref v); }
+            } finally { Soltar(ps); }
+        }
+        // Cada elemento: "id|nombre|1" (1 = es la salida predeterminada ahora, 0 = no). Solo las conectadas y activas.
+        public static string[] Listar() {
+            var res = new System.Collections.Generic.List<string>();
+            IMMDeviceEnumerator en = null;
+            IMMDeviceCollection col = null;
+            try {
+                en = (IMMDeviceEnumerator)new EnumeradorCom();
+                string pred = IdPredeterminado(en);
+                if (en.EnumAudioEndpoints(0, 1, out col) != 0 || col == null) return res.ToArray();
+                uint n;
+                if (col.GetCount(out n) != 0) return res.ToArray();
+                for (uint i = 0; i < n; i++) {
+                    IMMDevice d = null;
+                    try {
+                        if (col.Item(i, out d) != 0 || d == null) continue;
+                        string id;
+                        if (d.GetId(out id) != 0 || string.IsNullOrEmpty(id)) continue;
+                        string nom = Nombre(d);
+                        if (string.IsNullOrEmpty(nom)) nom = "Salida " + (i + 1);
+                        res.Add(id + "|" + nom.Replace("|", "/") + "|" + (string.Equals(id, pred, StringComparison.OrdinalIgnoreCase) ? "1" : "0"));
+                    } finally { Soltar(d); }
+                }
+            } finally { Soltar(col); Soltar(en); }
+            return res.ToArray();
+        }
+        // La deja como predeterminada para todo: juegos y música (consola y multimedia) y llamadas (comunicaciones).
+        public static bool Elegir(string id) {
+            if (string.IsNullOrEmpty(id)) return false;
+            IPolicyConfig pc = null;
+            try {
+                pc = (IPolicyConfig)new PoliticaCom();
+                bool ok = true;
+                for (int rol = 0; rol < 3; rol++) { if (pc.SetDefaultEndpoint(id, rol) != 0) ok = false; }
+                return ok;
+            } catch { return false; }
+            finally { Soltar(pc); }
+        }
+    }
     // Barra de título de la ventana con los colores del tema (en Windows 10 solo se puede elegir clara u oscura).
     public static class Dwm {
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int size);
@@ -1823,7 +1938,32 @@ if (-not ($Perfil -or $Ids -or $Listar -or $DeshacerUltima -or $Ayuda -or $Desha
         $Script:MutexVentana = New-Object System.Threading.Mutex($false, 'Global\ChauriTuneVentana')
         $libre = $false
         try { $libre = $Script:MutexVentana.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $libre = $true }
-        if (-not $libre) { [void]$Script:EventoMostrar.Set(); exit 0 }
+        if (-not $libre) {
+            # Si la que está abierta es otra versión (por ejemplo, junto al reloj después de bajar una nueva), se
+            # ofrece cerrarla: si no, al abrir la nueva se mostraría la vieja.
+            $vieja = $null
+            try {
+                $miHash = (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash
+                foreach ($o in @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction Stop)) {
+                    $cl = [string]$o.CommandLine
+                    if ($o.ProcessId -eq $PID -or $cl -notmatch '-File\s+"([^"]+\.ps1)"') { continue }
+                    $ruta = $Matches[1]
+                    if ($cl -match '\s-(Tarea|LiberarMemoria|VigilarMemoria|VigilarBateria|DeshacerTodo|Autoprueba)\b') { continue }
+                    if ([IO.Path]::GetFileName($ruta) -notmatch '^(ChauriTune|Optimizador)') { continue }
+                    if ((Test-Path -LiteralPath $ruta) -and (Get-FileHash -LiteralPath $ruta -Algorithm SHA256).Hash -ne $miHash) { $vieja = $o; break }
+                }
+            } catch { }
+            if ($vieja) {
+                try { if ($Script:Splash) { $Script:Splash.Hide() } } catch { }
+                $preg = ('Ya hay otra versión de Chauri Tune abierta (en una ventana o junto al reloj).{0}{0}¿La cierro y abro esta versión ({1})? Si justo estaba aplicando algo, elegí No, esperá a que termine y cerrala desde su ícono > Salir.' -f "`n", $Script:VersionScript)
+                if ([System.Windows.MessageBox]::Show($preg, 'Chauri Tune', 'YesNo', 'Question') -eq 'Yes') {
+                    try { Stop-Process -Id $vieja.ProcessId -Force -ErrorAction Stop } catch { }
+                    try { $libre = $Script:MutexVentana.WaitOne(8000) } catch [System.Threading.AbandonedMutexException] { $libre = $true }
+                }
+                try { if ($libre -and $Script:Splash) { $Script:Splash.Show() } } catch { }
+            }
+            if (-not $libre) { [void]$Script:EventoMostrar.Set(); exit 0 }
+        }
     } catch { }
     try {
         $Script:PoolPrevios = [runspacefactory]::CreateRunspacePool(1, 6)
@@ -2437,8 +2577,27 @@ function Proteger-Carpeta {
         $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($adm, 'FullControl', $her, $pro, 'Allow')))
         $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($sys, 'FullControl', $her, $pro, 'Allow')))
         $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($usr, 'ReadAndExecute', $her, $pro, 'Allow')))
+        # Si la carpeta (creada por otro usuario antes de la primera vez) es un enlace, no se toca: cambiarle los
+        # permisos se los cambiaría a la carpeta de destino.
+        $raizD = [IO.DirectoryInfo]::new($Script:Dir)
+        if ($raizD.Attributes -band [IO.FileAttributes]::ReparsePoint) { return }
         Set-Acl -LiteralPath $Script:Dir -AclObject $acl
-        foreach ($f in @(Get-ChildItem -LiteralPath $Script:Dir -Recurse -Force -ErrorAction SilentlyContinue)) {
+        # Se recorre sin seguir enlaces: los que haya adentro se quitan (sin tocar su destino) en vez de cambiarles
+        # el dueño y los permisos a lo que apuntan.
+        $todos = [System.Collections.Generic.List[System.IO.FileSystemInfo]]::new()
+        $pila = [System.Collections.Generic.Stack[System.IO.DirectoryInfo]]::new()
+        $pila.Push($raizD)
+        while ($pila.Count -gt 0) {
+            $d = $pila.Pop()
+            try {
+                foreach ($e in $d.GetFileSystemInfos()) {
+                    if ($e.Attributes -band [IO.FileAttributes]::ReparsePoint) { try { $e.Delete() } catch { }; continue }
+                    $todos.Add($e)
+                    if ($e -is [System.IO.DirectoryInfo]) { $pila.Push($e) }
+                }
+            } catch { }
+        }
+        foreach ($f in $todos) {
             try {
                 $a = Get-Acl -LiteralPath $f.FullName
                 $explicitas = @($a.GetAccessRules($true, $false, [System.Security.Principal.SecurityIdentifier]))
@@ -2495,6 +2654,12 @@ function Archivo-Confiable {
 }
 
 function Verificar-CarpetaDatos {
+    # Si otro usuario dejó preparada la carpeta como un enlace a otro lado, se quita el enlace (nunca su destino)
+    # y se crea una carpeta real: si no, todo lo que se guarda como administrador iría a parar adonde él quiso.
+    try {
+        $di = [IO.DirectoryInfo]::new($Script:Dir)
+        if ($di.Exists -and ($di.Attributes -band [IO.FileAttributes]::ReparsePoint)) { [IO.Directory]::Delete($Script:Dir); [void][IO.Directory]::CreateDirectory($Script:Dir) }
+    } catch { }
     $sello = Get-Date -Format 'yyyyMMddHHmmss'
     $apartados = [System.Collections.ArrayList]::new()
     foreach ($f in @(Get-ChildItem -LiteralPath $Script:Dir -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.json', '.ps1', '.bak' })) {
@@ -12644,7 +12809,8 @@ function Buscar-Restos {
     $Script:Restos = @()
     foreach ($d in $cand) {
         $mb = 0
-        try { $mb = [math]::Round(((Get-ChildItem -Path $d.FullName -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum) / 1MB, 1) } catch { }
+        # Sin seguir enlaces (un enlace adentro haría contar, o recorrer en círculo, otra carpeta) y con rutas que tengan [ ]
+        try { $mb = [math]::Round(((@(Archivos-SinEnlaces $d.FullName) | Measure-Object -Property Length -Sum).Sum) / 1MB, 1) } catch { }
         Actualizar-UI
         $cb = [System.Windows.Controls.CheckBox]::new()
         $cb.Content = Fila-ConIcono (Nuevo-Icono $null 0xE8B7 22) ('{0}   ·   {1} MB   ·   modificada el {2:yyyy-MM-dd}' -f $d.FullName, $mb, $d.LastWriteTime)
@@ -12883,7 +13049,7 @@ function Drivers-Viejos {
         foreach ($d in @($orden | Select-Object -Skip 1)) {
             $dir = Split-Path ([string]$d.OriginalFileName) -Parent
             $b = 0.0
-            try { $b = [double](@(Get-ChildItem -LiteralPath $dir -Recurse -File -Force -ErrorAction SilentlyContinue) | Measure-Object -Property Length -Sum).Sum } catch { }
+            try { $b = [double](@(Archivos-SinEnlaces $dir) | Measure-Object -Property Length -Sum).Sum } catch { }
             [void]$res.Add([pscustomobject]@{ Inf = [string]$d.Driver; Nombre = [IO.Path]::GetFileName([string]$d.OriginalFileName); Proveedor = [string]$d.ProviderName; Version = [string]$d.Version; B = $b; Nueva = [string]$orden[0].Version })
         }
     }
@@ -13756,6 +13922,9 @@ function Crear-Bandeja {
     $hz = [System.Windows.Forms.ToolStripMenuItem]::new('Frecuencia de pantalla (Hz)')
     [void]$hz.DropDownItems.Add('...')
     [void]$menu.Items.Add($hz)
+    $aud = [System.Windows.Forms.ToolStripMenuItem]::new('Salida de audio')
+    [void]$aud.DropDownItems.Add('...')
+    [void]$menu.Items.Add($aud)
     $fix = [System.Windows.Forms.ToolStripMenuItem]::new('Solucionar un problema')
     foreach ($f in $Script:ArreglosRapidos) {
         $it = $fix.DropDownItems.Add([string]$f.N)
@@ -13767,6 +13936,7 @@ function Crear-Bandeja {
     $Script:BandejaVolver = $volver
     $Script:BandejaPartida = $partida
     $Script:BandejaHz = $hz
+    $Script:BandejaAudio = $aud
     $menu.Add_Opening({
         try {
             $hay = (@($Script:PartidaCerrados).Count -gt 0)
@@ -13774,7 +13944,9 @@ function Crear-Bandeja {
             $Script:BandejaPartida.Visible = -not $hay
             $Script:BandejaPartida.Enabled = (@($Script:PartidaMarcados).Count -gt 0)
         } catch { }
-        try { Poblar-MenuHz $Script:BandejaHz; Pintar-MenuBandeja } catch { }
+        try { Poblar-MenuHz $Script:BandejaHz } catch { }
+        try { Poblar-MenuAudio $Script:BandejaAudio } catch { }
+        try { Pintar-MenuBandeja } catch { }
     })
     $salir = $menu.Items.Add('Salir')
     $salir.Add_Click({ $Script:Saliendo = $true; $Script:Ventana.Close() })
@@ -14286,6 +14458,7 @@ function Acciones-RapidasPanel {
         @{ T = 'Modo partida'; Busca = 'modo partida cerrar programas juego'; Run = { Bandeja-Partida } }
     )
     foreach ($f in $Script:ArreglosRapidos) { $l += @{ T = [string]$f.N; Busca = ([string]$f.N + ' solucionar arreglar problema'); Run = [scriptblock]::Create("Bandeja-Arreglo '$($f.Id)'") } }
+    foreach ($d in @(Leer-SalidasAudio)) { $l += @{ T = ('Sonido por {0}' -f $d.Nom); Busca = ('{0} salida audio sonido parlantes auriculares altavoces monitor headset' -f $d.Nom); Run = [scriptblock]::Create(('[void](Cambiar-SalidaAudio ''{0}'' ''{1}'')' -f ($d.Id -replace "'", "''"), ($d.Nom -replace "'", "''"))) } }
     foreach ($pa in @(Leer-Pantallas)) { foreach ($h in $pa.Lista) { $l += @{ T = ('Pantalla {0} a {1} Hz' -f $pa.Nom, $h); Busca = ('{0} hz frecuencia pantalla monitor' -f $h); Run = [scriptblock]::Create(('[void](Cambiar-HzPantalla ''{0}'' {1} ''{2}'')' -f $pa.Disp, $h, ($pa.Nom -replace "'", "''"))) } } }
     return $l
 }
@@ -14391,9 +14564,59 @@ function Abrir-PanelBandeja {
     })
     foreach ($b in $bMem, $bPres, $bPart, $bHz) { [void]$ug.Children.Add($b) }
     [void]$sp.Children.Add($ug)
+    # Salida de audio: con dos, un botón que alterna; con más, una lista para elegir
+    try {
+        $sal = @(Leer-SalidasAudio)
+        $act = @($sal | Where-Object { $_.Activa })[0]
+        if ($sal.Count -eq 2) {
+            $otra = @($sal | Where-Object { -not $_.Activa })[0]
+            if (-not $otra) { $otra = $sal[1] }
+            $bAud = Boton-Panel ('Sonido: {0}' -f $(if ($act) { $act.Nom } else { '?' })) 'BotonGris' ('Tocá para que suene por {0}' -f $otra.Nom)
+            $bAud.Margin = [System.Windows.Thickness]::new(0, 4, 0, 2)
+            $bAud.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Stretch
+            $P.BtnAudio = $bAud
+            $bAud.Add_Click({
+                $nueva = Siguiente-SalidaAudio
+                if ($nueva) {
+                    $Script:PanelR.BtnAudio.Content = ('Sonido: {0}' -f $nueva.Nom)
+                    $o = @(Leer-SalidasAudio | Where-Object { -not $_.Activa })[0]
+                    if ($o) { $Script:PanelR.BtnAudio.ToolTip = ('Tocá para que suene por {0}' -f $o.Nom) }
+                }
+            })
+            [void]$sp.Children.Add($bAud)
+        } elseif ($sal.Count -gt 2) {
+            $la = [System.Windows.Controls.TextBlock]::new()
+            $la.Text = 'Sonido por'
+            $la.FontSize = 12
+            $la.Margin = [System.Windows.Thickness]::new(2, 8, 0, 2)
+            $la.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+            [void]$sp.Children.Add($la)
+            $ca = [System.Windows.Controls.ComboBox]::new()
+            try { $ca.Style = $Script:Ventana.FindResource([System.Windows.Controls.ComboBox]) } catch { }
+            foreach ($d in $sal) {
+                $ci = [System.Windows.Controls.ComboBoxItem]::new(); $ci.Content = $d.Nom; $ci.Tag = $d.Id
+                [void]$ca.Items.Add($ci)
+                if ($d.Activa) { $ca.SelectedItem = $ci }
+            }
+            $ca.Add_SelectionChanged({
+                param($s, $e)
+                $it = $s.SelectedItem
+                # La selección inicial se pone antes de enganchar este evento: acá solo llegan los cambios del usuario
+                if ($it -is [System.Windows.Controls.ComboBoxItem] -and $e.RemovedItems.Count -gt 0) {
+                    [void](Cambiar-SalidaAudio ([string]$it.Tag) ([string]$it.Content))
+                }
+            })
+            [void]$sp.Children.Add($ca)
+        }
+    } catch { }
     # Brillo: pantalla de notebook o primer monitor externo con DDC/CI
     try {
-        $int = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness -ErrorAction SilentlyContinue | Select-Object -First 1
+        # La consulta de la pantalla interna tarda en las PC de escritorio (no la tienen): se recuerda que no está
+        $int = $null
+        if (-not $Script:SinBrilloInterno) {
+            $int = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $int) { $Script:SinBrilloInterno = $true }
+        }
         $ext = $(if ($int) { @() } else { @([Nativo.Brillo]::Detectar() | Where-Object { ($_ -split '\|')[3] -ne '-1' }) })
         if ($int -or $ext.Count -gt 0) {
             $P.BrilloInt = [bool]$int
@@ -14461,7 +14684,7 @@ function Abrir-PanelBandeja {
     [void]$sp.Children.Add($pie)
     # Lógica del buscador: primero las acciones rápidas (se hacen ahí mismo), después todo Chauri Tune
     $P.Indice = $null
-    $P.Rapidas = @(Acciones-RapidasPanel)
+    $P.Rapidas = $null   # se arma al escribir la primera letra: así el panel abre más rápido
     $tb.Add_TextChanged({
         $pr = $Script:PanelR
         $q = $pr.Busca.Text.Trim()
@@ -14469,6 +14692,7 @@ function Abrir-PanelBandeja {
         $pr.Lista.Items.Clear()
         if (-not $q) { $pr.Lista.Visibility = [System.Windows.Visibility]::Collapsed; return }
         $qn = Normalizar-Texto $q
+        if ($null -eq $pr.Rapidas) { try { $pr.Rapidas = @(Acciones-RapidasPanel) } catch { $pr.Rapidas = @() } }
         foreach ($r in @($pr.Rapidas | Where-Object { (Normalizar-Texto ($_.T + ' ' + $_.Busca)).Contains($qn) } | Select-Object -First 4)) {
             $li = [System.Windows.Controls.ListBoxItem]::new()
             $li.Content = ('{0}  ·  hacerlo ahora' -f $r.T)
@@ -14499,9 +14723,10 @@ function Abrir-PanelBandeja {
     $w.Content = $raiz
     $w.Add_SizeChanged({
         param($s, $e)
+        # Junto al reloj: abajo a la derecha, o arriba / a la izquierda si la barra de tareas está ahí
         $wa = [System.Windows.SystemParameters]::WorkArea
-        $s.Left = $wa.Right - $s.ActualWidth - 12
-        $s.Top = $wa.Bottom - $s.ActualHeight - 12
+        $s.Left = $(if ($wa.Left -gt 0) { $wa.Left + 12 } else { $wa.Right - $s.ActualWidth - 12 })
+        $s.Top = $(if ($wa.Top -gt 0) { $wa.Top + 12 } else { $wa.Bottom - $s.ActualHeight - 12 })
     })
     $w.Add_Deactivated({ param($s, $e) try { if ($s.IsVisible) { $s.Close() } } catch { } })
     $w.Add_Closed({ $Script:FlyoutBandeja = $null; $Script:PanelCerradoEn = Get-Date })
@@ -15546,6 +15771,75 @@ function Volver-ModoPartida {
     Registrar ('Modo partida: se volvieron a abrir {0} programas.' -f $n) 'OK'
 }
 
+# --- Salida de audio (parlantes, auriculares, monitor) ---
+# Como el brillo o los Hz: es algo de todos los días, no un ajuste guardado. En modo simulación no se cambia.
+function Leer-SalidasAudio {
+    try {
+        Asegurar-Recursos
+        return @([Nativo.Audio]::Listar() | ForEach-Object {
+            $p = $_ -split '\|'
+            if ($p.Count -ge 3) { @{ Id = $p[0]; Nom = $p[1]; Activa = ($p[2] -eq '1') } }
+        })
+    } catch { return @() }
+}
+function Cambiar-SalidaAudio {
+    param([string]$Id, [string]$Nombre)
+    if ($Script:Simulacion) { Registrar ('Salida de audio: se cambiaría a "{0}" (modo simulación: no se cambia).' -f $Nombre) 'SIM'; return $false }
+    try {
+        Asegurar-Recursos
+        if ([Nativo.Audio]::Elegir($Id)) { Registrar ('Salida de audio: ahora suena por "{0}".' -f $Nombre) 'OK'; return $true }
+    } catch { }
+    Registrar ('Salida de audio: Windows no dejó cambiar a "{0}" (puede que se haya desconectado).' -f $Nombre) 'ERROR'
+    return $false
+}
+# Pasa a la siguiente salida de la lista (con dos, alterna entre ellas)
+function Siguiente-SalidaAudio {
+    $l = @(Leer-SalidasAudio)
+    if ($l.Count -lt 2) { return $null }
+    $i = -1
+    for ($k = 0; $k -lt $l.Count; $k++) { if ($l[$k].Activa) { $i = $k; break } }
+    $sig = $l[($i + 1) % $l.Count]
+    if (Cambiar-SalidaAudio $sig.Id $sig.Nom) { return $sig }
+    return $null
+}
+function Poblar-MenuAudio {
+    param($Menu)
+    $Menu.DropDownItems.Clear()
+    $l = @(Leer-SalidasAudio)
+    if ($l.Count -eq 0) { $v = $Menu.DropDownItems.Add('(no hay salidas de audio activas)'); $v.Enabled = $false; return }
+    foreach ($d in $l) {
+        # El tilde va en el texto, igual que en Frecuencia de pantalla (Hz)
+        $mi = [System.Windows.Forms.ToolStripMenuItem]::new($(if ($d.Activa) { [string][char]0x2713 + '  ' + $d.Nom } else { '     ' + $d.Nom }))
+        $mi.Tag = @{ Id = $d.Id; Nom = $d.Nom }
+        $mi.Add_Click({ param($s, $e) $x = $s.Tag; [void](Cambiar-SalidaAudio $x.Id $x.Nom) })
+        [void]$Menu.DropDownItems.Add($mi)
+    }
+}
+# Herramientas: un botón por salida; la que está sonando aparece resaltada
+function Cargar-PanelAudio {
+    $panel = $Script:Ctl.PanelAudio
+    if (-not $panel) { return }
+    $panel.Children.Clear()
+    $l = @(Leer-SalidasAudio)
+    if ($l.Count -eq 0) {
+        $t = [System.Windows.Controls.TextBlock]::new()
+        $t.Text = 'No se encontraron salidas de audio activas (revisá que los parlantes o auriculares estén conectados).'
+        $t.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+        [void]$panel.Children.Add($t)
+        return
+    }
+    foreach ($d in $l) {
+        $b = [System.Windows.Controls.Button]::new()
+        $b.Content = $(if ($d.Activa) { [string][char]0x2713 + '  ' + $d.Nom } else { $d.Nom })
+        try { $b.Style = $Script:Ventana.FindResource($(if ($d.Activa) { 'Boton' } else { 'BotonGris' })) } catch { }
+        $b.Margin = [System.Windows.Thickness]::new(0, 0, 8, 6)
+        $b.Tag = @{ Id = $d.Id; Nom = $d.Nom }
+        $b.ToolTip = $(if ($d.Activa) { 'Es la salida que está sonando ahora' } else { 'Pasar el sonido a esta salida' })
+        $b.Add_Click({ param($s, $e) $x = $s.Tag; if (Cambiar-SalidaAudio $x.Id $x.Nom) { Cargar-PanelAudio } })
+        [void]$panel.Children.Add($b)
+    }
+}
+
 # --- Brillo de los monitores ---
 function Detectar-Brillo {
     $panel = $Script:Ctl.PanelBrillo
@@ -16101,6 +16395,14 @@ if ($DeshacerTodo) {
         # Ya no hay "última optimización" que deshacer.
         try { Remove-Item -LiteralPath (Join-Path $Script:Dir 'ultima-optimizacion.json') -Force -ErrorAction SilentlyContinue } catch { }
     }
+    # Si quedó prendido el modo presentación (escritorio sin íconos y sin notificaciones), se apaga también.
+    try {
+        if (Estado-ModoPresentacion) {
+            if (-not ('Nativo.Escritorio' -as [type])) { Cargar-CodigoNativo }
+            Alternar-ModoPresentacion
+            Write-Host 'Modo presentación apagado: volvieron los íconos del escritorio y las notificaciones.' -ForegroundColor Green
+        }
+    } catch { }
     try {
         foreach ($t in @(Get-ScheduledTask -TaskPath '\OptimizadorChauri\' -ErrorAction SilentlyContinue)) {
             try { Stop-ScheduledTask -TaskPath $t.TaskPath -TaskName $t.TaskName -ErrorAction SilentlyContinue } catch { }
@@ -17529,6 +17831,10 @@ $xaml = @'
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Cambiá el brillo de cada monitor desde acá, sin tocar los botones del monitor. Funciona con los monitores externos que aceptan DDC/CI (casi todos; si no aparece, activá "DDC/CI" en el menú del monitor) y con la pantalla de las notebooks.</TextBlock>
             <Button x:Name="BtnBrilloDetectar" Style="{StaticResource BotonGris}" HorizontalAlignment="Left">Detectar monitores</Button>
             <StackPanel x:Name="PanelBrillo" Margin="0,6,0,16"/>
+            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Salida de audio (parlantes, auriculares, monitor)</TextBlock>
+            <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Elegí por dónde suena todo con un clic: juegos, música y llamadas. También está en el ícono junto al reloj (clic: panel rápido; clic derecho: Salida de audio).</TextBlock>
+            <Button x:Name="BtnAudioActualizar" Style="{StaticResource BotonGris}" HorizontalAlignment="Left">Actualizar la lista</Button>
+            <WrapPanel x:Name="PanelAudio" Margin="0,8,0,16"/>
             <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Limpiar archivos temporales</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Borra lo que los programas y Windows dejan en las carpetas temporales (%TEMP% de tu usuario y C:\Windows\Temp). Los archivos que algún programa esté usando se dejan. Por defecto solo borra los de más de 2 días, que nunca están en uso por un instalador o una actualización.</TextBlock>
             <CheckBox x:Name="ChkTempUsuario" IsChecked="True" Margin="0,2,0,6">%TEMP% de tu usuario (la del usuario con la sesión abierta y la del administrador, si son distintos)</CheckBox>
@@ -19712,6 +20018,14 @@ function Revisar-AperturaRapida {
     # Al abrir: recuerda la carpeta original y mantiene al día la copia protegida que abre el acceso directo.
     $d = $(if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'Iniciar-ChauriTune.bat')) { $PSScriptRoot } else { '' })
     if ($d -and $d -ne $Script:CarpetaApp) { $Script:CarpetaApp = $d; Guardar-Config }
+    # La copia protegida que usan todas las tareas (abrir junto al reloj, avisos, memoria) se pone al día con la
+    # versión que se acaba de abrir, aunque no esté activado "Abrir sin pedir permiso cada vez".
+    if ($d -and (Test-Path -LiteralPath (Join-Path $Script:Dir 'Optimizador.ps1'))) {
+        $antes0 = $(try { (Get-FileHash -LiteralPath (Join-Path $Script:Dir 'Optimizador.ps1') -Algorithm SHA256).Hash } catch { '' })
+        try { [void](Copiar-ScriptSeguro) } catch { }
+        $despues0 = $(try { (Get-FileHash -LiteralPath (Join-Path $Script:Dir 'Optimizador.ps1') -Algorithm SHA256).Hash } catch { '' })
+        if ($antes0 -ne $despues0) { Registrar ('Las tareas automáticas y el ícono junto al reloj ahora usan esta versión ({0}).' -f $Script:VersionScript) 'INFO' }
+    }
     if (-not $Script:AperturaRapida) { return }
     if (-not (Tarea-Existe $Script:TareaAbrir)) {
         $Script:AperturaRapida = $false
@@ -20212,6 +20526,55 @@ function Ejecutar-Autoprueba {
     & $paso 'Programas nuevos en el inicio' { ('{0} programas de inicio, {1} nuevos' -f @(Firma-Inicio).Count, @(Revisar-InicioNuevo -SoloContar).Count) }
     & $paso 'Reparaciones nuevas en simulación' { Revisar-Disco; Sincronizar-Hora; Reconstruir-Indice; Vaciar-ColaImpresion; Comprimir-Windows $true; 'sin cambios reales' }
     & $paso 'Brillo de los monitores (DDC/CI)' { Asegurar-Recursos; $m = @([Nativo.Brillo]::Detectar()); ('{0} monitores, {1} ajustables' -f $m.Count, @($m | Where-Object { $_ -notmatch '\|-1\|' }).Count) }
+    # --- Funciones nuevas de la 8.0 (todo en simulación o de solo lectura) ---
+    & $paso 'Salida de audio (Core Audio): listar y cambiar en simulación' {
+        Asegurar-Recursos
+        $crudo = @([Nativo.Audio]::Listar())
+        $l = @(Leer-SalidasAudio)
+        if ($l.Count -gt 0) { [void](Cambiar-SalidaAudio $l[0].Id $l[0].Nom) }
+        [void](Siguiente-SalidaAudio)
+        $mi = [System.Windows.Forms.ToolStripMenuItem]::new('Salida de audio'); Poblar-MenuAudio $mi
+        Cargar-PanelAudio
+        ('{0} salidas activas ({1}), predeterminada: {2}, menú con {3} opciones' -f $crudo.Count, (($l | ForEach-Object { $_.Nom }) -join ' / '), (@($l | Where-Object { $_.Activa } | ForEach-Object { $_.Nom }) -join ''), $mi.DropDownItems.Count)
+    }
+    & $paso 'Frecuencia de pantalla (Hz): listar y cambiar en simulación' {
+        Asegurar-Recursos
+        $p = @(Leer-Pantallas)
+        if ($p.Count -gt 0) { [void](Cambiar-HzPantalla $p[0].Disp $p[0].Hz $p[0].Nom) }
+        $mi = [System.Windows.Forms.ToolStripMenuItem]::new('Hz'); Poblar-MenuHz $mi
+        ('{0} pantallas: {1}' -f $p.Count, (($p | ForEach-Object { '{0} {1} a {2} Hz (admite {3})' -f $_.Nom, $_.Res, $_.Hz, ($_.Lista -join ',') }) -join '; '))
+    }
+    & $paso 'Modo presentación en simulación' { Asegurar-Recursos; $v = [Nativo.Escritorio]::IconosVisibles(); Alternar-ModoPresentacion; ('íconos visibles: {0}, activo: {1}' -f $v, (Estado-ModoPresentacion)) }
+    & $paso 'Panel rápido y menú del ícono junto al reloj' {
+        Crear-Bandeja
+        $r = @(Acciones-RapidasPanel)
+        Abrir-PanelBandeja
+        $abierto = [bool]$Script:FlyoutBandeja
+        try { $Script:FlyoutBandeja.Close() } catch { }
+        Pintar-MenuBandeja
+        ('menú con {0} opciones, panel abierto: {1}, {2} acciones rápidas en el buscador' -f $Script:Bandeja.ContextMenuStrip.Items.Count, $abierto, $r.Count)
+    }
+    & $paso 'Arreglos rápidos (barra de tareas, búsqueda, sonido, miniaturas) en simulación' {
+        foreach ($f in $Script:ArreglosRapidos) { if (-not $f.Id -or -not $f.N) { throw 'hay un arreglo rápido sin nombre' } }
+        Reiniciar-BarraTareas; Reiniciar-Busqueda; Reparar-Sonido; Reparar-Miniaturas
+        ('{0} arreglos, sin cambios reales' -f @($Script:ArreglosRapidos).Count)
+    }
+    & $paso 'Chequeo de salud (con los diagnósticos nuevos)' { Chequeo-Salud; 'ok' }
+    & $paso 'Driver de la placa de video' { $d = Driver-VideoViejo; $(if ($d) { '{0}, del {1:dd/MM/yyyy} ({2} meses){3}' -f $d.Nombre, $d.Fecha, $d.Meses, $(if ($d.Viejo) { ', conviene actualizarlo' } else { '' }) } else { 'sin placa NVIDIA, AMD o Intel reconocida' }) }
+    & $paso 'Contador de lo que hizo Chauri Tune' { Sumar-Estad 'Mem' 1; $t = @(Texto-Estad (Leer-Estad).Total); Poner-Acumulado; ('{0} datos acumulados (en simulación no se suma nada)' -f $t.Count) }
+    & $paso 'Atajo Ctrl + Alt + C' { Iniciar-Atajo; $(if ($Script:Atajo -and $Script:Atajo.Registrado) { 'registrado' } elseif (-not $Script:AtajoPanel) { 'apagado en Configuración' } else { 'no se pudo registrar (otro programa lo usa)' }) }
+    & $paso 'Abrir junto al reloj al iniciar Windows (simulación)' { [void](Activar-InicioWindows); ('tarea creada antes: {0}' -f (Tarea-Existe $Script:TareaInicioWin)) }
+    & $paso 'Ajustes nuevos de la 8.0' {
+        $ids = @('in-bt-manoslibres', 'in-bt-aac', 'gaming-gameinput', 'priv-spotlight', 'ui-ruta-completa', 'mant-minidump', 'red-eee', 'svc-google')
+        $t = @()
+        foreach ($id in $ids) {
+            $a = @($Script:Ajustes | Where-Object { $_.Id -eq $id })[0]
+            if (-not $a) { $t += ('{0}=no se muestra en esta PC' -f $id); continue }
+            Aplicar-Ajuste $a
+            $t += ('{0}={1}' -f $id, [string]$Script:EstadoAj[$id])
+        }
+        $t -join ', '
+    }
     & $paso 'Modo partida: lista de programas abiertos' { Armar-ListaPartida; ('{0} programas para elegir' -f $Script:Ctl.PanelPartida.Children.Count) }
     & $paso 'Monitor: placa de video, disco, red y procesos' {
         Iniciar-MonitorRecursos
@@ -21724,6 +22087,7 @@ function Conectar-Eventos {
     $c.BtnPartidaIniciar.Add_Click({ try { Iniciar-ModoPartida } catch { Registrar ('Modo partida: {0}' -f $_.Exception.Message) 'ERROR' } })
     $c.BtnPartidaVolver.Add_Click({ Volver-ModoPartida })
     $c.BtnBrilloDetectar.Add_Click({ Correr-Tarea 'Brillo de los monitores' { Detectar-Brillo } })
+    $c.BtnAudioActualizar.Add_Click({ Cargar-PanelAudio })
     $c.BtnInicioActualizar.Add_Click({ Cargar-PanelInicio })
     $c.BtnInicioAplicar.Add_Click({ Correr-Tarea 'Programas de inicio' { Aplicar-Inicio } })
     foreach ($rb in $c.RbInicioTodos, $c.RbInicioActivos, $c.RbInicioDesact) { $rb.Add_Checked({ Filtrar-Inicio }) }
@@ -22300,7 +22664,7 @@ try {
                    'BtnJuegoElegir', 'TxtJuegoRuta', 'ChkJuegoGpu', 'ChkJuegoFso', 'ChkJuegoPrioridad', 'BtnJuegoAplicar', 'BtnJuegoQuitar', 'BtnJuegoListar', 'TxtJuegosLista', 'BtnDesmarcar', 'BtnDesBloat', 'BtnDesAv', 'BtnDesSinUso', 'BtnDesMasUso', 'CmbDesDias', 'BtnOcultosBuscar', 'BtnOcultosAplicar', 'BtnOcultosRestaurar', 'PanelOcultos', 'BtnDesWinget', 'BtnDesForzar', 'BtnDesOrdNombre', 'BtnDesOrdTamano', 'BtnDesOrdFecha', 'BtnRestosBuscar', 'BtnRestosBorrar', 'PanelRestos', 'BtnEspacioAnalizar', 'BtnEspacioSubir', 'BtnEspacioElegir', 'BtnEspacioAbrir', 'TxtEspacioRuta', 'TxtEspacioInfo', 'PanelEspacio', 'BtnEspacioGrandes', 'ChkLimVolcados', 'ChkLimInstDrivers', 'ChkLimRegistros', 'ChkLimDriversViejos', 'ChkLimPuntos', 'ChkLimWindowsViejo', 'BtnLimMedir', 'BtnLimLimpiar', 'BtnLimDescargas', 'TxtLimResumen',
                    'ChkTempUsuario', 'ChkTempWindows', 'ChkTempTodo', 'BtnTempMedir', 'BtnTempLimpiar', 'BtnTempAbrir', 'BtnAppsOptimizar', 'BtnAppsDeshacer', 'BtnAppsMedir', 'BtnAppsActualizar', 'BtnAppsTodas', 'BtnAppsNav', 'BtnAppsCom', 'BtnAppsJuegos', 'BtnAppsMulti', 'BtnAppsTrabajo', 'BtnAppsOrdUso', 'BtnAppsOrdNombre', 'BtnAppsOrdCache', 'PanelMisApps', 'TxtAppsResumen',
                    'BtnRedPing', 'BtnRedVelocidad', 'TxtRed', 'ChkProgLimpieza', 'ChkProgSalud', 'ChkProgActualizar', 'ChkProgRevision', 'ChkProgMensual', 'ChkProgPunto', 'ChkProgLimpiezaProf', 'ChkProgDisco', 'ChkProgTema', 'BtnProgGuardar', 'BtnMarcarPerdidas', 'BtnVerPerdidas', 'BtnCuidado', 'CmbAlCerrar', 'TxtDesBuscar', 'BtnDesDesinstalar', 'BtnDesActualizar', 'BtnDesTodos', 'BtnDesProgramas', 'BtnDesJuegos', 'BtnDesTienda', 'LstDes', 'TxtDesDetalle',
-                   'TxtMonCpu', 'TxtMonCpuDet', 'CnvMonCpu', 'TxtMonRam', 'TxtMonRamDet', 'CnvMonRam', 'TxtMonGpu', 'TxtMonGpuDet', 'CnvMonGpu', 'TxtMonDisco', 'TxtMonDiscoDet', 'CnvMonDisco', 'TxtMonRed', 'TxtMonRedDet', 'CnvMonRed', 'BtnMonPausa', 'TxtMonEstado', 'GrdMonMemoria', 'TxtMemUso', 'TxtMemMod', 'TxtMemEspera', 'TxtMemLibre', 'BtnMemEspera', 'BtnMemEsperaBaja', 'BtnMemConjuntos', 'BtnMemModificada', 'BtnMemAcceso', 'PanelPartida', 'BtnPartidaIniciar', 'BtnPartidaVolver', 'BtnPartidaLista', 'BtnBrilloDetectar', 'PanelBrillo', 'BtnBatRevisar', 'ChkBatAviso', 'ChkBatTarea', 'TxtBatLimite', 'PanelBaterias', 'ChkMemAuto', 'ChkMemSinJuego', 'ChkMemTarea', 'TxtMemRecom', 'BtnMemRecom', 'TxtMemAutoLibre', 'TxtMemAutoEspera', 'RbMonCpu', 'RbMonRam', 'RbMonIo', 'TxtMonProcesos', 'TxtMonRedProg',
+                   'TxtMonCpu', 'TxtMonCpuDet', 'CnvMonCpu', 'TxtMonRam', 'TxtMonRamDet', 'CnvMonRam', 'TxtMonGpu', 'TxtMonGpuDet', 'CnvMonGpu', 'TxtMonDisco', 'TxtMonDiscoDet', 'CnvMonDisco', 'TxtMonRed', 'TxtMonRedDet', 'CnvMonRed', 'BtnMonPausa', 'TxtMonEstado', 'GrdMonMemoria', 'TxtMemUso', 'TxtMemMod', 'TxtMemEspera', 'TxtMemLibre', 'BtnMemEspera', 'BtnMemEsperaBaja', 'BtnMemConjuntos', 'BtnMemModificada', 'BtnMemAcceso', 'PanelPartida', 'BtnPartidaIniciar', 'BtnPartidaVolver', 'BtnPartidaLista', 'BtnBrilloDetectar', 'PanelBrillo', 'BtnAudioActualizar', 'PanelAudio', 'BtnBatRevisar', 'ChkBatAviso', 'ChkBatTarea', 'TxtBatLimite', 'PanelBaterias', 'ChkMemAuto', 'ChkMemSinJuego', 'ChkMemTarea', 'TxtMemRecom', 'BtnMemRecom', 'TxtMemAutoLibre', 'TxtMemAutoEspera', 'RbMonCpu', 'RbMonRam', 'RbMonIo', 'TxtMonProcesos', 'TxtMonRedProg',
                    'BtnSalud', 'BtnBateria', 'BtnCopiarSalud', 'TxtSalud', 'PanelSalud', 'BtnSaludTexto', 'BtnMonIniciar', 'BtnMonDetener', 'TxtLimCpu', 'TxtLimGpu', 'TxtMonitor',
                    'BtnRespElegir', 'TxtRespDestino', 'BtnRespTodo', 'ChkRespEscritorio', 'ChkRespDocumentos', 'ChkRespDescargas', 'ChkRespImagenes', 'ChkRespMusica',
                    'ChkRespVideos', 'ChkRespPartidas', 'ChkRespNavegadores', 'BtnRespArchivos', 'BtnRespProgramas', 'BtnRespReinstalar', 'BtnPerfilExportar', 'BtnPerfilImportar',
@@ -22475,6 +22839,7 @@ try {
                 if ([string]$Script:VersionVista -ne [string]$Script:VersionScript) { $Script:VersionVista = $Script:VersionScript; $Script:VersionDesde = (Get-Date).ToString('s'); Guardar-Config }
                 try { $Script:Ctl.TxtVersionConfig.Text = ('Tenés Chauri Tune {0} (desde el {1:dd/MM/yyyy}). El programa nunca se conecta solo a internet: el botón abre la página de versiones en tu navegador.' -f $Script:VersionScript, ([datetime]$Script:VersionDesde)) } catch { }
                 try { Poner-Acumulado } catch { }
+                try { Cargar-PanelAudio } catch { }
                 try { Iniciar-Atajo } catch { }
                 try { Iniciar-RevisionPeriodica } catch { }
                 try { Revisar-ResumenSemanal } catch { }
@@ -22486,6 +22851,7 @@ try {
             if ($Autoprueba) {
                 $Script:Ctl.ChkSim.IsChecked = $true
                 Correr-Tarea 'Autoprueba' { Ejecutar-Autoprueba }
+                $Script:Saliendo = $true   # sin preguntar si dejarlo junto al reloj
                 $Script:Ventana.Close()
                 return
             }
