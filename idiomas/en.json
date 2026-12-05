@@ -4856,6 +4856,11 @@
  },
  {
   "c": "s",
+  "es": "Chauri Tune se abrió con la cuenta \"{0}\", pero la sesión abierta es de \"{1}\". Los ajustes de usuario (interfaz, mouse, teclado, Explorador, privacidad de la cuenta) se van a aplicar a \"{0}\", no a \"{1}\". Los de todo el equipo (servicios, energía, red) funcionan igual. Para que valgan en tu cuenta, dale permisos de administrador un rato y abrí Chauri Tune desde ella.",
+  "en": "Chauri Tune was opened with the \"{0}\" account, but the signed-in session belongs to \"{1}\". User tweaks (interface, mouse, keyboard, File Explorer, account privacy) will be applied to \"{0}\", not to \"{1}\". System-wide ones (services, power, network) work the same. For them to apply to your account, give it administrator rights for a while and open Chauri Tune from it."
+ },
+ {
+  "c": "s",
   "es": " Suele andar bien, pero si los juegos se cierran solos o hay pantallazos azules, lo primero es volver la RAM a lo garantizado",
   "en": " It usually works fine, but if games close on their own or there are blue screens, the first step is to set the RAM back to the guaranteed speed"
  },
@@ -4868,11 +4873,6 @@
   "c": "s",
   "es": "Tenés una VPN instalada: no se recomiendan los ajustes que cambian el DNS o la resolución de nombres en la red (DNS de Cloudflare o Google, DNS cifrado, LLMNR), porque pueden cortar la VPN o el acceso a servidores de tu trabajo (SQL, sistemas de gestión, carpetas).",
   "en": "You have a VPN installed: the tweaks that change DNS or network name resolution are not recommended (Cloudflare or Google DNS, encrypted DNS, LLMNR), because they can break the VPN or access to your work servers (SQL, business systems, shared folders)."
- },
- {
-  "c": "s",
-  "es": "Chauri Tune se abrió con la cuenta \"{0}\", pero la sesión abierta es de \"{1}\". Los ajustes de usuario (interfaz, mouse, teclado, Explorador, privacidad de la cuenta) se van a aplicar a \"{0}\", no a \"{1}\". Los de todo el equipo (servicios, energía, red) funcionan igual. Para que valgan en tu cuenta, dale permisos de administrador un rato y abrí Chauri Tune desde ella.",
-  "en": "Chauri Tune was opened with the \"{0}\" account, but the signed-in session belongs to \"{1}\". User tweaks (interface, mouse, keyboard, File Explorer, account privacy) will be applied to \"{0}\", not to \"{1}\". System-wide ones (services, power, network) work the same. For them to apply to your account, give it administrator rights for a while and open Chauri Tune from it."
  },
  {
   "c": "s",
@@ -10956,6 +10956,16 @@
  },
  {
   "c": "s",
+  "es": "No se pudo ajustar el horario de la tarea \"{0}\": {1}",
+  "en": "Could not adjust the schedule of the task \"{0}\": {1}"
+ },
+ {
+  "c": "s",
+  "es": "Tareas automáticas: {0} pasaron a horarios escalonados para no arrancar todas juntas.",
+  "en": "Automatic tasks: {0} were moved to staggered schedules so they do not all start at once."
+ },
+ {
+  "c": "s",
   "es": "Tareas automáticas",
   "en": "Automatic tasks"
  },
@@ -11281,8 +11291,8 @@
  },
  {
   "c": "s",
-  "es": "Listo: al iniciar sesión, Chauri Tune se abre solo junto al reloj (medio minuto después, sin ventana). Usa unos 80 MB de memoria y casi nada de procesador.",
-  "en": "Done: at sign-in, Chauri Tune opens by itself next to the clock (half a minute later, no window). It uses about 80 MB of memory and almost no CPU."
+  "es": "Listo: al iniciar sesión, Chauri Tune se abre solo junto al reloj (medio minuto después, sin ventana). Usa unos 100 MB de memoria y casi nada de procesador.",
+  "en": "Done: at sign-in, Chauri Tune opens by itself next to the clock (half a minute later, no window). It uses about 100 MB of memory and almost no CPU."
  },
  {
   "c": "s",
@@ -14601,8 +14611,8 @@
  },
  {
   "c": "x",
-  "es": "Medio minuto después de iniciar sesión, Chauri Tune se abre solo junto al reloj, sin ventana y sin el cartel de permisos. Usa unos 80 MB de memoria. Así funcionan los avisos, el modo juego automático y el atajo de teclado sin que tengas que abrirlo.",
-  "en": "Half a minute after sign-in, Chauri Tune opens by itself next to the clock, with no window and no permission prompt. It uses about 80 MB of memory. That way notices, automatic game mode and the keyboard shortcut work without you having to open it."
+  "es": "Medio minuto después de iniciar sesión, Chauri Tune se abre solo junto al reloj, sin ventana y sin el cartel de permisos. Usa unos 100 MB de memoria. Así funcionan los avisos, el modo juego automático y el atajo de teclado sin que tengas que abrirlo.",
+  "en": "Half a minute after sign-in, Chauri Tune opens by itself next to the clock, with no window and no permission prompt. It uses about 100 MB of memory. That way notices, automatic game mode and the keyboard shortcut work without you having to open it."
  },
  {
   "c": "x",
@@ -17731,6 +17741,11 @@
  },
  {
   "c": "s",
+  "es": "hasta aca",
+  "en": "hasta aca"
+ },
+ {
+  "c": "s",
   "es": "Detectando procesador, placa de video, memoria y discos...",
   "en": "Detecting processor, graphics card, memory and disks..."
  },
@@ -17818,6 +17833,11 @@
   "c": "s",
   "es": "{0:HH:mm:ss} [INFO] Tiempos de arranque: {1}",
   "en": "{0:HH:mm:ss} [INFO] Startup times: {1}"
+ },
+ {
+  "c": "s",
+  "es": "{0:HH:mm:ss} [INFO] Detalle del arranque (ms): antes del script {1:N0} · {2}",
+  "en": "{0:HH:mm:ss} [INFO] Startup detail (ms): before the script {1:N0} · {2}"
  },
  {
   "c": "s",
