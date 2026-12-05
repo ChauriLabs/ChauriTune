@@ -1,4 +1,4 @@
-﻿# Chauri Tune: historial de cambios
+# Chauri Tune: historial de cambios
 
 ## Cambios en la versión 8.0 (desde la 7.7)
 
@@ -34,7 +34,8 @@
 - Arreglo: los juegos de Steam con símbolos en el nombre (por ejemplo "F1® 25") se leían mal y no se reconocían.
 - Arreglo: "Que Windows no apague los puertos USB" aparecía como "aplicado" y a la vez en "Sin aplicar". Ahora la revisión cuenta solo los dispositivos conectados (Windows guarda una entrada por cada puerto donde alguna vez enchufaste algo) y queda "en parte" si solo faltan los que conectaste después.
 - Arreglo: si un ajuste se aplicó pero la revisión ve que ya no está en efecto (por ejemplo, la placa de red después de actualizar su driver), ya no dice "aplicado": dice "aplicado antes, ya no está en efecto" y explica por qué. "Que Windows no apague la placa de red" también reconoce lo que hacían las versiones anteriores.
-- Abre un poco más rápido: las consultas de hardware del arranque se reutilizan en Salud y en la guía.
+- **Abre más rápido y consume menos junto al reloj:** la ventana aparece lista unos 2 segundos antes y la revisión inicial termina unos 3 segundos antes (las consultas de tareas, permisos y hardware se hacen una sola vez y en paralelo). Junto al reloj usa unos 100 MB de memoria en vez de unos 380 MB y casi nada de procesador: libera lo que no necesita al ocultarse, se entera de los cambios de energía y de pedidos de abrirse por avisos de Windows en vez de revisar cada pocos segundos, y busca los juegos abiertos con una sola lectura compartida.
+- **Tareas automáticas más livianas:** las que corren sin ventana (tema claro/oscuro, aviso de disco, limpiezas, revisiones), los vigías de fondo, el modo rescate y la línea de comandos ya no cargan la parte gráfica: el tema y el aviso de disco terminan en 1 a 2 segundos en vez de 5 a 7, y la limpieza de memoria al jugar y el aviso de batería quedan en unos 15 MB en vez de más de 200 MB (el vigía del modo juego fijo, en unos 15 a 30 MB en vez de 80; se nota al volver a tocar "Dejarlo fijo"). Al iniciar sesión arrancan escalonadas (entre 30 y 90 segundos después) y los domingos tienen horarios separados (punto de restauración 11:45, limpieza 12:00, salud 12:10, actualizar 12:20, limpieza profunda 12:35 y revisión mensual 12:50); las que ya tenías se acomodan solas la próxima vez que abrís Chauri Tune. El modo rescate también borra la carpeta de Chauri Tune en el Programador de tareas.
 - **Más robusto:** la carpeta de datos nunca sigue enlaces que otro usuario haya dejado preparados (ni al protegerla ni al medir carpetas de restos o de drivers), el modo rescate también apaga el modo presentación si quedó prendido, y el panel rápido abre más rápido y se ubica bien aunque la barra de tareas esté arriba o a la izquierda.
 
 ## Cambios en la versión 7.7 (desde la 7.6)

@@ -83,7 +83,13 @@ if (-not $esAdmin -or $PSVersionTable.PSEdition -eq 'Core' -or [Threading.Thread
     exit
 }
 
-Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+# La parte gráfica (WPF) se carga solo si se va a mostrar una ventana: las tareas automáticas, los vigías de fondo,
+# el modo rescate y la línea de comandos arrancan y terminan más rápido y ocupan menos memoria sin ella.
+$Script:SinVentana = [bool]($Tarea -or $LiberarMemoria -or $VigilarMemoria -or $VigilarBateria -or $DeshacerTodo -or $Script:EsConsola)
+function Cargar-Wpf {
+    if (-not ('System.Windows.Window' -as [type])) { Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase }
+}
+if (-not $Script:SinVentana) { Cargar-Wpf }
 $PSDefaultParameterValues['Get-CimInstance:OperationTimeoutSec'] = 20
 
 # --- Carpeta de datos (registro, respaldo de valores originales y configuración) ---
@@ -211,6 +217,15 @@ function Marca-Tiempo {
     param([string]$Nombre)
     [void]$Script:TiemposArranque.Add(('{0} {1:N1} s' -f $Nombre, ($Script:SegundosPrevios + $Script:RelojArranque.Elapsed.TotalSeconds)))
 }
+# Detalle fino (milisegundos de cada paso), para saber qué conviene acelerar. Queda en el registro.
+$Script:DetalleArranque = [System.Collections.ArrayList]::new()
+$Script:UltimaMarca = 0.0
+function Marca-Detalle {
+    param([string]$Nombre)
+    $ms = $Script:RelojArranque.Elapsed.TotalMilliseconds
+    [void]$Script:DetalleArranque.Add(('{0} {1:N0}' -f $Nombre, ($ms - $Script:UltimaMarca)))
+    $Script:UltimaMarca = $ms
+}
 
 # --- Pantalla de carga temprana: aparece en un segundo, mientras se carga el resto del programa ---
 $Script:IdApp = 'Chauri.ChauriTune'
@@ -219,7 +234,46 @@ $Script:IdApp = 'Chauri.ChauriTune'
 $Script:CodigoNativo = @"
 using System;
 using System.Runtime.InteropServices;
+using System.Threading;
 namespace Nativo {
+    // Avisos de Windows sin revisar a cada rato: el cambio de cargador (notebooks) y el pedido de "mostrate" de otra
+    // copia de Chauri Tune llegan en otro hilo y se pasan al hilo de la ventana, que es el único donde PowerShell puede
+    // correr código sin cerrarse.
+    public static class Avisos {
+        static SynchronizationContext ctx;
+        static RegisteredWaitHandle espera;
+        static bool energia;
+        public static event EventHandler Energia;
+        public static event EventHandler Mostrar;
+        public static bool Preparar() { ctx = SynchronizationContext.Current; return ctx != null; }
+        static void Pasar(int que) {
+            SynchronizationContext c = ctx;
+            if (c == null) return;
+            c.Post(delegate(object o) {
+                EventHandler h = (que == 1) ? Energia : Mostrar;
+                if (h != null) { try { h(null, EventArgs.Empty); } catch { } }
+            }, null);
+        }
+        static void AlCambiarEnergia(object s, Microsoft.Win32.PowerModeChangedEventArgs e) {
+            if (e.Mode == Microsoft.Win32.PowerModes.StatusChange) Pasar(1);
+        }
+        public static bool EscucharEnergia() {
+            if (ctx == null) return false;
+            if (!energia) { Microsoft.Win32.SystemEvents.PowerModeChanged += AlCambiarEnergia; energia = true; }
+            return true;
+        }
+        public static void DejarEnergia() {
+            if (energia) { try { Microsoft.Win32.SystemEvents.PowerModeChanged -= AlCambiarEnergia; } catch { } energia = false; }
+        }
+        public static bool EscucharMostrar(WaitHandle h) {
+            if (ctx == null || h == null) return false;
+            if (espera == null) espera = ThreadPool.RegisterWaitForSingleObject(h, delegate(object st, bool vencido) { Pasar(2); }, null, -1, false);
+            return true;
+        }
+        public static void DejarMostrar() {
+            if (espera != null) { try { espera.Unregister(null); } catch { } espera = null; }
+        }
+    }
     public static class Consola {
         [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
         [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
@@ -533,6 +587,42 @@ namespace Nativo {
     }
     // Monitor de recursos y funciones de RAMMap: listas de memoria, uso del procesador y red por programa.
     public static class Recursos {
+        // Lista de procesos sin crear un objeto .NET por cada uno ni abrirlos (para el modo juego automático, cada 5 segundos)
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct PROCESSENTRY32W {
+            public uint dwSize; public uint cntUsage; public uint th32ProcessID; public IntPtr th32DefaultHeapID;
+            public uint th32ModuleID; public uint cntThreads; public uint th32ParentProcessID; public int pcPriClassBase;
+            public uint dwFlags; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szExeFile;
+        }
+        [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint pid);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool Process32FirstW(IntPtr snap, ref PROCESSENTRY32W e);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool Process32NextW(IntPtr snap, ref PROCESSENTRY32W e);
+        [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr p, IntPtr min, IntPtr max);
+        // Devuelve "nombre|pid" del primer proceso cuyo nombre (sin .exe, en minúsculas) está en la lista, o "".
+        public static string BuscarProceso(string[] nombres) {
+            if (nombres == null || nombres.Length == 0) return "";
+            var buscar = new System.Collections.Generic.HashSet<string>(nombres, StringComparer.OrdinalIgnoreCase);
+            IntPtr snap = CreateToolhelp32Snapshot(0x2, 0);
+            if (snap == IntPtr.Zero || snap == new IntPtr(-1)) return "";
+            try {
+                PROCESSENTRY32W e = new PROCESSENTRY32W();
+                e.dwSize = (uint)Marshal.SizeOf(typeof(PROCESSENTRY32W));
+                if (!Process32FirstW(snap, ref e)) return "";
+                do {
+                    string n = e.szExeFile ?? "";
+                    if (n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) n = n.Substring(0, n.Length - 4);
+                    if (buscar.Contains(n)) return n + "|" + e.th32ProcessID;
+                } while (Process32NextW(snap, ref e));
+            } finally { CloseHandle(snap); }
+            return "";
+        }
+        // Junto al reloj: devuelve a Windows la memoria que la ventana no está usando (vuelve sola si hace falta).
+        public static void Compactar() {
+            try {
+                System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+                GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            } catch { }
+            try { SetProcessWorkingSetSize(GetCurrentProcess(), new IntPtr(-1), new IntPtr(-1)); } catch { }
+        }
         [StructLayout(LayoutKind.Sequential)] struct LUID { public uint Low; public int High; }
         [StructLayout(LayoutKind.Sequential)] struct TOKPRIV { public int Count; public LUID Luid; public int Attr; }
         [StructLayout(LayoutKind.Sequential)] struct MEMST { public uint Length; public uint Load; public ulong Total; public ulong Avail; public ulong TotPage; public ulong AvPage; public ulong TotVirt; public ulong AvVirt; public ulong AvExt; }
@@ -804,9 +894,18 @@ if ($VigilarMemoria) {
     try { if (-not ('Nativo.Recursos' -as [type])) { Cargar-CodigoNativo } } catch { exit 1 }
     $unica = New-Object System.Threading.Mutex($false, 'Global\ChauriTuneVigilarMemoria')
     try { if (-not $unica.WaitOne(0)) { exit 0 } } catch { }
-    $cfg = $null; $leida = [datetime]::MinValue; $ultima = [datetime]::MinValue
+    $cfg = $null; $leida = [datetime]::MinValue; $ultima = [datetime]::MinValue; $recorte = [datetime]::MinValue
     $exes = @(); $lib = 1024; $esp = 1024; $sinJuego = $false
     while ($true) {
+        # Apenas arranca, y después cada minuto si pasó de 40 MB, devuelve a Windows la memoria que no usa (queda en pocos MB).
+        if (((Get-Date) - $recorte).TotalSeconds -ge 60 -and $cfg) {
+            try {
+                $yo = [Diagnostics.Process]::GetCurrentProcess()
+                if ($recorte -eq [datetime]::MinValue -or $yo.WorkingSet64 -gt 40MB) { [Nativo.Recursos]::Compactar() }
+                $yo.Dispose()
+            } catch { }
+            $recorte = Get-Date
+        }
         if (((Get-Date) - $leida).TotalSeconds -ge 60) {
             # Solo se termina si config.json no existe o se leyó bien y la función está apagada: una lectura que
             # falla justo cuando la ventana guarda la configuración no corta el vigía (se usa la última leída).
@@ -821,10 +920,11 @@ if ($VigilarMemoria) {
             $sinJuego = [bool]$cfg.MemSinJuego
         }
         if (($sinJuego -or $exes.Count -gt 0) -and ((Get-Date) - $ultima).TotalSeconds -ge 60) {
-            $juego = $null
-            if ($exes.Count -gt 0) { $juego = Get-Process -ErrorAction SilentlyContinue | Where-Object { $exes -contains $_.ProcessName.ToLower() } | Select-Object -First 1 }
+            # Búsqueda liviana de procesos (en C#, sin armar la lista completa de Get-Process cada 5 segundos).
+            $juego = ''
+            if ($exes.Count -gt 0) { try { $juego = [string][Nativo.Recursos]::BuscarProceso([string[]]$exes) } catch { $juego = '' } }
             if ($juego -or $sinJuego) {
-                $quien = $(if ($juego) { $juego.ProcessName } else { 'Sin juegos abiertos' })
+                $quien = $(if ($juego) { $juego.Split('|')[0] } else { 'Sin juegos abiertos' })
                 try {
                     $m = [Nativo.Recursos]::Memoria()
                     if ($m[5] -eq 1 -and ($m[2] / 1MB) -lt $lib -and ($m[4] / 1MB) -gt $esp) {
@@ -849,7 +949,6 @@ if ($VigilarBateria) {
     $rutaCfg = Join-Path (Carpeta-Datos) 'config.json'
     $unica = New-Object System.Threading.Mutex($false, 'Global\ChauriTuneVigilarBateria')
     try { if (-not $unica.WaitOne(0)) { exit 0 } } catch { }
-    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $avisados = @{}
     $cfg = $null
     $clave = '{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2'
@@ -872,6 +971,8 @@ if ($VigilarBateria) {
                     if ($v -le $limite) {
                         if (-not $avisados.ContainsKey($nom)) {
                             $avisados[$nom] = $true
+                            # La parte de notificaciones se carga recién cuando hay algo que avisar.
+                            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
                             $ni = New-Object System.Windows.Forms.NotifyIcon
                             $ni.Icon = [System.Drawing.SystemIcons]::Warning
                             $ni.Visible = $true
@@ -883,6 +984,9 @@ if ($VigilarBateria) {
                 } catch { }
             }
         } catch { }
+        # Antes de dormir 10 minutos, devuelve a Windows la memoria que usó la consulta (fijar el máximo de memoria
+        # del proceso al que ya tiene la recorta, sin compilar nada; puede volver a crecer si hace falta).
+        try { [GC]::Collect(); [GC]::WaitForPendingFinalizers(); $yo = [Diagnostics.Process]::GetCurrentProcess(); $yo.MaxWorkingSet = $yo.MaxWorkingSet; $yo.Dispose() } catch { }
         Start-Sleep -Seconds 600
     }
 }
@@ -2070,14 +2174,14 @@ if (-not ($Perfil -or $Ids -or $Listar -or $DeshacerUltima -or $Ayuda -or $Desha
 
 # La consulta de activación de Windows es lenta (varios segundos): se larga ya en paralelo y se lee cuando hace falta.
 $Script:LicPs = $null; $Script:LicAsync = $null
-try {
+if (-not $Script:SinVentana) { try {
     $Script:LicPs = [PowerShell]::Create()
     [void]$Script:LicPs.AddScript({
         $l = @(Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL" -ErrorAction Stop) | Select-Object -First 1
         if ($l) { [int]$l.LicenseStatus } else { -1 }
     })
     $Script:LicAsync = $Script:LicPs.BeginInvoke()
-} catch { $Script:LicPs = $null }
+} catch { $Script:LicPs = $null } }
 
 # =====================================================================
 #  ESTADO GLOBAL
@@ -2541,7 +2645,8 @@ function Dialogo {
             return $r
         } catch { }
     }
-    # Respaldo: cuadro clásico de Windows.
+    # Respaldo: cuadro clásico de Windows (sin ventana, la parte gráfica se carga recién acá).
+    try { Cargar-Wpf } catch { }
     $texto = $Mensaje
     if ($Detalle) { $texto += "`n`n" + $Detalle }
     $img = switch ($Icono) { 'Aviso' { 'Warning' } 'Error' { 'Error' } 'Pregunta' { 'Question' } default { 'Information' } }
@@ -2581,6 +2686,15 @@ function Proteger-Carpeta {
         # permisos se los cambiaría a la carpeta de destino.
         $raizD = [IO.DirectoryInfo]::new($Script:Dir)
         if ($raizD.Attributes -band [IO.FileAttributes]::ReparsePoint) { return }
+        # Si la carpeta ya tiene exactamente estos permisos (protegida, dueño Administradores y sin herencia), nadie
+        # que no sea administrador pudo crear ni cambiar nada adentro: no hace falta revisar archivo por archivo
+        # (eso tardaba más de un segundo en cada arranque).
+        $secc = [System.Security.AccessControl.AccessControlSections]'Owner, Access'
+        try {
+            $cur = $raizD.GetAccessControl($secc)
+            $firma = { param($x) (@($x.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]) | ForEach-Object { '{0}|{1}|{2}|{3}|{4}' -f $_.IdentityReference.Value, [int]$_.FileSystemRights, [int]$_.InheritanceFlags, $_.AccessControlType, $_.IsInherited } | Sort-Object) -join ';') }
+            if ($cur.AreAccessRulesProtected -and $cur.GetOwner([System.Security.Principal.SecurityIdentifier]) -eq $adm -and (& $firma $cur) -eq (& $firma $acl)) { return }
+        } catch { }
         Set-Acl -LiteralPath $Script:Dir -AclObject $acl
         # Se recorre sin seguir enlaces: los que haya adentro se quitan (sin tocar su destino) en vez de cambiarles
         # el dueño y los permisos a lo que apuntan.
@@ -2599,13 +2713,14 @@ function Proteger-Carpeta {
         }
         foreach ($f in $todos) {
             try {
-                $a = Get-Acl -LiteralPath $f.FullName
+                # Con las funciones de .NET directo (Get-Acl / Set-Acl hacen lo mismo, pero mucho más lento)
+                $a = $f.GetAccessControl($secc)
                 $explicitas = @($a.GetAccessRules($true, $false, [System.Security.Principal.SecurityIdentifier]))
                 if ($a.GetOwner([System.Security.Principal.SecurityIdentifier]) -ne $adm -or $a.AreAccessRulesProtected -or $explicitas.Count -gt 0) {
                     $a.SetOwner($adm)
                     $a.SetAccessRuleProtection($false, $false)
                     foreach ($r in $explicitas) { [void]$a.RemoveAccessRule($r) }
-                    Set-Acl -LiteralPath $f.FullName -AclObject $a
+                    $f.SetAccessControl($a)
                 }
             } catch { }
         }
@@ -2626,7 +2741,8 @@ function Sid-Confiable {
     param([string]$Sid)
     if (-not $Sid) { return $false }
     if ($Script:SidsConfiables -contains $Sid) { return $true }
-    if ($Sid -eq ([Security.Principal.WindowsIdentity]::GetCurrent()).User.Value) { return $true }
+    if (-not $Script:SidActual) { $Script:SidActual = ([Security.Principal.WindowsIdentity]::GetCurrent()).User.Value }
+    if ($Sid -eq $Script:SidActual) { return $true }
     if (-not $Script:SidsAdminLeidos) {
         $Script:SidsAdminLeidos = $true
         try { $Script:SidsAdmin = @(Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction Stop | ForEach-Object { [string]$_.SID.Value }) } catch { $Script:SidsAdmin = $null }
@@ -2640,7 +2756,7 @@ function Sid-Confiable {
 function Archivo-Confiable {
     param([string]$Ruta)
     try {
-        $acl = Get-Acl -LiteralPath $Ruta -ErrorAction Stop
+        $acl = [IO.FileInfo]::new($Ruta).GetAccessControl([System.Security.AccessControl.AccessControlSections]'Owner, Access')
         if (-not (Sid-Confiable ([string]$acl.GetOwner([Security.Principal.SecurityIdentifier]).Value))) { return $false }
         # Escribir, agregar datos, cambiar permisos, tomar posesión, GENERIC_WRITE o GENERIC_ALL
         $mascara = 0x500C0006
@@ -2705,10 +2821,14 @@ function Copiar-ScriptSeguro {
     $dest = Join-Path $Script:Dir 'Optimizador.ps1'
     $orig = $Script:RutaScript
     if ([string]::Equals([IO.Path]::GetFullPath($orig), [IO.Path]::GetFullPath($dest), [StringComparison]::OrdinalIgnoreCase)) { return $dest }
-    if ((Test-Path -LiteralPath $dest) -and ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $orig -Algorithm SHA256).Hash)) { return $dest }
+    # Ya se comparó en este arranque y no cambió nada desde entonces (varias revisiones la piden seguidas)
+    if ($Script:CopiaVerificada -and (Test-Path -LiteralPath $dest)) { return $dest }
+    if ((Test-Path -LiteralPath $dest) -and ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $orig -Algorithm SHA256).Hash)) { $Script:CopiaVerificada = $true; return $dest }
     if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Force }
     Copy-Item -LiteralPath $orig -Destination $dest -Force
     Proteger-Carpeta
+    $Script:CopiaVerificada = $true
+    $Script:CopiaActualizada = $true
     return $dest
 }
 
@@ -2859,6 +2979,7 @@ function Cargar-Config {
             if ($c.VersionVista) { $Script:VersionVista = [string]$c.VersionVista }
             if ($c.VersionDesde) { $Script:VersionDesde = [string]$c.VersionDesde }
             if ($c.MemTarea) { $Script:MemTarea = $true }
+            if ($c.TareasDisparos) { $Script:TareasDisparos = [int]$c.TareasDisparos }
             if ($c.MemSinJuego) { $Script:MemSinJuego = $true }
             if ($c.BatAviso) { $Script:BatAviso = $true }
             if ($c.BatLimite) { $Script:BatLimite = [int]$c.BatLimite }
@@ -2918,8 +3039,9 @@ function Guardar-Config {
         $o.BatLimite = $Script:BatLimite
         $o.DiasSinUso = $Script:DiasSinUso
         if ($Script:BatTarea) { $o.BatTarea = $true }
+        if ([int]$Script:TareasDisparos -gt 0) { $o.TareasDisparos = [int]$Script:TareasDisparos }
         if ($Script:PartidaMarcados.Count) { $o.Partida = @($Script:PartidaMarcados) }
-        if ($Script:MemTarea) { $o.MemTarea = $true; try { $o.MemAutoExes = @(Lista-ExesJuegos) } catch { } }
+        if ($Script:MemTarea) { $o.MemTarea = $true; try { $o.MemAutoExes = @(Exes-JuegosCache) } catch { } }
         if ($Script:MemSinJuego) { $o.MemSinJuego = $true }
         $o.MemAutoLibre = $Script:MemAutoLibre
         $o.MemAutoEspera = $Script:MemAutoEspera
@@ -6836,21 +6958,11 @@ function Cierres-Programas {
     return $l
 }
 
-function Detectar-Extras {
-    $info = $Script:Hw.Info
-    $al = $Script:Hw.Alertas
-    $ram = Revisar-Ram
-    if ($ram -and $ram.Texto) { [void]$al.Add(@{ N = 'INFO'; T = ($ram.Texto + ' Suele andar bien, pero si los juegos se cierran solos o hay pantallazos azules, lo primero es volver la RAM a lo garantizado' + $(if ($ram.Oficial) { (' ({0} MT/s)' -f $ram.Oficial) } else { '' }) + ' y probar.') }) }
-    $Script:Hw.Vpn = @(Detectar-Vpn)
-    if ($Script:Hw.Vpn.Count -gt 0) {
-        [void]$info.Add(@{ E = 'VPN instalada'; V = (($Script:Hw.Vpn | Select-Object -First 3) -join ', ') })
-        [void]$al.Add(@{ N = 'INFO'; T = 'Tenés una VPN instalada: no se recomiendan los ajustes que cambian el DNS o la resolución de nombres en la red (DNS de Cloudflare o Google, DNS cifrado, LLMNR), porque pueden cortar la VPN o el acceso a servidores de tu trabajo (SQL, sistemas de gestión, carpetas).' })
-    }
-    Detectar-Almacenamiento
-    Detectar-Avanzado
-
+function Detectar-Sesion {
     # ¿Quién tiene la sesión abierta? Si Chauri Tune corre con otra cuenta (una cuenta estándar que pidió
     # permisos con la clave de otro administrador), los ajustes de usuario van a parar a esa otra cuenta.
+    # Las limpiezas automáticas también la usan para llegar a las carpetas de esa sesión.
+    $al = $Script:Hw.Alertas
     try {
         $yo = ([Security.Principal.WindowsIdentity]::GetCurrent()).User.Value
         $duenios = [System.Collections.ArrayList]::new()
@@ -6871,6 +6983,22 @@ function Detectar-Extras {
             [void]$al.Insert(0, @{ N = 'AVISO'; T = ('Chauri Tune se abrió con la cuenta "{0}", pero la sesión abierta es de "{1}". Los ajustes de usuario (interfaz, mouse, teclado, Explorador, privacidad de la cuenta) se van a aplicar a "{0}", no a "{1}". Los de todo el equipo (servicios, energía, red) funcionan igual. Para que valgan en tu cuenta, dale permisos de administrador un rato y abrí Chauri Tune desde ella.' -f $nomYo, $nomSesion) })
         }
     } catch { }
+}
+
+function Detectar-Extras {
+    $info = $Script:Hw.Info
+    $al = $Script:Hw.Alertas
+    $ram = Revisar-Ram
+    if ($ram -and $ram.Texto) { [void]$al.Add(@{ N = 'INFO'; T = ($ram.Texto + ' Suele andar bien, pero si los juegos se cierran solos o hay pantallazos azules, lo primero es volver la RAM a lo garantizado' + $(if ($ram.Oficial) { (' ({0} MT/s)' -f $ram.Oficial) } else { '' }) + ' y probar.') }) }
+    $Script:Hw.Vpn = @(Detectar-Vpn)
+    if ($Script:Hw.Vpn.Count -gt 0) {
+        [void]$info.Add(@{ E = 'VPN instalada'; V = (($Script:Hw.Vpn | Select-Object -First 3) -join ', ') })
+        [void]$al.Add(@{ N = 'INFO'; T = 'Tenés una VPN instalada: no se recomiendan los ajustes que cambian el DNS o la resolución de nombres en la red (DNS de Cloudflare o Google, DNS cifrado, LLMNR), porque pueden cortar la VPN o el acceso a servidores de tu trabajo (SQL, sistemas de gestión, carpetas).' })
+    }
+    Detectar-Almacenamiento
+    Detectar-Avanzado
+
+    Detectar-Sesion
 
     try {
         # Filtrar por el ApplicationID de Windows evita recorrer todos los productos de licencia (mucho más rápido).
@@ -6882,7 +7010,8 @@ function Detectar-Extras {
             if ($Script:LicAsync.IsCompleted) { try { $estLic = @($Script:LicPs.EndInvoke($Script:LicAsync)) | Select-Object -First 1 } catch { } }
             try { $Script:LicPs.Dispose() } catch { }
             $Script:LicPs = $null
-        } else {
+        } elseif (-not $Script:SinVentana) {
+            # Sin ventana (tareas, línea de comandos) no se muestra: se saltea porque tarda varios segundos.
             $lic = @(Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL") | Select-Object -First 1
             if ($lic) { $estLic = [int]$lic.LicenseStatus }
         }
@@ -9591,6 +9720,12 @@ function Detectar-Avanzado {
     $xp = Leer-Previo 'PnpDevice'
     if ($xp) { $pnp = @($xp.R) }
     else { try { $pnp = @(Get-PnpDevice -PresentOnly -ErrorAction Stop) } catch { $pnp = @() } }
+    # Los USB conectados quedan anotados para la revisión del estado (ajuste de energía de los puertos USB)
+    if ($pnp.Count -gt 0) {
+        $u = @{}
+        foreach ($d in $pnp) { $i = [string]$d.InstanceId; if ($i -like 'USB\*') { $u[$i.ToUpper()] = $true } }
+        if ($u.Count -gt 0) { $Script:UsbConectados = $u; $Script:UsbConectadosEn = Get-Date }
+    }
     try {
         $pares = @(
             @{ Clase = 'Bluetooth'; Svc = 'bthserv'; T = 'Bluetooth' },
@@ -10240,6 +10375,7 @@ function Evaluar-Estados {
             }
         }
     }
+    $swUiEv = [Diagnostics.Stopwatch]::StartNew()
     foreach ($a in $Script:Ajustes) {
         $e = 'desconocido'
         $fal = @()
@@ -10248,8 +10384,12 @@ function Evaluar-Estados {
         $Script:FaltanAj[$a.Id] = $fal
         if ($e -eq 'si') { $nSi++ } elseif ($e -eq 'parcial') { $nPar++ }
         $nEv++
-        if ($nEv % 10 -eq 0) { try { $Script:Ctl.TxtEstadoMiPc.Text = ('Revisando tu Windows: {0} de {1} optimizaciones...' -f $nEv, $Script:Ajustes.Count) } catch { } }
-        if ($nEv % 3 -eq 0) { Actualizar-UI }
+        # La ventana se refresca unas 8 veces por segundo (antes cada 3 ajustes: refrescar también lleva su tiempo)
+        if ($swUiEv.ElapsedMilliseconds -ge 120) {
+            try { $Script:Ctl.TxtEstadoMiPc.Text = ('Revisando tu Windows: {0} de {1} optimizaciones...' -f $nEv, $Script:Ajustes.Count) } catch { }
+            Actualizar-UI
+            $swUiEv.Restart()
+        }
     }
     foreach ($v in @($Script:YaParalelo.Values)) { try { if (-not $v.Async.IsCompleted) { [void]$v.Ps.BeginStop($null, $null) } else { $v.Ps.Dispose() } } catch { } }
     $Script:YaParalelo = @{}
@@ -11592,9 +11732,16 @@ $mask = [long]0
 if ($n -ge 2 -and $n -lt 64) { $mask = ([long]1 -shl $n) - 2 } elseif ($n -eq 64) { $mask = [long]-2 }
 $vistos = @{}
 $planPrevio = $null
+# Nombres a buscar en un conjunto (sin distinguir mayúsculas): se recorre la lista de procesos de .NET directamente,
+# sin los objetos de Get-Process, y cada tanto se devuelve a Windows la memoria que no se usa.
+$buscar = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+foreach ($x in $exes) { [void]$buscar.Add([string]$x) }
+$vueltas = 0
 L ('Vigía iniciado: ' + $exes.Count + ' juegos.')
 while ($true) {
-    $act = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $exes -contains $_.ProcessName.ToLower() })
+    $act = New-Object 'System.Collections.Generic.List[System.Diagnostics.Process]'
+    foreach ($p in [System.Diagnostics.Process]::GetProcesses()) { if ($buscar.Contains($p.ProcessName)) { $act.Add($p) } else { $p.Dispose() } }
+    if (($vueltas++ % 75) -eq 1) { try { [GC]::Collect(); $yo = [System.Diagnostics.Process]::GetCurrentProcess(); $yo.MaxWorkingSet = $yo.MaxWorkingSet; $yo.Dispose() } catch { } }
     foreach ($p in $act) {
         if ($vistos.ContainsKey($p.Id)) { continue }
         $vistos[$p.Id] = $p.ProcessName
@@ -11668,8 +11815,9 @@ function Instalar-Vigia {
         Proteger-Carpeta
         $acc = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}"' -f $ruta)
         $trig = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+        $trig.Delay = 'PT45S'   # unos segundos después de iniciar sesión, para no sumarse al arranque
         $prin = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Highest
-        $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+        $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority 7
         try { Stop-ScheduledTask -TaskPath $Script:CarpetaTareas -TaskName $Script:TareaVigia -ErrorAction SilentlyContinue } catch { }
         Register-ScheduledTask -TaskPath $Script:CarpetaTareas -TaskName $Script:TareaVigia -Action $acc -Trigger $trig -Principal $prin -Settings $set -Force | Out-Null
         Start-ScheduledTask -TaskPath $Script:CarpetaTareas -TaskName $Script:TareaVigia
@@ -11728,10 +11876,45 @@ function Plan-Gaming {
     return $null
 }
 
+# Modo juego y limpieza automáticos revisan cada 5 segundos si hay un juego abierto. La lista de juegos se arma
+# como mucho cada 30 segundos y los procesos se leen con una función de Windows (sin crear cientos de objetos):
+# los dos comparten la misma lectura si coinciden.
+$Script:ExesCache = $null
+$Script:ExesCacheEn = [datetime]::MinValue
+$Script:JuegoAbiertoEn = [datetime]::MinValue
+$Script:JuegoAbiertoRes = $null
+function Exes-JuegosCache {
+    if ($null -eq $Script:ExesCache -or ((Get-Date) - $Script:ExesCacheEn).TotalSeconds -ge 30) {
+        $Script:ExesCache = [string[]]@(Lista-ExesJuegos)
+        $Script:ExesCacheEn = Get-Date
+    }
+    return , $Script:ExesCache
+}
+function Buscar-JuegoAbierto {
+    # Devuelve @{ Nombre; Id } del primer juego abierto, o $null
+    if (((Get-Date) - $Script:JuegoAbiertoEn).TotalSeconds -lt 2) { return $Script:JuegoAbiertoRes }
+    $exes = Exes-JuegosCache
+    $res = $null
+    if ($exes.Count -gt 0) {
+        try {
+            Asegurar-Recursos
+            $h = [Nativo.Recursos]::BuscarProceso($exes)
+            if ($h) { $p = $h -split '\|'; $res = @{ Nombre = $p[0]; Id = [int]$p[1] } }
+        } catch {
+            $g = Get-Process -ErrorAction SilentlyContinue | Where-Object { $exes -contains $_.ProcessName.ToLower() } | Select-Object -First 1
+            if ($g) { $res = @{ Nombre = $g.ProcessName; Id = $g.Id } }
+        }
+    }
+    $Script:JuegoAbiertoEn = Get-Date
+    $Script:JuegoAbiertoRes = $res
+    return $res
+}
 function Tick-Auto {
-    $exes = @(Lista-ExesJuegos)
     $proc = $null
-    if ($exes.Count -gt 0) { $proc = Get-Process -ErrorAction SilentlyContinue | Where-Object { $exes -contains $_.ProcessName.ToLower() } | Select-Object -First 1 }
+    $ja = Buscar-JuegoAbierto
+    # Solo cuando hay un juego (o justo empieza) se pide el proceso completo, para cambiarle la prioridad
+    if ($ja -and -not $Script:AutoJuego) { $proc = Get-Process -Id $ja.Id -ErrorAction SilentlyContinue }
+    elseif ($ja) { $proc = @{ ProcessName = $ja.Nombre } }
     if ($proc -and -not $Script:AutoJuego) {
         $Script:AutoJuego = $proc.ProcessName
         $Script:InicioJuego = Get-Date
@@ -13436,13 +13619,8 @@ function Fijar-TemaWindows {
     if (-not (Test-Path $k)) { New-Item -Path $k -Force | Out-Null }
     Set-ItemProperty -Path $k -Name 'AppsUseLightTheme' -Value $v -Type DWord
     Set-ItemProperty -Path $k -Name 'SystemUsesLightTheme' -Value $v -Type DWord
-    try {
-        if (-not ('Nativo.Aviso' -as [type])) {
-            Add-Type -Namespace Nativo -Name Aviso -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr h, uint m, UIntPtr w, string l, uint f, uint t, out UIntPtr r);'
-        }
-        $r = [UIntPtr]::Zero
-        [void][Nativo.Aviso]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'ImmersiveColorSet', 2, 3000, [ref]$r)
-    } catch { }
+    # Avisa a las ventanas abiertas que cambió el tema, con la parte en C# ya compilada (no se llama al compilador).
+    try { Cargar-CodigoNativo; [Nativo.Spi]::AvisarCambio('ImmersiveColorSet') } catch { }
     Registrar ('Tema de Windows: {0}.' -f $(if ($Claro) { 'claro' } else { 'oscuro' })) 'OK'
 }
 
@@ -13589,14 +13767,16 @@ function Prueba-Velocidad {
 # =====================================================================
 $Script:CarpetaTareas = '\OptimizadorChauri\'
 $Script:TareasProg = @(
-    @{ Id = 'limpieza'; Cb = 'ChkProgLimpieza'; N = 'Limpieza de temporales'; Disp = 'semanal' },
-    @{ Id = 'salud'; Cb = 'ChkProgSalud'; N = 'Chequeo de salud'; Disp = 'semanal' },
-    @{ Id = 'actualizar'; Cb = 'ChkProgActualizar'; N = 'Actualizar todo'; Disp = 'semanal' },
-    @{ Id = 'revision'; Cb = 'ChkProgRevision'; N = 'Revisar optimizaciones perdidas'; Disp = 'inicio' },
-    @{ Id = 'mensual'; Cb = 'ChkProgMensual'; N = 'Revisión mensual'; Disp = 'mensual' },
-    @{ Id = 'punto'; Cb = 'ChkProgPunto'; N = 'Punto de restauración semanal'; Disp = 'semanal' },
-    @{ Id = 'disco'; Cb = 'ChkProgDisco'; N = 'Aviso de disco casi lleno'; Disp = 'inicio' },
-    @{ Id = 'limpiezaprof'; Cb = 'ChkProgLimpiezaProf'; N = 'Limpieza profunda mensual'; Disp = 'mensual' },
+    # Los domingos van escalonadas (punto de restauración primero, después limpieza, salud y actualizaciones) para que
+    # nunca corran a la vez; las de inicio de sesión esperan un poco para no sumarse al arranque de Windows.
+    @{ Id = 'limpieza'; Cb = 'ChkProgLimpieza'; N = 'Limpieza de temporales'; Disp = 'semanal'; Hora = '12:00' },
+    @{ Id = 'salud'; Cb = 'ChkProgSalud'; N = 'Chequeo de salud'; Disp = 'semanal'; Hora = '12:10' },
+    @{ Id = 'actualizar'; Cb = 'ChkProgActualizar'; N = 'Actualizar todo'; Disp = 'semanal'; Hora = '12:20' },
+    @{ Id = 'revision'; Cb = 'ChkProgRevision'; N = 'Revisar optimizaciones perdidas'; Disp = 'inicio'; Retraso = 'PT60S' },
+    @{ Id = 'mensual'; Cb = 'ChkProgMensual'; N = 'Revisión mensual'; Disp = 'mensual'; Hora = '12:50' },
+    @{ Id = 'punto'; Cb = 'ChkProgPunto'; N = 'Punto de restauración semanal'; Disp = 'semanal'; Hora = '11:45' },
+    @{ Id = 'disco'; Cb = 'ChkProgDisco'; N = 'Aviso de disco casi lleno'; Disp = 'inicio'; Retraso = 'PT75S' },
+    @{ Id = 'limpiezaprof'; Cb = 'ChkProgLimpiezaProf'; N = 'Limpieza profunda mensual'; Disp = 'mensual'; Hora = '12:35' },
     @{ Id = 'tema-claro'; Cb = 'ChkProgTema'; N = 'Tema claro de día'; Disp = 'diaria'; Hora = '08:00' },
     @{ Id = 'tema-oscuro'; Cb = 'ChkProgTema'; N = 'Tema oscuro de noche'; Disp = 'diaria'; Hora = '20:00' }
 )
@@ -13605,15 +13785,31 @@ $Script:TareasProg = @(
 # Lista de tareas de la carpeta de Chauri Tune leída al arrancar. Solo sirve para confirmar rápido que una
 # tarea existe durante la apertura; si no aparece, se pregunta de nuevo a Windows (nunca se da por borrada sin preguntar).
 $Script:TareasArranque = $null
+$Script:TareasDisparos = 0   # 1 = las tareas ya se pasaron a los horarios escalonados de la 8.0
 function Tarea-Existe {
     param([string]$Nombre)
-    if ($Script:TareasArranque -and $Script:TareasArranque.ContainsKey($Nombre)) { return $true }
+    # Durante el arranque se usa la lista de tareas leída una sola vez (cada consulta a Windows tarda medio segundo).
+    if ($null -ne $Script:TareasArranque) {
+        if ($Script:TareasArranque.ContainsKey($Nombre)) { return $true }
+        if ($Script:TareasOk) { return $false }
+    }
     return [bool](Get-ScheduledTask -TaskPath $Script:CarpetaTareas -TaskName $Nombre -ErrorAction SilentlyContinue)
 }
 function Tareas-Carpeta {
+    # $Script:TareasOk queda en $true solo si la lista se pudo leer bien (así "no está en la lista" quiere decir
+    # que de verdad no existe, y no que Windows no respondió).
     $h = @{}
-    $x = Leer-Previo 'TareasCarpeta' -IgnorarErrores -PermitirVacio
-    $l = if ($x) { @($x.R) } else { @(Get-ScheduledTask -TaskPath $Script:CarpetaTareas -ErrorAction SilentlyContinue) }
+    $Script:TareasOk = $false
+    $x = Leer-Previo 'TareasCarpeta' -PermitirVacio
+    if ($x) { $l = @($x.R); $Script:TareasOk = $true }
+    else {
+        try { $l = @(Get-ScheduledTask -TaskPath $Script:CarpetaTareas -ErrorAction Stop); $Script:TareasOk = $true }
+        catch {
+            # "No hay tareas en esa carpeta" también llega como error: eso es una lista vacía válida
+            if ([string]$_.Exception.Message -match 'No MSFT_ScheduledTask|No se encontr|not found|0x80070002') { $Script:TareasOk = $true }
+            $l = @()
+        }
+    }
     foreach ($t in $l) { if ($t -and $t.TaskName) { $h[[string]$t.TaskName] = $t } }
     return $h
 }
@@ -13624,6 +13820,53 @@ function Cargar-Programadas {
     foreach ($t in $Script:TareasProg) {
         $Script:Ctl[$t.Cb].IsChecked = [bool]$Tareas.ContainsKey([string]$t.N)
     }
+}
+
+function Disparador-Tarea {
+    param($T)
+    if ($T.Disp -eq 'inicio') {
+        $tr = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+        if ($T.Retraso) { $tr.Delay = [string]$T.Retraso }
+        return $tr
+    }
+    if ($T.Disp -eq 'mensual') { return (New-ScheduledTaskTrigger -Weekly -WeeksInterval 4 -DaysOfWeek Sunday -At ([string]$T.Hora)) }
+    if ($T.Disp -eq 'diaria') { return (New-ScheduledTaskTrigger -Daily -At ([string]$T.Hora)) }
+    return (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At ([string]$T.Hora))
+}
+
+function Actualizar-DisparosTareas {
+    # Una sola vez por equipo: las tareas que creó una versión anterior pasan a los horarios escalonados y a esperar
+    # un poco después de iniciar sesión. Solo se cambia cuándo arrancan; lo que hacen y con qué permisos queda igual.
+    param($Tareas)
+    if ($Script:Simulacion -or [int]$Script:TareasDisparos -ge 1) { return }
+    if ($null -eq $Tareas -or $Tareas.Count -eq 0) { $Script:TareasDisparos = 1; return }
+    # Retraso al iniciar sesión de las tareas de fondo que no son de la lista de arriba (el mismo que usan al crearse).
+    $fondo = @{ ([string]$Script:TareaVigiaMem) = 'PT40S'; ([string]$Script:TareaVigia) = 'PT45S'; ([string]$Script:TareaBateria) = 'PT90S' }
+    $cambiadas = 0
+    try {
+        foreach ($tx in @(Get-ScheduledTask -TaskPath $Script:CarpetaTareas -ErrorAction Stop)) {
+            try {
+                $n = [string]$tx.TaskName
+                $tr = @($tx.Triggers)[0]
+                if (-not $tr) { continue }
+                $def = $Script:TareasProg | Where-Object { $_.N -eq $n } | Select-Object -First 1
+                $nuevo = $null
+                if ($def -and $def.Disp -ne 'diaria') {
+                    if ($def.Disp -eq 'inicio') { if ([string]$tr.Delay -ne [string]$def.Retraso) { $tr.Delay = [string]$def.Retraso; $nuevo = $tr } }
+                    elseif ($tr.StartBoundary -and ([datetime]$tr.StartBoundary).ToString('HH:mm') -ne [string]$def.Hora) { $nuevo = Disparador-Tarea $def }
+                } elseif ($fondo.ContainsKey($n)) {
+                    if ([string]$tr.Delay -ne $fondo[$n]) { $tr.Delay = $fondo[$n]; $nuevo = $tr }
+                }
+                if ($nuevo) {
+                    Set-ScheduledTask -TaskPath $Script:CarpetaTareas -TaskName $n -Trigger $nuevo -ErrorAction Stop | Out-Null
+                    $cambiadas++
+                }
+            } catch { Registrar ('No se pudo ajustar el horario de la tarea "{0}": {1}' -f $n, $_.Exception.Message) 'AVISO' }
+        }
+    } catch { }
+    $Script:TareasDisparos = 1
+    if ($cambiadas -gt 0) { Registrar ('Tareas automáticas: {0} pasaron a horarios escalonados para no arrancar todas juntas.' -f $cambiadas) 'INFO' }
+    Guardar-Config
 }
 
 function Guardar-Programadas {
@@ -13640,12 +13883,10 @@ function Guardar-Programadas {
             try {
                 $rutaSegura = Copiar-ScriptSeguro
                 $acc = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File "{0}" -Relanzado -Tarea {1}' -f $rutaSegura, $t.Id)
-                if ($t.Disp -eq 'inicio') { $trig = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME }
-                elseif ($t.Disp -eq 'mensual') { $trig = New-ScheduledTaskTrigger -Weekly -WeeksInterval 4 -DaysOfWeek Sunday -At '12:30' }
-                elseif ($t.Disp -eq 'diaria') { $trig = New-ScheduledTaskTrigger -Daily -At ([string]$t.Hora) }
-                else { $trig = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At '12:00' }
+                $trig = Disparador-Tarea $t
                 $pri = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Highest
-                $set = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 3)
+                # Prioridad baja (7): son de mantenimiento y no deben competir con lo que estés usando.
+                $set = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 3) -Priority 7
                 Register-ScheduledTask -TaskPath $Script:CarpetaTareas -TaskName $t.N -Action $acc -Trigger $trig -Principal $pri -Settings $set -Force | Out-Null
                 Registrar ('Tarea automática creada: {0}' -f $t.N) 'OK'
             } catch { Registrar ('No se pudo crear la tarea {0}: {1}' -f $t.N, $_.Exception.Message) 'ERROR' }
@@ -13655,6 +13896,7 @@ function Guardar-Programadas {
             catch { Registrar ('No se pudo quitar la tarea {0}: {1}' -f $t.N, $_.Exception.Message) 'ERROR' }
         }
     }
+    if (-not $Script:Simulacion) { Quitar-CarpetaTareasVacia }
     if (-not $Script:Simulacion) { Registrar ('Las tareas usan una copia protegida del script: {0} (solo los administradores pueden modificarla). Se actualiza sola cada vez que abrís una versión nueva de Chauri Tune.' -f $rutaSegura) 'INFO' }
 }
 
@@ -13807,7 +14049,34 @@ function Activar-Cuidado {
 # =====================================================================
 $Script:Bandeja = $null
 $Script:Saliendo = $false
+$Script:TipBandejaEn = [datetime]::MinValue
 
+# Junto al reloj la ventana no se dibuja: unos segundos después de esconderla se le devuelve a Windows la memoria que
+# no usa (la ventana armada sigue ahí y vuelve a abrir al instante; lo que haga falta se recarga solo).
+function Pedido-Mostrar {
+    Mostrar-Ventana
+    $fl = Join-Path $Script:Dir 'ver-perdidas.flag'
+    if (Test-Path -LiteralPath $fl) { Remove-Item -LiteralPath $fl -Force -ErrorAction SilentlyContinue; Revision-Perdidas; Detalle-Perdidas }
+}
+function Programar-Compactar {
+    try {
+        if (-not $Script:TimerCompactar) {
+            $t = New-Object System.Windows.Threading.DispatcherTimer
+            $t.Interval = [TimeSpan]::FromSeconds(3)
+            $t.Add_Tick({ param($s, $e) $s.Stop(); if (-not $Script:Ventana.IsVisible) { Compactar-Memoria } })
+            $Script:TimerCompactar = $t
+        }
+        $Script:TimerCompactar.Stop(); $Script:TimerCompactar.Start()
+    } catch { }
+}
+function Compactar-Memoria {
+    try {
+        $Script:CacheNorm = @{}
+        $Script:GlosarioCache = @{}
+        Asegurar-Recursos
+        [Nativo.Recursos]::Compactar()
+    } catch { }
+}
 function Mostrar-Ventana {
     if ($Script:EstadoPendiente) {
         # Primera vez que se muestra después de abrirse junto al reloj al iniciar Windows
@@ -13955,7 +14224,8 @@ function Crear-Bandeja {
     $ni.Add_DoubleClick({ try { if ($Script:FlyoutBandeja) { $Script:FlyoutBandeja.Close() } } catch { }; Mostrar-Ventana })
     $ni.Add_BalloonTipClicked({ Ejecutar-AccionGlobo })
     # Al pasar el mouse: memoria libre (el texto de la bandeja admite hasta 63 caracteres).
-    $ni.Add_MouseMove({ try { Asegurar-Recursos; $m = [Nativo.Recursos]::Memoria(); $Script:Bandeja.Text = ('Chauri Tune · memoria lista para usar: {0}' -f (Texto-Bytes $m[1])) } catch { } })
+    # Se actualiza al pasar el mouse, como mucho cada 3 segundos (el ícono no tiene ningún temporizador propio)
+    $ni.Add_MouseMove({ try { if (((Get-Date) - $Script:TipBandejaEn).TotalSeconds -lt 3) { return }; $Script:TipBandejaEn = Get-Date; Asegurar-Recursos; $m = [Nativo.Recursos]::Memoria(); $Script:Bandeja.Text = ('Chauri Tune · memoria lista para usar: {0}' -f (Texto-Bytes $m[1])) } catch { } })
     $ni.Visible = $true
     $Script:Bandeja = $ni
     Pintar-MenuBandeja
@@ -14211,7 +14481,7 @@ function Activar-InicioWindows {
         $pri = New-ScheduledTaskPrincipal -UserId $yo -LogonType Interactive -RunLevel Highest
         $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority 7
         Register-ScheduledTask -TaskPath $Script:CarpetaTareas -TaskName $Script:TareaInicioWin -Action $acc -Trigger $trig -Principal $pri -Settings $set -Description 'Abre Chauri Tune junto al reloj al iniciar sesión (sin ventana y sin el cartel de permisos). La crea Chauri Tune (Configuración) y se quita desde ahí.' -Force | Out-Null
-        Registrar 'Listo: al iniciar sesión, Chauri Tune se abre solo junto al reloj (medio minuto después, sin ventana). Usa unos 80 MB de memoria y casi nada de procesador.' 'OK'
+        Registrar 'Listo: al iniciar sesión, Chauri Tune se abre solo junto al reloj (medio minuto después, sin ventana). Usa unos 100 MB de memoria y casi nada de procesador.' 'OK'
         return $true
     } catch {
         Registrar ('No se pudo crear la tarea para abrir al iniciar Windows: {0}' -f $_.Exception.Message) 'ERROR'
@@ -14382,19 +14652,39 @@ function Poblar-MenuHz {
 $Script:AutoHzBateria = $false   # se lee de config.json al abrir
 $Script:HzAntesBateria = $null
 function Iniciar-AutoHz {
-    if (-not $Script:AutoHzBateria) { if ($Script:AutoHzTimer) { $Script:AutoHzTimer.Stop() }; return }
-    if (-not $Script:AutoHzTimer) {
-        $t = New-Object System.Windows.Threading.DispatcherTimer
-        $t.Interval = [TimeSpan]::FromSeconds(5)
-        $t.Add_Tick({ try { Tick-AutoHz } catch { } })
-        $Script:AutoHzTimer = $t
+    if (-not $Script:AutoHzBateria) {
+        if ($Script:AutoHzTimer) { $Script:AutoHzTimer.Stop() }
+        try { [Nativo.Avisos]::DejarEnergia() } catch { }
+        return
     }
-    $Script:AutoHzTimer.Start()
+    # Windows avisa al enchufar o desenchufar el cargador: así no se revisa nada mientras tanto (0 % de procesador).
+    $conEvento = $false
+    try {
+        Asegurar-Recursos
+        if ([Nativo.Avisos]::Preparar()) {
+            if (-not $Script:AutoHzEvento) { [Nativo.Avisos]::add_Energia({ try { Tick-AutoHz } catch { } }); $Script:AutoHzEvento = $true }
+            $conEvento = [Nativo.Avisos]::EscucharEnergia()
+        }
+    } catch { $conEvento = $false }
+    if ($conEvento) {
+        if ($Script:AutoHzTimer) { $Script:AutoHzTimer.Stop() }
+    } else {
+        if (-not $Script:AutoHzTimer) {
+            $t = New-Object System.Windows.Threading.DispatcherTimer
+            $t.Interval = [TimeSpan]::FromSeconds(5)
+            $t.Add_Tick({ try { Tick-AutoHz } catch { } })
+            $Script:AutoHzTimer = $t
+        }
+        $Script:AutoHzTimer.Start()
+    }
+    try { Tick-AutoHz } catch { }
 }
 function Tick-AutoHz {
     if (-not $Script:AutoHzBateria -or $Script:Simulacion) { return }
     Add-Type -AssemblyName System.Windows.Forms
     $bat = ([System.Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus -eq [System.Windows.Forms.PowerLineStatus]::Offline)
+    # Sin cambios desde la última vez (con cargador y nada que volver, o sin cargador y ya bajado): no hay nada que hacer
+    if ((-not $bat -and -not $Script:HzAntesBateria) -or ($bat -and $Script:HzAntesBateria)) { return }
     $pa = @(Leer-Pantallas)[0]
     if (-not $pa) { return }
     if ($bat -and -not $Script:HzAntesBateria -and $pa.Hz -gt 60 -and ($pa.Lista -contains 60)) {
@@ -14772,10 +15062,14 @@ function Valores-UsbEnergia {
     $res = [System.Collections.ArrayList]::new()
     $conectados = $null
     if ($SoloConectados) {
-        try {
-            $conectados = @{}
-            foreach ($d in @(Get-CimInstance Win32_PnPEntity -Filter "DeviceID LIKE 'USB%'" -OperationTimeoutSec 15 -ErrorAction Stop)) { $conectados[([string]$d.DeviceID).ToUpper()] = $true }
-        } catch { $conectados = $null }
+        # Al arrancar ya se leyeron los dispositivos conectados (sirve por 2 minutos); si no, se consulta a Windows.
+        if ($Script:UsbConectados -and ((Get-Date) - $Script:UsbConectadosEn).TotalMinutes -lt 2) { $conectados = $Script:UsbConectados }
+        else {
+            try {
+                $conectados = @{}
+                foreach ($d in @(Get-CimInstance Win32_PnPEntity -Filter "DeviceID LIKE 'USB%'" -OperationTimeoutSec 15 -ErrorAction Stop)) { $conectados[([string]$d.DeviceID).ToUpper()] = $true }
+            } catch { $conectados = $null }
+        }
     }
     $base = 'SYSTEM\CurrentControlSet\Enum\USB'
     $k = $null
@@ -15462,8 +15756,9 @@ function Activar-MemTarea {
         $ruta = Copiar-ScriptSeguro
         $acc = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File "{0}" -Relanzado -VigilarMemoria' -f $ruta)
         $tri = New-ScheduledTaskTrigger -AtLogOn -User $yo
+        $tri.Delay = 'PT40S'   # escalonada con las demás tareas de inicio de sesión
         $pri = New-ScheduledTaskPrincipal -UserId $yo -LogonType Interactive -RunLevel Highest
-        $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+        $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority 7
         $Script:MemTarea = $true
         Guardar-Config
         Register-ScheduledTask -TaskPath $Script:CarpetaTareas -TaskName $Script:TareaVigiaMem -Action $acc -Trigger $tri -Principal $pri -Settings $set -Description 'Vacía la memoria en espera mientras jugás, si la memoria libre está baja (como ISLC). La crea Chauri Tune (pestaña Monitor) y se quita desde ahí.' -Force | Out-Null
@@ -15499,14 +15794,21 @@ function Revisar-MemTarea {
         return
     }
     if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'Iniciar-ChauriTune.bat')) { try { [void](Copiar-ScriptSeguro) } catch { } }
-    Guardar-Config   # actualiza la lista de juegos que vigila
+    # Actualiza la lista de juegos que vigila, pero un rato después de abrir: armarla revisa las carpetas de los
+    # juegos y frenaba el arranque más de medio segundo.
+    try {
+        $t = New-Object System.Windows.Threading.DispatcherTimer
+        $t.Interval = [TimeSpan]::FromSeconds(20)
+        $t.Add_Tick({ param($s, $e) $s.Stop(); try { if (-not $Script:Ocupado) { Guardar-Config } } catch { } })
+        $t.Start()
+    } catch { Guardar-Config }
 }
 
 function Tick-MemAuto {
     if (((Get-Date) - $Script:MemAutoUltima).TotalSeconds -lt 60) { return }
     $juego = $null
-    $exes = @(Lista-ExesJuegos)
-    if ($exes.Count -gt 0) { $juego = Get-Process -ErrorAction SilentlyContinue | Where-Object { $exes -contains $_.ProcessName.ToLower() } | Select-Object -First 1 }
+    $ja = Buscar-JuegoAbierto
+    if ($ja) { $juego = @{ ProcessName = $ja.Nombre } }
     if (-not $juego -and -not $Script:MemSinJuego) { return }
     $m = [Nativo.Recursos]::Memoria()
     if ($m[5] -ne 1) { return }
@@ -15637,8 +15939,9 @@ function Activar-BatTarea {
         $ruta = Copiar-ScriptSeguro
         $acc = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File "{0}" -Relanzado -VigilarBateria' -f $ruta)
         $tri = New-ScheduledTaskTrigger -AtLogOn -User $yo
+        $tri.Delay = 'PT90S'   # la batería no apura: arranca último
         $pri = New-ScheduledTaskPrincipal -UserId $yo -LogonType Interactive -RunLevel Highest
-        $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+        $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority 7
         $Script:BatTarea = $true
         Guardar-Config
         Register-ScheduledTask -TaskPath $Script:CarpetaTareas -TaskName $Script:TareaBateria -Action $acc -Trigger $tri -Principal $pri -Settings $set -Description 'Avisa cuando un dispositivo Bluetooth (mouse, teclado, auriculares) tiene la batería baja. La crea Chauri Tune (pestaña Monitor) y se quita desde ahí.' -Force | Out-Null
@@ -16357,6 +16660,18 @@ Riesgo: una BIOS mal flasheada puede dejar la placa inutilizable. Si no te sent�
 '@ }
 )
 
+function Quitar-CarpetaTareasVacia {
+    # Sin tareas adentro, la carpeta de Chauri Tune en el Programador de tareas también se borra (no queda rastro).
+    try {
+        $sv = New-Object -ComObject Schedule.Service
+        $sv.Connect()
+        $raiz = $sv.GetFolder('\')
+        $cf = $null
+        try { $cf = $sv.GetFolder('\OptimizadorChauri') } catch { return }
+        if ($cf.GetTasks(1).Count -eq 0 -and $cf.GetFolders(0).Count -eq 0) { $raiz.DeleteFolder('OptimizadorChauri', 0) }
+    } catch { }
+}
+
 # =====================================================================
 #  MODO RESCATE: deshacer todo sin abrir la ventana
 #  (se usa con Rescate-ChauriTune.bat si la ventana no abre)
@@ -16410,6 +16725,7 @@ if ($DeshacerTodo) {
             Write-Host ('Tarea automática quitada: {0}' -f $t.TaskName) -ForegroundColor Green
         }
     } catch { }
+    Quitar-CarpetaTareasVacia
     Write-Host 'Las apps quitadas y la limpieza de archivos no se deshacen (las apps se reinstalan desde la Microsoft Store).'
     Write-Host 'Si algo sigue mal, ejecutá rstrui.exe (Restaurar sistema) y elegí el punto creado por Chauri Tune.'
     Read-Host 'Presioná Enter para salir' | Out-Null
@@ -16417,19 +16733,27 @@ if ($DeshacerTodo) {
 }
 
 # Si ya hay tareas automáticas, mantener la copia protegida del script al día con esta versión.
-if (-not $Tarea) {
+function Migrar-Tareas55 {
+    # Tareas creadas por la versión 5.5, que ejecutan el script desde su ubicación original: se pasan a la copia protegida.
+    # Se revisa con la lista que ya se leyó en paralelo al arrancar; solo si alguna apunta al archivo original se piden
+    # los detalles completos (así no se carga el módulo de tareas antes de mostrar la ventana).
+    param($Tareas)
     try {
-        $tareasExist = @(Get-ScheduledTask -TaskPath $Script:CarpetaTareas -ErrorAction SilentlyContinue)
-        if ($tareasExist.Count -gt 0) {
-            $seg = Copiar-ScriptSeguro
-            # Tareas creadas por la versión 5.5, que ejecutan el script desde su ubicación original: se pasan a la copia protegida.
-            foreach ($tx in $tareasExist) {
-                foreach ($ax in @($tx.Actions)) {
-                    $arg = [string]$ax.Arguments
-                    if ($arg -match '-Tarea' -and $arg -match '-File "([^"]+)"' -and -not [string]::Equals($Matches[1], $seg, [StringComparison]::OrdinalIgnoreCase)) {
-                        $nueva = New-ScheduledTaskAction -Execute $ax.Execute -Argument $arg.Replace($Matches[1], $seg)
-                        Set-ScheduledTask -TaskPath $tx.TaskPath -TaskName $tx.TaskName -Action $nueva | Out-Null
-                    }
+        if ($null -eq $Tareas -or $Tareas.Count -eq 0) { return }
+        $seg = Copiar-ScriptSeguro
+        $viejas = @($Tareas.Values | Where-Object {
+            $r = $(if ($_.PSObject.Properties['Rutas']) { [string]$_.Rutas } else { (@($_.Actions | ForEach-Object { [string]$_.Arguments }) -join ' | ') })
+            $hay = $false
+            foreach ($arg in ($r -split ' \| ')) { if ($arg -match '-Tarea' -and $arg -match '-File "([^"]+)"' -and -not [string]::Equals($Matches[1], $seg, [StringComparison]::OrdinalIgnoreCase)) { $hay = $true } }
+            $hay
+        })
+        if ($viejas.Count -eq 0) { return }
+        foreach ($tx in @(Get-ScheduledTask -TaskPath $Script:CarpetaTareas -ErrorAction SilentlyContinue)) {
+            foreach ($ax in @($tx.Actions)) {
+                $arg = [string]$ax.Arguments
+                if ($arg -match '-Tarea' -and $arg -match '-File "([^"]+)"' -and -not [string]::Equals($Matches[1], $seg, [StringComparison]::OrdinalIgnoreCase)) {
+                    $nueva = New-ScheduledTaskAction -Execute $ax.Execute -Argument $arg.Replace($Matches[1], $seg)
+                    Set-ScheduledTask -TaskPath $tx.TaskPath -TaskName $tx.TaskName -Action $nueva | Out-Null
                 }
             }
         }
@@ -16443,7 +16767,10 @@ if ($Tarea) {
     $Script:Simulacion = $false
     Cargar-Respaldo
     Cargar-Config
-    try { Detectar-Hardware; Detectar-Extras } catch { }
+    # Solo el chequeo de salud y la revisión de optimizaciones necesitan conocer el equipo; las limpiezas solo
+    # necesitan saber quién tiene la sesión abierta. Las demás (tema, disco, punto, actualizar) arrancan y terminan al toque.
+    if (@('salud', 'revision') -contains $Tarea) { try { Detectar-Hardware; Detectar-Extras } catch { } }
+    elseif (@('limpiezaprof', 'mensual') -contains $Tarea) { try { Detectar-Sesion } catch { } }
     Registrar ('Tarea automática: {0}' -f $Tarea) 'INFO'
     try {
         switch ($Tarea) {
@@ -17952,7 +18279,7 @@ $xaml = @'
                 </ComboBox>
                 <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{DynamicResource BrTextoSuave}">Junto al reloj queda un ícono con accesos rápidos (liberar memoria, modo partida y brillo).</TextBlock>
               </StackPanel>
-              <CheckBox x:Name="ChkInicioWindows" Margin="0,10,0,0" ToolTip="Medio minuto después de iniciar sesión, Chauri Tune se abre solo junto al reloj, sin ventana y sin el cartel de permisos. Usa unos 80 MB de memoria. Así funcionan los avisos, el modo juego automático y el atajo de teclado sin que tengas que abrirlo.">Abrir Chauri Tune junto al reloj al iniciar Windows</CheckBox>
+              <CheckBox x:Name="ChkInicioWindows" Margin="0,10,0,0" ToolTip="Medio minuto después de iniciar sesión, Chauri Tune se abre solo junto al reloj, sin ventana y sin el cartel de permisos. Usa unos 100 MB de memoria. Así funcionan los avisos, el modo juego automático y el atajo de teclado sin que tengas que abrirlo.">Abrir Chauri Tune junto al reloj al iniciar Windows</CheckBox>
               <CheckBox x:Name="ChkAtajo" Margin="0,6,0,0" ToolTip="Mientras Chauri Tune está abierto o junto al reloj, Ctrl + Alt + C abre el panel rápido desde cualquier programa.">Ctrl + Alt + C abre el panel rápido desde cualquier lado</CheckBox>
               <CheckBox x:Name="ChkAvisosJuego" Margin="0,6,0,0" ToolTip="Con el modo juego automático (pestaña Juegos): un aviso corto al empezar a jugar y otro al cerrar el juego con cuánto jugaste.">Avisar al empezar y al terminar de jugar</CheckBox>
               <TextBlock Text="Versión" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
@@ -20021,10 +20348,9 @@ function Revisar-AperturaRapida {
     # La copia protegida que usan todas las tareas (abrir junto al reloj, avisos, memoria) se pone al día con la
     # versión que se acaba de abrir, aunque no esté activado "Abrir sin pedir permiso cada vez".
     if ($d -and (Test-Path -LiteralPath (Join-Path $Script:Dir 'Optimizador.ps1'))) {
-        $antes0 = $(try { (Get-FileHash -LiteralPath (Join-Path $Script:Dir 'Optimizador.ps1') -Algorithm SHA256).Hash } catch { '' })
+        $Script:CopiaActualizada = $false
         try { [void](Copiar-ScriptSeguro) } catch { }
-        $despues0 = $(try { (Get-FileHash -LiteralPath (Join-Path $Script:Dir 'Optimizador.ps1') -Algorithm SHA256).Hash } catch { '' })
-        if ($antes0 -ne $despues0) { Registrar ('Las tareas automáticas y el ícono junto al reloj ahora usan esta versión ({0}).' -f $Script:VersionScript) 'INFO' }
+        if ($Script:CopiaActualizada) { Registrar ('Las tareas automáticas y el ícono junto al reloj ahora usan esta versión ({0}).' -f $Script:VersionScript) 'INFO' }
     }
     if (-not $Script:AperturaRapida) { return }
     if (-not (Tarea-Existe $Script:TareaAbrir)) {
@@ -20034,11 +20360,10 @@ function Revisar-AperturaRapida {
         Registrar 'La tarea para abrir sin permisos ya no existe: el acceso directo vuelve a abrir Chauri Tune pidiendo permiso.' 'AVISO'
         return
     }
-    if ($d) {
-        $antes = $(try { (Get-FileHash -LiteralPath (Join-Path $Script:Dir 'Optimizador.ps1') -Algorithm SHA256).Hash } catch { '' })
+    if ($d -and -not $Script:CopiaVerificada) {
+        $Script:CopiaActualizada = $false
         [void](Copiar-ScriptSeguro)
-        $despues = $(try { (Get-FileHash -LiteralPath (Join-Path $Script:Dir 'Optimizador.ps1') -Algorithm SHA256).Hash } catch { '' })
-        if ($antes -ne $despues) { Registrar ('El acceso directo ahora abre esta versión ({0}).' -f $Script:VersionScript) 'INFO' }
+        if ($Script:CopiaActualizada) { Registrar ('El acceso directo ahora abre esta versión ({0}).' -f $Script:VersionScript) 'INFO' }
     }
 }
 
@@ -21473,6 +21798,16 @@ $Script:Glosario = [ordered]@{
 }
 
 $Script:GlosarioRx = $null
+# ¿Aparece alguna palabra del glosario? Una sola expresión con todos los términos (la lista se arma en Glosario-De).
+function Tiene-Glosario {
+    param([string]$Texto)
+    if (-not $Script:GlosarioUno) {
+        $op = [System.Text.RegularExpressions.RegexOptions]'IgnoreCase, CultureInvariant'
+        $alt = @(foreach ($k in $Script:Glosario.Keys) { ([regex]::Escape(([string]$k).ToLowerInvariant()) -replace '\\ ', '(s|es)?\s') }) -join '|'
+        $Script:GlosarioUno = [regex]::new(('[^\p{L}](?:' + $alt + ')(s|es)?[^\p{L}]'), $op)
+    }
+    return $Script:GlosarioUno.IsMatch(' ' + ([string]$Texto).ToLowerInvariant() + ' ')
+}
 function Glosario-De {
     param([string]$Texto)
     if (-not $Script:GlosarioRx) {
@@ -21831,6 +22166,7 @@ function Construir-Interfaz {
     $panel = $Script:Ctl.PanelAjustes
     $grupoActual = ''
     $Script:RecomAj = @{}
+    $filtroLista = [System.Collections.ArrayList]::new()
     foreach ($a in $Script:Ajustes) { $Script:RecomAj[$a.Id] = Recom-Ajuste $a }
     foreach ($a in $Script:Ajustes) {
         if ($a.Grupo -ne $grupoActual) {
@@ -21920,12 +22256,20 @@ function Construir-Interfaz {
         $dsc.MaxHeight = 32
         $dsc.TextTrimming = [System.Windows.TextTrimming]::WordEllipsis
         $tip = $(if ([string]$a.Desc -and ([string]$a.Desc).Length -gt 150) { [string]$a.Desc } else { '' })
-        $glo = @(Glosario-De ($a.Nombre + ' ' + $a.Desc))
-        if ($glo.Count -gt 0) {
-            $tip = $(if ($tip) { $tip + "`n`n" } else { '' }) + ("Palabras técnicas:`n" + ($glo -join "`n"))
+        if (Tiene-Glosario ($a.Nombre + ' ' + $a.Desc)) {
+            # La lista de palabras explicadas se arma recién cuando se pasa el mouse (así la ventana abre antes)
             $dsc.Cursor = [System.Windows.Input.Cursors]::Help
-        }
-        if ($tip) { $dsc.ToolTip = $tip }
+            $dsc.Tag = @{ Tip = $tip; Texto = ($a.Nombre + ' ' + $a.Desc) }
+            $dsc.ToolTip = $(if ($tip) { $tip } else { ' ' })
+            $dsc.Add_ToolTipOpening({
+                param($s, $e)
+                $d = $s.Tag
+                if (-not $d -or $d.Listo) { return }
+                $d.Listo = $true
+                $glo = @(Glosario-De $d.Texto)
+                if ($glo.Count -gt 0) { $s.ToolTip = $(if ($d.Tip) { $d.Tip + "`n`n" } else { '' }) + ("Palabras técnicas:`n" + ($glo -join "`n")) }
+            })
+        } elseif ($tip) { $dsc.ToolTip = $tip }
         $tipo = Tipo-Cambio $a
         $ica = Nuevo-Icono $null $tipo.G 26
         $ica.ToolTip = $tipo.T
@@ -21961,13 +22305,14 @@ function Construir-Interfaz {
         [void]$cont.Children.Add($ex)
         [void]$Script:Detalles.Add($ex)
         $tarjeta = Nueva-Tarjeta $cont $it.Cb
-        $Script:FiltroAj += @{ Id = $a.Id; Cb = $tarjeta; G = $a.Grupo; Txt = ($a.Nombre + ' ' + $a.Desc + ' ' + $rec.T).ToLower(); Perf = (@('alto', 'medio', 'bajo') -contains [string]$a.Impacto); Rec = (@('si', 'cond') -contains [string]$rec.N) }
+        [void]$filtroLista.Add(@{ Id = $a.Id; Cb = $tarjeta; G = $a.Grupo; Txt = ($a.Nombre + ' ' + $a.Desc + ' ' + $rec.T).ToLower(); Perf = (@('alto', 'medio', 'bajo') -contains [string]$a.Impacto); Rec = (@('si', 'cond') -contains [string]$rec.N) })
         $Script:CbAjustes[$a.Id] = $it.Cb
         $Script:Badges[$a.Id] = $it.Badge
         $Script:FaltaTb[$a.Id] = $it.Falta
         $it.Cb.Add_Click({ Actualizar-Contador -Clic })
         [void]$panel.Children.Add($tarjeta)
     }
+    $Script:FiltroAj = @($Script:FiltroAj) + @($filtroLista)
 
     # --- Pestaña Guías ---
     Agregar-Acciones $Script:Ctl.PanelAcc $Script:Accesos
@@ -22477,6 +22822,7 @@ function Conectar-Eventos {
                 try { Detener-MonitorRecursos } catch { }
                 Crear-Bandeja
                 $Script:Ventana.Hide()
+                Programar-Compactar
                 if (-not $Script:GloboBandejaVisto) {
                     $Script:GloboBandejaVisto = $true
                     try { $Script:AccionGlobo = $null; $Script:Bandeja.ShowBalloonTip(5000, 'Chauri Tune', 'Sigo acá, junto al reloj. Clic: panel rápido. Clic derecho: menú. Doble clic: abrir la ventana.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
@@ -22627,20 +22973,27 @@ try {
 
     Write-Host 'Chauri Tune: iniciando...' -ForegroundColor Cyan
     Marca-Tiempo 'programa cargado'
+    Marca-Detalle 'hasta aca'
     Cargar-Respaldo
+    Marca-Detalle 'respaldo'
     Cargar-Config
     Cargar-Mediciones
+    Marca-Detalle 'config'
     if (-not $JuntoAlReloj) { Mostrar-Splash }
     if ($Script:Splash) { Mostrar-Consola $false }
     Paso-Splash 'Detectando procesador, placa de video, memoria y discos...' 10
+    Marca-Detalle 'splash'
     Detectar-Hardware
     Marca-Tiempo 'hardware'
+    Marca-Detalle 'hardware'
     Paso-Splash 'Revisando BIOS, seguridad, drivers y espacio en disco...' 35
     Detectar-Extras
     Marca-Tiempo 'BIOS y seguridad'
+    Marca-Detalle 'extras'
     Paso-Splash 'Armando la ventana...' 60
 
     $Script:Ventana = Cargar-Ventana
+    Marca-Detalle 'xaml'
     try {
         $wa = [System.Windows.SystemParameters]::WorkArea
         if ($Script:Ventana.Width -gt ($wa.Width * 0.96)) { $Script:Ventana.Width = [Math]::Floor($wa.Width * 0.96) }
@@ -22676,6 +23029,7 @@ try {
         $Script:Ctl[$n] = $Script:Ventana.FindName($n)
         if (-not $Script:Ctl[$n]) { throw ('No se encontró el control de la interfaz: ' + $n) }
     }
+    Marca-Detalle 'controles'
     $Script:TxtLog = $Script:Ctl.TxtLog
     $Script:Ctl.ChkMemAuto.IsChecked = $Script:MemAuto
     $Script:Ctl.ChkMemSinJuego.IsChecked = $Script:MemSinJuego
@@ -22702,12 +23056,19 @@ try {
     # Dos líneas: la frase del programa y los datos de Windows (en una sola línea no entraba al lado de los botones).
     $Script:Ctl.TxtSistema.Text = 'Optimizá Windows al instalarlo y mantenelo rápido día a día' + "`n" + ('{3} {0}  ·  compilación {1}.{2}' -f $Script:VersionWin, $Script:Build, $Script:Revision, $Script:NombreWin)
     $Script:Ctl.TxtSistema.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
+    Marca-Detalle 'config-ui'
     Poner-IconosPestanas
+    Marca-Detalle 'iconos-pestanas'
     Aplicar-Tema $Script:Tema
+    Marca-Detalle 'tema'
     Paso-Splash 'Cargando ajustes, programas y guías...' 72
+    try { $Script:TareasArranque = Tareas-Carpeta } catch { $Script:TareasArranque = $null }
     Construir-MiPc
+    Marca-Detalle 'mipc'
     Construir-Interfaz
+    Marca-Detalle 'tarjetas'
     Conectar-Eventos
+    Marca-Detalle 'eventos'
     Marca-Tiempo 'interfaz'
     # Los juegos se detectan apenas aparece la ventana (ver Add_ContentRendered) y su lista y la guía personalizada
     # se arman al abrir su pestaña: no se ven en la pestaña con la que arranca y así la ventana abre antes.
@@ -22743,17 +23104,20 @@ try {
         } catch { }
     })
     $tarCarpeta = $null
-    try { $tarCarpeta = Tareas-Carpeta; $Script:TareasArranque = $tarCarpeta } catch { }
+    try { $tarCarpeta = $(if ($null -ne $Script:TareasArranque) { $Script:TareasArranque } else { Tareas-Carpeta }); $Script:TareasArranque = $tarCarpeta } catch { }
     try { Cargar-Programadas $tarCarpeta } catch { }
     try { Estado-Cuidado } catch { }
     try { Estado-Vigia $tarCarpeta } catch { }
+    Marca-Detalle 'tareas'
     Actualizar-Contador
     Actualizar-EstadoPm
     Mostrar-Mediciones
     Cargar-AntesDespues
     Mostrar-AntesDespues
     Construir-Apoyo
+    Marca-Detalle 'mediciones-apoyo'
     Agregar-Glosario
+    Marca-Detalle 'glosario'
     Poner-IconoBoton $Script:Ctl.BtnModo 0xE8AB
     try { Poner-IconoBoton $Script:Ctl.BtnAccesoDirecto 0xE71B } catch { }
     try { Poner-IconoBoton $Script:Ctl.BtnAperturaRapida 0xE72E } catch { }
@@ -22763,8 +23127,11 @@ try {
     try { Tarjetear-Pestana 'Respaldo' } catch { }
     try { Tarjetear-Pestana 'Monitor' } catch { }
     try { Tarjetear-Pestana 'Medir FPS' } catch { }
+    Marca-Detalle 'tarjetear'
     Poner-IconosVentana
+    Marca-Detalle 'iconos-ventana'
     Aplicar-Modo $(if ($Script:Modo) { $Script:Modo } else { 'avanzado' })
+    Marca-Detalle 'modo'
     # Registro: como lo dejó la persona; la primera vez, plegado en pantallas chicas.
     # En modo simple arranca siempre plegado (se ve la última línea): al que no es técnico el detalle no le suma.
     # En pantallas bajas (notebooks) también arranca plegado: ahí el registro se come media ventana.
@@ -22778,7 +23145,9 @@ try {
     try { $Script:Ventana.Add_SizeChanged({ try { Acomodar-Log } catch { }; try { Ajustar-Lateral } catch { }; try { Ajustar-Encabezado } catch { } }) } catch { }
     try { $Script:Ventana.Add_PreviewMouseWheel({ param($s, $e) try { Rueda-AlCostado $e } catch { } }) } catch { }
     try { Cargar-SaludGuardada } catch { }
+    Marca-Detalle 'varios'
     Refrescar-Estados
+    Marca-Detalle 'refrescar'
 
     Registrar ('Chauri Tune v{0}. Registro y respaldo en: {1}' -f $Script:VersionScript, $Script:Dir) 'INFO'
     if (-not $Script:Simulacion -and $Script:Modo -ne 'simple') { Registrar 'Modo simulación desactivado (como lo dejaste la última vez): los cambios se aplican de verdad. Para probar sin riesgo, marcá "Modo simulación" arriba.' 'AVISO' }
@@ -22794,28 +23163,35 @@ try {
     $Script:Ventana.Add_ContentRendered({
         if (-not $Script:EstadoRevisado) {
             $Script:EstadoRevisado = $true
+            Marca-Detalle 'dibujar'
             if ($JuntoAlReloj) {
                 # Abierto al iniciar Windows: directo junto al reloj, sin mostrar la ventana
                 Crear-Bandeja
                 $Script:Ventana.Hide()
                 $Script:Ventana.ShowInTaskbar = $true
+                Programar-Compactar
             }
             if ($Script:EventoMostrar) {
-                $tm = New-Object System.Windows.Threading.DispatcherTimer
-                $tm.Interval = [TimeSpan]::FromMilliseconds(700)
-                $tm.Add_Tick({
-                    try {
-                        if ($Script:EventoMostrar.WaitOne(0)) {
-                            Mostrar-Ventana
-                            $fl = Join-Path $Script:Dir 'ver-perdidas.flag'
-                            if (Test-Path -LiteralPath $fl) { Remove-Item -LiteralPath $fl -Force -ErrorAction SilentlyContinue; Revision-Perdidas; Detalle-Perdidas }
-                        }
-                    } catch { }
-                })
-                $tm.Start()
-                $Script:TimerMostrar = $tm
+                # Cuando otra copia pide "mostrate", Windows avisa al momento (sin revisar cada 0,7 segundos);
+                # si no se puede, se revisa con un temporizador como antes.
+                $sinSondeo = $false
+                try {
+                    Asegurar-Recursos
+                    if ([Nativo.Avisos]::Preparar()) {
+                        [Nativo.Avisos]::add_Mostrar({ try { Pedido-Mostrar } catch { } })
+                        $sinSondeo = [Nativo.Avisos]::EscucharMostrar($Script:EventoMostrar)
+                    }
+                } catch { $sinSondeo = $false }
+                if (-not $sinSondeo) {
+                    $tm = New-Object System.Windows.Threading.DispatcherTimer
+                    $tm.Interval = [TimeSpan]::FromMilliseconds(700)
+                    $tm.Add_Tick({ try { if ($Script:EventoMostrar.WaitOne(0)) { Pedido-Mostrar } } catch { } })
+                    $tm.Start()
+                    $Script:TimerMostrar = $tm
+                }
             }
             Armar-JuegosYGuia
+            Marca-Detalle 'juegos'
             if (-not $Autoprueba) { try { Revisar-AutoPerfilTecnico } catch { } }
             if (-not $Script:ModoElegido -and -not $Autoprueba) {
                 Aplicar-Modo (Elegir-Modo)
@@ -22823,10 +23199,22 @@ try {
                 Guardar-Config
                 try { Ofrecer-AccesoDirecto } catch { }
             }
+            Migrar-Tareas55 $Script:TareasArranque
             try { Corregir-RutasViejas $Script:TareasArranque } catch { }
+            if (-not $Autoprueba -and -not $Script:Simulacion -and [int]$Script:TareasDisparos -lt 1) {
+                # Un rato después de abrir (consultar las tareas en detalle tarda): horarios escalonados para las de antes.
+                try {
+                    $Script:TareasParaDisparos = $Script:TareasArranque
+                    $tdz = New-Object System.Windows.Threading.DispatcherTimer
+                    $tdz.Interval = [TimeSpan]::FromSeconds(25)
+                    $tdz.Add_Tick({ param($s, $e) $s.Stop(); try { if (-not $Script:Ocupado) { Actualizar-DisparosTareas $Script:TareasParaDisparos } } catch { }; $Script:TareasParaDisparos = $null })
+                    $tdz.Start()
+                } catch { }
+            }
             try { Migrar-AccesoViejo } catch { }
             if (-not $Autoprueba) { try { Revisar-AperturaRapida } catch { }; Actualizar-BotonApertura; try { Revisar-AccesoMemoria } catch { }; try { Revisar-MemTarea } catch { }; try { Revisar-BatTarea } catch { } }
             $Script:TareasArranque = $null
+            Marca-Detalle 'revisar-tareas'
             # Borra las copias compiladas de versiones anteriores (si alguna está en uso, queda para la próxima).
             try { foreach ($v in @(Get-ChildItem -LiteralPath $Script:Dir -Filter 'nativo-*.dll' -File -ErrorAction SilentlyContinue)) { if ($v.FullName -ne $Script:NativoDll) { try { Remove-Item -LiteralPath $v.FullName -Force -ErrorAction Stop } catch { } } } } catch { }
             try { Actualizar-BotonMemoria } catch { }
@@ -22848,6 +23236,7 @@ try {
                     if ($dv -and $dv.Viejo) { $Script:UrlDriver = $dv.Url; $Script:Ctl.BtnDriverVideo.Visibility = [System.Windows.Visibility]::Visible; Revisar-DriverViejo -Globo:$JuntoAlReloj }
                 } catch { }
             }
+            Marca-Detalle 'timers-y-avisos'
             if ($Autoprueba) {
                 $Script:Ctl.ChkSim.IsChecked = $true
                 Correr-Tarea 'Autoprueba' { Ejecutar-Autoprueba }
@@ -22866,8 +23255,10 @@ try {
             }
             if ($Script:MostrarResultado -and -not $JuntoAlReloj) { try { Mostrar-AntesDespues; Mostrar-ResultadoOptimizacion } catch { } }
             Marca-Tiempo 'estado revisado'
+            Marca-Detalle 'revision-estado'
             try { foreach ($k in @($Script:Previos.Keys)) { try { $Script:Previos[$k].Ps.Dispose() } catch { } }; $Script:Previos = @{}; if ($Script:PoolPrevios) { $Script:PoolPrevios.Close(); $Script:PoolPrevios.Dispose(); $Script:PoolPrevios = $null } } catch { }
             try { Add-Content -LiteralPath $Script:RutaLog -Value ('{0:HH:mm:ss} [INFO] Tiempos de arranque: {1}' -f (Get-Date), ($Script:TiemposArranque -join ' · ')) -Encoding UTF8 } catch { }
+            try { Add-Content -LiteralPath $Script:RutaLog -Value ('{0:HH:mm:ss} [INFO] Detalle del arranque (ms): antes del script {1:N0} · {2}' -f (Get-Date), ($Script:SegundosPrevios * 1000), ($Script:DetalleArranque -join ' · ')) -Encoding UTF8 } catch { }
         }
     })
 
@@ -22875,9 +23266,11 @@ try {
         try { if ($Script:Bandeja) { $Script:Bandeja.Visible = $false; $Script:Bandeja.Dispose() } } catch { }
         try { if ($Script:Notificador) { $Script:Notificador.Visible = $false; $Script:Notificador.Dispose() } } catch { }
         try { Detener-Atajo } catch { }
+        try { [Nativo.Avisos]::DejarMostrar(); [Nativo.Avisos]::DejarEnergia() } catch { }
         [System.Windows.Threading.Dispatcher]::CurrentDispatcher.InvokeShutdown()
     })
     Marca-Tiempo 'ventana lista'
+    Marca-Detalle 'mensajes'
     Paso-Splash 'Listo.' 100
     if ($JuntoAlReloj) {
         # Se dibuja fuera de la pantalla y sin botón en la barra de tareas; al terminar de cargar se oculta junto al reloj.
@@ -22892,6 +23285,7 @@ try {
         Cerrar-Splash
         [void]$Script:Ventana.Activate()
     }
+    Marca-Detalle 'show'
     # Red de seguridad: si un botón falla por algo no previsto, se anota en el registro y la ventana sigue abierta
     # (antes el error cortaba todo y Chauri Tune se cerraba).
     [System.Windows.Threading.Dispatcher]::CurrentDispatcher.add_UnhandledException({
