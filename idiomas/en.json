@@ -81,6 +81,11 @@
  },
  {
   "c": "s",
+  "es": "Ya hay otra versión de Chauri Tune abierta (en una ventana o junto al reloj).{0}{0}¿La cierro y abro esta versión ({1})? Si justo estaba aplicando algo, elegí No, esperá a que termine y cerrala desde su ícono > Salir.",
+  "en": "Another version of Chauri Tune is already open (in a window or next to the clock).{0}{0}Close it and open this version ({1})? If it was in the middle of applying something, choose No, wait for it to finish and close it from its icon > Exit."
+ },
+ {
+  "c": "s",
   "es": "español",
   "en": "english"
  },
@@ -11111,6 +11116,11 @@
  },
  {
   "c": "s",
+  "es": "Salida de audio",
+  "en": "Audio output"
+ },
+ {
+  "c": "s",
   "es": "Solucionar un problema",
   "en": "Fix a problem"
  },
@@ -11511,6 +11521,11 @@
  },
  {
   "c": "s",
+  "es": "Sonido por {0}",
+  "en": "Sound through {0}"
+ },
+ {
+  "c": "s",
   "es": "Buscá un ajuste, herramienta o problema y tocá Enter",
   "en": "Search for a tweak, tool or problem and press Enter"
  },
@@ -11548,6 +11563,16 @@
   "c": "s",
   "es": "Alterna la pantalla principal entre 60 Hz (gasta menos batería) y el máximo que admite",
   "en": "Switches the main display between 60 Hz (uses less battery) and the maximum it supports"
+ },
+ {
+  "c": "s",
+  "es": "Tocá para que suene por {0}",
+  "en": "Click to play sound through {0}"
+ },
+ {
+  "c": "s",
+  "es": "Sonido por",
+  "en": "Sound through"
  },
  {
   "c": "s",
@@ -11971,6 +11996,41 @@
  },
  {
   "c": "s",
+  "es": "Salida de audio: se cambiaría a \"{0}\" (modo simulación: no se cambia).",
+  "en": "Audio output: it would switch to \"{0}\" (simulation mode: not changed)."
+ },
+ {
+  "c": "s",
+  "es": "Salida de audio: ahora suena por \"{0}\".",
+  "en": "Audio output: now playing through \"{0}\"."
+ },
+ {
+  "c": "s",
+  "es": "Salida de audio: Windows no dejó cambiar a \"{0}\" (puede que se haya desconectado).",
+  "en": "Audio output: Windows did not allow switching to \"{0}\" (it may have been disconnected)."
+ },
+ {
+  "c": "s",
+  "es": "(no hay salidas de audio activas)",
+  "en": "(no active audio outputs)"
+ },
+ {
+  "c": "s",
+  "es": "No se encontraron salidas de audio activas (revisá que los parlantes o auriculares estén conectados).",
+  "en": "No active audio outputs were found (check that your speakers or headphones are connected)."
+ },
+ {
+  "c": "s",
+  "es": "Es la salida que está sonando ahora",
+  "en": "This is the output playing right now"
+ },
+ {
+  "c": "s",
+  "es": "Pasar el sonido a esta salida",
+  "en": "Switch sound to this output"
+ },
+ {
+  "c": "s",
   "es": "Pantalla de la notebook",
   "en": "Laptop screen"
  },
@@ -12373,6 +12433,11 @@
   "c": "s",
   "es": "Listo. Reiniciá la PC para completar la restauración.",
   "en": "Done. Restart the PC to complete the restore."
+ },
+ {
+  "c": "s",
+  "es": "Modo presentación apagado: volvieron los íconos del escritorio y las notificaciones.",
+  "en": "Presentation mode off: desktop icons and notifications are back."
  },
  {
   "c": "s",
@@ -14186,6 +14251,21 @@
  },
  {
   "c": "x",
+  "es": "Salida de audio (parlantes, auriculares, monitor)",
+  "en": "Audio output (speakers, headphones, monitor)"
+ },
+ {
+  "c": "x",
+  "es": "Elegí por dónde suena todo con un clic: juegos, música y llamadas. También está en el ícono junto al reloj (clic: panel rápido; clic derecho: Salida de audio).",
+  "en": "Choose where everything plays with one click: games, music and calls. It is also on the icon next to the clock (click: quick panel; right-click: Audio output)."
+ },
+ {
+  "c": "x",
+  "es": "Actualizar la lista",
+  "en": "Refresh the list"
+ },
+ {
+  "c": "x",
   "es": "Limpiar archivos temporales",
   "en": "Clean temporary files"
  },
@@ -15881,6 +15961,11 @@
  },
  {
   "c": "s",
+  "es": "Las tareas automáticas y el ícono junto al reloj ahora usan esta versión ({0}).",
+  "en": "Automatic tasks and the icon next to the clock now use this version ({0})."
+ },
+ {
+  "c": "s",
   "es": "La tarea para abrir sin permisos ya no existe: el acceso directo vuelve a abrir Chauri Tune pidiendo permiso.",
   "en": "The task to open without permissions no longer exists: the shortcut opens Chauri Tune asking for permission again."
  },
@@ -16258,6 +16343,116 @@
   "c": "s",
   "es": "Brillo de los monitores (DDC/CI)",
   "en": "Monitor brightness (DDC/CI)"
+ },
+ {
+  "c": "s",
+  "es": "Salida de audio (Core Audio): listar y cambiar en simulación",
+  "en": "Audio output (Core Audio): list and switch in simulation"
+ },
+ {
+  "c": "s",
+  "es": "{0} salidas activas ({1}), predeterminada: {2}, menú con {3} opciones",
+  "en": "{0} active outputs ({1}), default: {2}, menu with {3} options"
+ },
+ {
+  "c": "s",
+  "es": "Frecuencia de pantalla (Hz): listar y cambiar en simulación",
+  "en": "Refresh rate (Hz): list and switch in simulation"
+ },
+ {
+  "c": "s",
+  "es": "Modo presentación en simulación",
+  "en": "Presentation mode in simulation"
+ },
+ {
+  "c": "s",
+  "es": "íconos visibles: {0}, activo: {1}",
+  "en": "icons visible: {0}, active: {1}"
+ },
+ {
+  "c": "s",
+  "es": "Panel rápido y menú del ícono junto al reloj",
+  "en": "Quick panel and menu of the icon next to the clock"
+ },
+ {
+  "c": "s",
+  "es": "menú con {0} opciones, panel abierto: {1}, {2} acciones rápidas en el buscador",
+  "en": "menu with {0} options, panel opened: {1}, {2} quick actions in search"
+ },
+ {
+  "c": "s",
+  "es": "Arreglos rápidos (barra de tareas, búsqueda, sonido, miniaturas) en simulación",
+  "en": "Quick fixes (taskbar, search, sound, thumbnails) in simulation"
+ },
+ {
+  "c": "s",
+  "es": "hay un arreglo rápido sin nombre",
+  "en": "a quick fix has no name"
+ },
+ {
+  "c": "s",
+  "es": "{0} arreglos, sin cambios reales",
+  "en": "{0} fixes, no real changes"
+ },
+ {
+  "c": "s",
+  "es": "Chequeo de salud (con los diagnósticos nuevos)",
+  "en": "Health check (with the new diagnostics)"
+ },
+ {
+  "c": "s",
+  "es": "Driver de la placa de video",
+  "en": "Graphics card driver"
+ },
+ {
+  "c": "s",
+  "es": "{0}, del {1:dd/MM/yyyy} ({2} meses){3}",
+  "en": "{0}, from {1:dd/MM/yyyy} ({2} months){3}"
+ },
+ {
+  "c": "s",
+  "es": "sin placa NVIDIA, AMD o Intel reconocida",
+  "en": "no recognized NVIDIA, AMD or Intel card"
+ },
+ {
+  "c": "s",
+  "es": "Contador de lo que hizo Chauri Tune",
+  "en": "Counter of what Chauri Tune has done"
+ },
+ {
+  "c": "s",
+  "es": "{0} datos acumulados (en simulación no se suma nada)",
+  "en": "{0} accumulated items (nothing is added in simulation)"
+ },
+ {
+  "c": "s",
+  "es": "apagado en Configuración",
+  "en": "turned off in Settings"
+ },
+ {
+  "c": "s",
+  "es": "no se pudo registrar (otro programa lo usa)",
+  "en": "could not be registered (another program uses it)"
+ },
+ {
+  "c": "s",
+  "es": "Abrir junto al reloj al iniciar Windows (simulación)",
+  "en": "Open next to the clock when Windows starts (simulation)"
+ },
+ {
+  "c": "s",
+  "es": "tarea creada antes: {0}",
+  "en": "task already created: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Ajustes nuevos de la 8.0",
+  "en": "New tweaks in 8.0"
+ },
+ {
+  "c": "s",
+  "es": "{0}=no se muestra en esta PC",
+  "en": "{0}=not shown on this PC"
  },
  {
   "c": "s",
