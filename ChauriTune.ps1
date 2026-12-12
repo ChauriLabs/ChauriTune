@@ -16111,7 +16111,8 @@ function Bandeja-Partida {
         $Script:AccionGlobo = $null; try { if (Globo-Permitido) { $Script:Bandeja.ShowBalloonTip(5000, 'Modo partida', ('Partida terminada: volvió todo a como estaba ({0}).' -f $txt), [System.Windows.Forms.ToolTipIcon]::Info) } } catch { }
         return
     }
-    $lista = @($Script:PartidaMarcados)
+    $abiertosAhora = @(Get-Process -ErrorAction SilentlyContinue | ForEach-Object { ([string]$_.ProcessName).ToLower() } | Select-Object -Unique)
+    $lista = @($Script:PartidaMarcados | Where-Object { $abiertosAhora -contains $_ })
     if ($lista.Count -gt 0 -and -not $Script:Simulacion) {
         if ((Dialogo ("Se van a cerrar: {0}.`n`nGuardá lo que tengas abierto en esos programas antes de seguir. ¿Continuar?" -f ((Nombres-Partida $lista) -join ', ')) 'Modo partida' 'Pregunta' @('Sí', 'No') -Cancelar 1) -ne 0) { return }
     }
@@ -16882,11 +16883,12 @@ function Abrir-PanelBandeja {
         if (-not $Script:Simulacion -and [double]$Script:TempLiberado -gt 0) { Poner-SubMosaico $s ('se borraron {0}' -f (Texto-Bytes ([double]$Script:TempLiberado))) }
         Poner-EstadoPanel
     }
-    $T.Part = Mosaico-Panel 0xE7FC 'Modo partida' $(if ($Script:Sesion) { 'partida en curso' } elseif ($Script:AutoTimer) { 'automático' } else { '' }) ([bool]$Script:Sesion -or [bool]$Script:AutoTimer) 'Dos formas: empezar la partida ahora (cierra lo que elegiste en la pestaña Juegos y, según lo que marcaste ahí, prepara energía, Hz y notificaciones; al terminarla vuelve todo a como estaba) o el modo juego automático, que lo hace solo al abrir uno de tus juegos.' {
+    $T.Part = Mosaico-Panel 0xE7FC 'Modo partida' $(if ($Script:Sesion) { 'partida en curso' } elseif ($Script:AutoTimer) { 'automático' } else { '' }) ([bool]$Script:Sesion -or [bool]$Script:AutoTimer) 'Dos formas: empezar la partida ahora (cierra lo que tildes acá o en la pestaña Juegos y, según lo que marcaste ahí, prepara energía, Hz y notificaciones; al terminarla vuelve todo a como estaba) o el modo juego automático, que lo hace solo al abrir uno de tus juegos.' {
         param($s)
         Alternar-DetallePanel $s {
+            if (-not $Script:Sesion) { Lista-PartidaPanel }
             $ops = @(
-                @{ T = $(if ($Script:Sesion) { 'Terminar la partida (volver todo a como estaba)' } else { 'Empezar la partida ahora' }); D = 'manual'; Sel = [bool]$Script:Sesion },
+                @{ T = $(if ($Script:Sesion) { 'Terminar la partida (volver todo a como estaba)' } else { 'Empezar la partida (cierra lo tildado)' }); D = 'manual'; Sel = [bool]$Script:Sesion },
                 @{ T = 'Automático: al abrir uno de tus juegos'; D = 'auto'; Sel = [bool]$Script:AutoTimer }
             )
             Opciones-Panel $ops {
@@ -17646,6 +17648,60 @@ function Cerrar-DetallePanel {
     $pr.Abierto = $null
     if ($pr.Filas.Children.Contains($pr.Det)) { $pr.Filas.Children.Remove($pr.Det) }
 }
+# Modo partida en el panel: los programas abiertos con una casilla, para elegir ahí mismo qué cerrar
+function Lista-PartidaPanel {
+    $pr = $Script:PanelR
+    $tit = [System.Windows.Controls.TextBlock]::new()
+    $tit.Text = 'Tildá lo que querés cerrar al empezar (se recuerda):'
+    $tit.FontSize = 12
+    $tit.TextWrapping = [System.Windows.TextWrapping]::Wrap
+    $tit.Margin = [System.Windows.Thickness]::new(4, 0, 4, 4)
+    $tit.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+    [void]$pr.DetSp.Children.Add($tit)
+    $cands = @(Candidatos-Partida)
+    if ($cands.Count -eq 0) {
+        $t = [System.Windows.Controls.TextBlock]::new()
+        $t.Text = 'No hay programas abiertos para cerrar.'
+        $t.FontSize = 12
+        $t.Margin = [System.Windows.Thickness]::new(4, 0, 4, 6)
+        $t.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
+        [void]$pr.DetSp.Children.Add($t)
+        return
+    }
+    $estilo = $null; try { $estilo = $Script:Ventana.TryFindResource([System.Windows.Controls.CheckBox]) } catch { }
+    $sv = [System.Windows.Controls.ScrollViewer]::new()
+    $sv.MaxHeight = 230
+    $sv.VerticalScrollBarVisibility = [System.Windows.Controls.ScrollBarVisibility]::Auto
+    $sv.Margin = [System.Windows.Thickness]::new(0, 0, 0, 6)
+    $lst = [System.Windows.Controls.StackPanel]::new()
+    $sv.Content = $lst
+    $pr.LstPartida = $lst
+    foreach ($c in $cands) {
+        $cb = [System.Windows.Controls.CheckBox]::new()
+        if ($estilo) { $cb.Style = $estilo }
+        $tx = [System.Windows.Controls.TextBlock]::new()
+        $tx.Text = $(if ($c.Ventana) { $c.Nom } else { '{0} (en segundo plano)' -f $c.Nom })
+        $tx.FontSize = 12.5
+        $tx.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
+        $tx.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
+        $ic = $null; try { $ic = Icono-DeComando $c.Ruta 0xE737 16 } catch { }
+        $cb.Content = $(if ($ic) { Fila-ConIcono $ic $tx } else { $tx })
+        $cb.ToolTip = $tx.Text
+        $cb.VerticalContentAlignment = [System.Windows.VerticalAlignment]::Center
+        $cb.Margin = [System.Windows.Thickness]::new(4, 2, 4, 3)
+        $cb.Tag = $c.N
+        $cb.IsChecked = ($Script:PartidaMarcados -contains $c.N)
+        $cb.Add_Click({
+            $cbs = @($Script:PanelR.LstPartida.Children)
+            Guardar-MarcadosPartida -Visibles @($cbs | ForEach-Object { [string]$_.Tag }) -Marcados @($cbs | Where-Object { $_.IsChecked } | ForEach-Object { [string]$_.Tag })
+            # La pestaña Juegos muestra lo mismo
+            try { foreach ($x in @($Script:Ctl.PanelPartida.Children | Where-Object { $_ -is [System.Windows.Controls.CheckBox] })) { $x.IsChecked = ($Script:PartidaMarcados -contains [string]$x.Tag) } } catch { }
+        })
+        [void]$lst.Children.Add($cb)
+    }
+    [void]$pr.DetSp.Children.Add($sv)
+}
+
 # Lista de opciones dentro del desplegable: la elegida lleva un tilde
 function Opciones-Panel {
     param($Items, [scriptblock]$AlElegir)
@@ -18652,7 +18708,9 @@ $Script:PartidaCerrados = @()
 # Programas que conviene ofrecer aunque no tengan ventana (corren en la bandeja)
 $Script:PartidaConocidos = @('chrome', 'msedge', 'firefox', 'brave', 'opera', 'vivaldi', 'onedrive', 'ms-teams', 'teams', 'spotify', 'epicgameslauncher', 'eadesktop', 'origin', 'upc', 'battle.net', 'goggalaxy', 'steam', 'discord', 'slack', 'zoom', 'dropbox', 'googledrivefs', 'adobe desktop service', 'creative cloud', 'icue', 'lghub', 'razer synapse service', 'whatsapp', 'telegram', 'obs64', 'msedgewebview2', 'wallpaper32', 'wallpaper64', 'lively')
 # Programas sin ventana que no se ofrecen para cerrar: drivers de video, audio y periféricos, y partes de Windows.
-$Script:PartidaSistema = @('nv*', 'nvidia*', 'amd*', 'radeon*', 'atiedx*', 'igfx*', 'intel*', 'rtk*', 'realtek*', 'nahimic*', 'dolby*', 'waves*', 'maxxaudio*', 'synaptics*', 'syntp*', 'elan*', 'asus*', 'armourycrate*', 'lenovo*', 'dell*', 'hp*', 'msi*', 'securityhealth*', 'msmpeng', 'nissrv', 'smartscreen', 'widget*', 'phoneexperiencehost', 'crossdevice*', 'gamebar*', 'gameinput*', 'vbox*', 'vmware*', 'powershell*')
+$Script:PartidaSistema = @('nv*', 'nvidia*', 'amd*', 'radeon*', 'atiedx*', 'igfx*', 'intel*', 'rtk*', 'realtek*', 'nahimic*', 'dolby*', 'waves*', 'maxxaudio*', 'synaptics*', 'syntp*', 'elan*', 'asus*', 'armourycrate*', 'lenovo*', 'dell*', 'hp*', 'msi*', 'securityhealth*', 'msmpeng', 'nissrv', 'smartscreen', 'widget*', 'phoneexperiencehost', 'crossdevice*', 'gamebar*', 'gameinput*', 'vboxsvc', 'vboxsds', 'vboxservice', 'vboxtray', 'vboxnet*', 'vboxheadless', 'vmware-authd', 'vmware-usbarbitrator*', 'vmware-tray', 'vmware-hostd', 'vmware-vmx', 'vmnat', 'vmnetdhcp', 'vmtoolsd', 'powershell*')
+# Máquinas virtuales: se cierran pidiéndoselo a su ventana (avisan antes de apagar la VM), nunca a la fuerza.
+$Script:PartidaSinForzar = @('virtualbox', 'virtualboxvm', 'vboxheadless', 'vmware', 'vmplayer', 'vmware-vmx', 'vmconnect', 'vmms')
 # Nombre que se muestra de cada programa de la lista (el de su descripción, no el del proceso)
 $Script:PartidaNombres = @{}
 function Nombres-Partida {
@@ -18932,9 +18990,9 @@ function Actualizar-UiSesion {
     try { if ($Script:ResumenEstado -and $Script:Ctl.TxtEstadoMiPc) { $pl = @(Leer-PlanesEnergia | Where-Object { $_.Activo })[0]; if ($pl) { $Script:ResumenEstado.Plan = [string]$pl.Nom; Poner-EstadoMiPc } } } catch { }
 }
 
-function Armar-ListaPartida {
-    $panel = $Script:Ctl.PanelPartida
-    $panel.Children.Clear()
+# Programas abiertos que se pueden cerrar al empezar una partida (pestaña Juegos y panel rápido)
+function Candidatos-Partida {
+    $lista = [System.Collections.ArrayList]::new()
     $exesJuegos = @()
     try { $exesJuegos = @(Lista-ExesJuegos) } catch { }
     $vistos = @{}
@@ -18955,15 +19013,34 @@ function Armar-ListaPartida {
         $nom = $n
         try { $d = $p.MainModule.FileVersionInfo.FileDescription; if ($d) { $nom = $d } } catch { }
         $Script:PartidaNombres[$n] = [string]$nom
-        if (-not $conVentana) { $nom = ('{0} (en segundo plano)' -f $nom) }
+        [void]$lista.Add(@{ N = $n; Nom = [string]$nom; Ruta = $ruta; Ventana = $conVentana })
+    }
+    return @($lista)
+}
+
+# Guarda lo tildado sin olvidar lo que se había marcado de programas que ahora no están abiertos
+function Guardar-MarcadosPartida {
+    param([string[]]$Visibles, [string[]]$Marcados)
+    $Script:PartidaMarcados = @(@($Script:PartidaMarcados | Where-Object { $_ -and $Visibles -notcontains $_ }) + @($Marcados | Where-Object { $_ }) | Select-Object -Unique)
+    Guardar-Config
+}
+
+function Armar-ListaPartida {
+    $panel = $Script:Ctl.PanelPartida
+    $panel.Children.Clear()
+    foreach ($c in @(Candidatos-Partida)) {
+        $nom = $(if ($c.Ventana) { $c.Nom } else { '{0} (en segundo plano)' -f $c.Nom })
         $cb = [System.Windows.Controls.CheckBox]::new()
-        $cb.Content = Fila-ConIcono (Icono-DeComando $ruta 0xE737 18) $nom
+        $cb.Content = Fila-ConIcono (Icono-DeComando $c.Ruta 0xE737 18) $nom
         $cb.VerticalContentAlignment = [System.Windows.VerticalAlignment]::Center
         $cb.Width = 300
         $cb.Margin = [System.Windows.Thickness]::new(0, 3, 12, 5)
-        $cb.Tag = $n
-        $cb.IsChecked = ($Script:PartidaMarcados -contains $n)
-        $cb.Add_Click({ $Script:PartidaMarcados = @($Script:Ctl.PanelPartida.Children | Where-Object { $_.IsChecked } | ForEach-Object { [string]$_.Tag }); Guardar-Config })
+        $cb.Tag = $c.N
+        $cb.IsChecked = ($Script:PartidaMarcados -contains $c.N)
+        $cb.Add_Click({
+            $cbs = @($Script:Ctl.PanelPartida.Children | Where-Object { $_ -is [System.Windows.Controls.CheckBox] })
+            Guardar-MarcadosPartida -Visibles @($cbs | ForEach-Object { [string]$_.Tag }) -Marcados @($cbs | Where-Object { $_.IsChecked } | ForEach-Object { [string]$_.Tag })
+        })
         [void]$panel.Children.Add($cb)
     }
     if ($panel.Children.Count -eq 0) {
@@ -18972,7 +19049,6 @@ function Armar-ListaPartida {
         [void]$panel.Children.Add($t)
     }
 }
-
 
 function Iniciar-ModoPartida {
     param([string[]]$Lista, [switch]$Confirmado)   # desde la bandeja: la lista guardada y ya confirmada
@@ -19003,6 +19079,7 @@ function Iniciar-ModoPartida {
         $abiertos = @()
         foreach ($p in @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $marcados -contains ([string]$_.ProcessName).ToLower() })) {
             if (([string]$p.MainWindowTitle).Length -gt 0) { $abiertos += [string]$p.ProcessName; continue }
+            if ($Script:PartidaSinForzar -contains ([string]$p.ProcessName).ToLower()) { $abiertos += [string]$p.ProcessName; continue }
             try { $p.Kill() } catch { }
         }
         if ($abiertos.Count) { Registrar ('Modo partida: no se cerraron {0} porque siguen con una ventana abierta (quizás preguntan si querés guardar). Cerralos vos.' -f ((Nombres-Partida @($abiertos | ForEach-Object { $_.ToLower() } | Select-Object -Unique)) -join ', ')) 'AVISO' }

@@ -132,7 +132,7 @@ Quitar apps preinstaladas, quitar OneDrive y las limpiezas de archivos. Están m
 Huella SHA-256 de `ChauriTune.ps1` (versión 8.0):
 
 ```
-d2a4aa704f01ede730b50d9e92f4cb4b58be77af978e37ea6dc5d3782326ff3a
+b8a0e6372a01f289fa750e5c63b3a53cd9d999b2770b36ff2c898e9f1edeed65
 ```
 
 En la herramienta: pestaña **Configuración > Verificar la integridad de este script (SHA-256)**. O en PowerShell: `Get-FileHash .\ChauriTune.ps1 -Algorithm SHA256`. Si no coincide con la huella publicada por el autor, no lo ejecutes.
