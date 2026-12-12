@@ -91,9 +91,11 @@ $nombresX = @($xd.SelectNodes('//*[@x:Name]', $nsx) | Where-Object { -not $_.Sel
 $repX = @($nombresX | Group-Object | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name })
 if ($repX.Count) { Falla ('nombres repetidos en la ventana: ' + ($repX -join ', ')) } else { Ok ('{0} controles con nombre, sin repetidos' -f $nombresX.Count) }
 
-$iLista = $txt.IndexOf("foreach (`$n in 'BtnPunto'")
+# La lista grande de controles (empieza con BtnPunto, BtnMinimizar). Si no se encuentra, la revisión falla en vez de saltearse.
+$iLista = $txt.IndexOf("foreach (`$n in 'BtnPunto', 'BtnMinimizar'", [System.StringComparison]::Ordinal)
+if ($iLista -lt 0) { Falla 'no se encontró la lista de controles que busca el código' }
 if ($iLista -ge 0) {
-    $fLista = $txt.IndexOf(') {', $iLista)
+    $fLista = $txt.IndexOf(') {', $iLista, [System.StringComparison]::Ordinal)
     $faltanX = @([regex]::Matches($txt.Substring($iLista, $fLista - $iLista), "'([A-Za-z0-9]+)'") | ForEach-Object { $_.Groups[1].Value } | Where-Object { $nombresX -notcontains $_ })
     if ($faltanX.Count) { Falla ('el código busca controles que no están en la ventana: ' + ($faltanX -join ', ')) } else { Ok 'todos los controles que busca el código existen' }
 }
@@ -103,8 +105,9 @@ $l = $txt -split "`r`n"
 $ini = [array]::FindIndex($l, [Predicate[string]]{ $args[0] -like 'function AccReg*' })
 $fin = [array]::FindIndex($l, [Predicate[string]]{ $args[0] -like 'function Recom-Ajuste*' })
 foreach ($f in $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
-    if ($f.Name -in 'Coincide-Hw', 'Recom-Ajuste', 'Perfil-Incluye', 'Seleccion-Asistente', 'Resolver-Excluyentes') { . ([scriptblock]::Create($f.Extent.Text)) }
+    if ($f.Name -in 'Coincide-Hw', 'Recom-Ajuste', 'Perfil-Incluye', 'Seleccion-Asistente', 'Resolver-Excluyentes', 'Es-S0') { . ([scriptblock]::Create($f.Extent.Text)) }
 }
+$Script:S0 = $false   # sin espera moderna (Modern Standby); más abajo se prueba con ella
 foreach ($v in 'SystemRoot', 'LOCALAPPDATA', 'APPDATA', 'ProgramFiles', 'ProgramFiles(x86)', 'ProgramData', 'windir', 'USERPROFILE') { if (-not [Environment]::GetEnvironmentVariable($v)) { [Environment]::SetEnvironmentVariable($v, [IO.Path]::GetTempPath()) } }
 try { . ([scriptblock]::Create(($l[$ini..($fin - 1)] -join "`n"))) } catch { Falla "no se pudo cargar el catálogo: $($_.Exception.Message) $($_.InvocationInfo.PositionMessage)" }
 $ids = @($Script:Ajustes | ForEach-Object { $_.Id })
@@ -122,7 +125,7 @@ $todos = @($Script:Ajustes)
 $Script:Build = 19045; $Script:EsWin10 = $true
 try { . ([scriptblock]::Create(($l[$ini..($fin - 1)] -join "`n"))) } catch { Falla "no se pudo cargar el catálogo en Windows 10: $($_.Exception.Message)" }
 $w10 = @($Script:Ajustes | ForEach-Object { $_.Id })
-foreach ($i in 'ui-menu', 'ui-widgets', 'sis-snap', 'priv-ia-apps') { if ($w10 -contains $i) { Falla "en Windows 10 no debería aparecer $i" } }
+foreach ($i in 'ui-menu', 'ui-widgets', 'sis-snap', 'priv-ia-apps', 'rend-timer', 'rend-timer-fijo') { if ($w10 -contains $i) { Falla "en Windows 10 no debería aparecer $i" } }
 foreach ($i in 'priv-telemetria', 'rend-svchost', 'in-mouse', 'svc-xbox', 'ui-noticias') { if ($w10 -notcontains $i) { Falla "en Windows 10 falta $i" } }
 if ($ids -contains 'ui-noticias') { Falla 'en Windows 11 no debería aparecer ui-noticias (Noticias e intereses es solo de Windows 10)' }
 foreach ($a in $Script:Ajustes) { if (-not $Script:Recom.ContainsKey($a.Id)) { Falla "$($a.Id) no tiene recomendación (Windows 10)" } }
@@ -146,10 +149,12 @@ $equipos = @(
     @{ N = 'escritorio Intel + NVIDIA'; Hw = @{ Gpus = @('nvidia'); CpuVendor = 'intel'; Almacenamiento = 'nvme'; EsPortatil = $false; CpuX3DDual = $false; EnDominio = $false; Disp = @{ Bluetooth = @(); Biometric = @(); Sensor = @() } } },
     @{ N = 'notebook AMD con HDD en dominio'; Hw = @{ Gpus = @('amd'); CpuVendor = 'amd'; Almacenamiento = 'hdd'; EsPortatil = $true; CpuX3DDual = $false; EnDominio = $true; Disp = @{ Bluetooth = @('x') } } },
     @{ N = 'notebook con OpenVPN'; Hw = @{ Gpus = @('intel'); CpuVendor = 'intel'; Almacenamiento = 'ssd'; EsPortatil = $true; CpuX3DDual = $false; EnDominio = $false; Vpn = @('TAP-Windows Adapter V9'); Disp = @{} }; SinRed = $true },
-    @{ N = 'Ryzen X3D de dos CCD'; Hw = @{ Gpus = @('nvidia'); CpuVendor = 'amd'; Almacenamiento = 'ssd'; EsPortatil = $false; CpuX3DDual = $true; EnDominio = $false; Disp = @{} } }
+    @{ N = 'Ryzen X3D de dos CCD'; Hw = @{ Gpus = @('nvidia'); CpuVendor = 'amd'; Almacenamiento = 'ssd'; EsPortatil = $false; CpuX3DDual = $true; EnDominio = $false; Disp = @{} } },
+    @{ N = 'notebook Intel con espera moderna (Modern Standby)'; Hw = @{ Gpus = @('intel'); CpuVendor = 'intel'; Almacenamiento = 'nvme'; EsPortatil = $true; CpuX3DDual = $false; EnDominio = $false; Disp = @{} }; S0 = $true }
 )
 foreach ($eq in $equipos) {
     $Script:Hw = $eq.Hw
+    $Script:S0 = [bool]$eq.S0
     foreach ($u in 'gaming', 'trabajo', 'produccion', 'todo') {
         foreach ($resp in 'no', 'si') {
             $r = @{ uso = $u }; foreach ($k in 'bt', 'imp', 'xbox', 'clips', 'copilot', 'compartida', 'remoto', 'vpn', 'discord', 'framegen', 'drivers', 'ubicacion', 'buscar', 'notif', 'dev', 'espacio', 'dual') { $r[$k] = $resp }
@@ -163,6 +168,16 @@ foreach ($eq in $equipos) {
                 if ($a.Hw -and -not (Coincide-Hw $a.Hw)) { Falla "$($eq.N), $u/${resp}: marca $($a.Id), que no es para este hardware" }
             }
         }
+    }
+    if ($eq.S0) {
+        # Con espera moderna Windows solo garantiza Equilibrado: ningún plan propio se recomienda ni entra en un perfil,
+        # y se recomienda el Modo de energía de Windows.
+        foreach ($a in @($Script:Ajustes | Where-Object { $Script:IdsPlanesPropios -contains $_.Id })) {
+            if (@('no', 'na') -notcontains (Recom-Ajuste $a).N) { Falla "$($eq.N): $($a.Id) debería figurar como no recomendado" }
+            foreach ($p in 'basico', 'gaming', 'produccion', 'trabajo') { if (Perfil-Incluye $a $p) { Falla "$($eq.N): el perfil $p incluye $($a.Id)" } }
+        }
+        $mo = $Script:Ajustes | Where-Object { $_.Id -eq 'cpu-modo-energia' }
+        if ($mo -and (Recom-Ajuste $mo).N -ne 'si') { Falla "$($eq.N): cpu-modo-energia debería figurar como recomendado" }
     }
     if ($eq.SinRed) {
         foreach ($i in 'red-dns-cloudflare', 'red-dns-google', 'red-doh', 'seg-llmnr') { $aj = $Script:Ajustes | Where-Object { $_.Id -eq $i }; if ((Recom-Ajuste $aj).N -ne 'no') { Falla "$($eq.N): $i debería figurar como no recomendado" } }
