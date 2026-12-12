@@ -12101,8 +12101,8 @@
  },
  {
   "c": "s",
-  "es": "Dos formas: empezar la partida ahora (cierra lo que elegiste en la pestaña Juegos y, según lo que marcaste ahí, prepara energía, Hz y notificaciones; al terminarla vuelve todo a como estaba) o el modo juego automático, que lo hace solo al abrir uno de tus juegos.",
-  "en": "Two ways: start the match now (it closes what you chose in the Games tab and, depending on what you checked there, sets up power, Hz and notifications; when it ends everything goes back the way it was) or automatic game mode, which does it by itself when you open one of your games."
+  "es": "Dos formas: empezar la partida ahora (cierra lo que tildes acá o en la pestaña Juegos y, según lo que marcaste ahí, prepara energía, Hz y notificaciones; al terminarla vuelve todo a como estaba) o el modo juego automático, que lo hace solo al abrir uno de tus juegos.",
+  "en": "Two ways: start the game session now (closes what you tick here or in the Games tab and, based on what you chose there, prepares power, Hz and notifications; when it ends everything goes back to how it was) or automatic game mode, which does it on its own when you open one of your games."
  },
  {
   "c": "s",
@@ -12111,8 +12111,8 @@
  },
  {
   "c": "s",
-  "es": "Empezar la partida ahora",
-  "en": "Start the match now"
+  "es": "Empezar la partida (cierra lo tildado)",
+  "en": "Start the game session (closes what is ticked)"
  },
  {
   "c": "s",
@@ -12488,6 +12488,21 @@
   "c": "s",
   "es": "RAM en uso {0:N0} %  ·  libre {1}",
   "en": "RAM in use {0:N0} %  ·  free {1}"
+ },
+ {
+  "c": "s",
+  "es": "Tildá lo que querés cerrar al empezar (se recuerda):",
+  "en": "Tick what you want to close when it starts (it is remembered):"
+ },
+ {
+  "c": "s",
+  "es": "No hay programas abiertos para cerrar.",
+  "en": "There are no open programs to close."
+ },
+ {
+  "c": "s",
+  "es": "{0} (en segundo plano)",
+  "en": "{0} (in the background)"
  },
  {
   "c": "s",
@@ -12988,16 +13003,6 @@
   "c": "s",
   "es": "Empezar la partida",
   "en": "Start the match"
- },
- {
-  "c": "s",
-  "es": "{0} (en segundo plano)",
-  "en": "{0} (in the background)"
- },
- {
-  "c": "s",
-  "es": "No hay programas abiertos para cerrar.",
-  "en": "There are no open programs to close."
  },
  {
   "c": "s",
