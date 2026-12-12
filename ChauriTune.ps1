@@ -10,7 +10,7 @@
     "Chauri Tune" es el nombre del proyecto original: las versiones modificadas tienen que usar otro nombre.
 
     Herramienta para ejecutar justo después de instalar Windows 10 o 11. Pestañas:
-      Mi PC           Detecta tu hardware (CPU, GPU NVIDIA / AMD / Intel, RAM, discos, BIOS) y marca un perfil.
+      Inicio           Detecta tu hardware (CPU, GPU NVIDIA / AMD / Intel, RAM, discos, BIOS) y marca un perfil.
       Ajustes         Privacidad, rendimiento, procesador y energía, gráficos, red, desarrollo, interfaz y más.
                       Cada ajuste explica qué hace, si es reversible y si pide reiniciar.
       Historial       Todo lo aplicado, con fecha, y un botón para deshacer cada ajuste por separado.
@@ -103,6 +103,46 @@ function Carpeta-Real {
     param([string]$Ruta)
     try { $i = Get-Item -LiteralPath $Ruta -Force -ErrorAction Stop; return ($i.PSIsContainer -and -not ($i.Attributes -band [IO.FileAttributes]::ReparsePoint)) } catch { return $false }
 }
+# Tema de la primera vez: con Windows en modo claro, Claro; en modo oscuro, el que más se parece al color de énfasis de Windows.
+function Tema-SegunWindows {
+    $claro = $true
+    try { $claro = ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name AppsUseLightTheme -ErrorAction Stop).AppsUseLightTheme -ne 0) } catch { }
+    if ($claro) { return 'Claro' }
+    try {
+        $n = [int64](Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\DWM' -Name AccentColor -ErrorAction Stop).AccentColor
+        if ($n -lt 0) { $n += 4294967296 }
+        # El valor viene como AABBGGRR
+        $r = [double]($n -band 0xFF); $g = [double](($n -shr 8) -band 0xFF); $b = [double](($n -shr 16) -band 0xFF)
+        $max = [math]::Max($r, [math]::Max($g, $b)); $min = [math]::Min($r, [math]::Min($g, $b))
+        if ($max -lt 1) { return 'Negro' }
+        $sat = ($max - $min) / $max
+        if ($sat -lt 0.18) { return $(if ($max -lt 70) { 'Negro' } else { 'Oscuro' }) }
+        $d = $max - $min
+        if ($max -eq $r) { $h = 60 * ((($g - $b) / $d) % 6) } elseif ($max -eq $g) { $h = 60 * ((($b - $r) / $d) + 2) } else { $h = 60 * ((($r - $g) / $d) + 4) }
+        if ($h -lt 0) { $h += 360 }
+        if ($h -lt 15 -or $h -ge 345) { return 'Cereza' }
+        if ($h -lt 70) { return 'Atardecer' }
+        if ($h -lt 160) { return 'Esmeralda' }
+        if ($h -lt 200) { return 'Turquesa' }
+        if ($h -lt 255) { return 'Oscuro' }
+        if ($h -lt 295) { return 'Neon' }
+        return 'Rosa'
+    } catch { return 'Oscuro' }
+}
+
+# Estado del disco en castellano (Windows lo da en inglés: Healthy, Warning, Unhealthy)
+function Texto-SaludDisco {
+    param([string]$H)
+    switch ($H) { 'Healthy' { 'en buen estado' } 'Warning' { 'con advertencias' } 'Unhealthy' { 'con fallas' } 'Unknown' { 'desconocido' } default { $H } }
+}
+
+# Singular o plural según la cantidad (para no mostrar "1 optimizaciones"). Devuelve el texto sin completar: el que llama le aplica -f.
+function Cant {
+    param([int]$N, [string]$Uno, [string]$Varios)
+    if ($N -eq 1) { return $Uno }
+    return $Varios
+}
+
 function Carpeta-Datos {
     # La nueva si existe (y tiene datos, si también está la vieja); la vieja mientras no se haya podido renombrar;
     # la nueva si no hay ninguna (instalación nueva).
@@ -111,6 +151,11 @@ function Carpeta-Datos {
     if ($nueva -and (-not $vieja -or [IO.File]::Exists((Join-Path $Script:DirNuevo 'config.json')) -or [IO.File]::Exists((Join-Path $Script:DirNuevo 'respaldo.json')))) { return $Script:DirNuevo }
     if ($vieja) { return $Script:DirAnterior }
     return $Script:DirNuevo
+}
+
+# En modo presentación Chauri Tune tampoco muestra sus propios avisos (los de advertencia, como batería baja, sí).
+function Globo-Permitido {
+    try { return -not [IO.File]::Exists((Join-Path (Carpeta-Datos) 'modo-presentacion.json')) } catch { return $true }
 }
 function Frenar-TareasFondo {
     # Las tareas de Chauri Tune que quedan andando (limpieza de memoria al jugar, aviso de batería, modo juego fijo) pueden
@@ -509,10 +554,10 @@ namespace Nativo {
         }
         [DllImport("ole32.dll")] static extern int PropVariantClear(ref ValorAudio pv);
         static void Soltar(object o) { if (o != null && Marshal.IsComObject(o)) Marshal.ReleaseComObject(o); }
-        static string IdPredeterminado(IMMDeviceEnumerator en) {
+        static string IdPredeterminado(IMMDeviceEnumerator en, int flujo) {
             IMMDevice d = null;
             try {
-                if (en.GetDefaultAudioEndpoint(0, 1, out d) != 0 || d == null) return null;
+                if (en.GetDefaultAudioEndpoint(flujo, 1, out d) != 0 || d == null) return null;
                 string id;
                 return d.GetId(out id) == 0 ? id : null;
             } finally { Soltar(d); }
@@ -529,15 +574,17 @@ namespace Nativo {
                 finally { PropVariantClear(ref v); }
             } finally { Soltar(ps); }
         }
-        // Cada elemento: "id|nombre|1" (1 = es la salida predeterminada ahora, 0 = no). Solo las conectadas y activas.
-        public static string[] Listar() {
+        // Cada elemento: "id|nombre|1" (1 = es la predeterminada ahora, 0 = no). Solo las conectadas y activas.
+        // flujo 0 = salidas (parlantes, auriculares), 1 = entradas (micrófonos).
+        public static string[] Listar() { return Listar(0); }
+        public static string[] Listar(int flujo) {
             var res = new System.Collections.Generic.List<string>();
             IMMDeviceEnumerator en = null;
             IMMDeviceCollection col = null;
             try {
                 en = (IMMDeviceEnumerator)new EnumeradorCom();
-                string pred = IdPredeterminado(en);
-                if (en.EnumAudioEndpoints(0, 1, out col) != 0 || col == null) return res.ToArray();
+                string pred = IdPredeterminado(en, flujo);
+                if (en.EnumAudioEndpoints(flujo, 1, out col) != 0 || col == null) return res.ToArray();
                 uint n;
                 if (col.GetCount(out n) != 0) return res.ToArray();
                 for (uint i = 0; i < n; i++) {
@@ -547,7 +594,7 @@ namespace Nativo {
                         string id;
                         if (d.GetId(out id) != 0 || string.IsNullOrEmpty(id)) continue;
                         string nom = Nombre(d);
-                        if (string.IsNullOrEmpty(nom)) nom = "Salida " + (i + 1);
+                        if (string.IsNullOrEmpty(nom)) nom = (flujo == 1 ? "Micrófono " : "Salida ") + (i + 1);
                         res.Add(id + "|" + nom.Replace("|", "/") + "|" + (string.Equals(id, pred, StringComparison.OrdinalIgnoreCase) ? "1" : "0"));
                     } finally { Soltar(d); }
                 }
@@ -565,6 +612,127 @@ namespace Nativo {
                 return ok;
             } catch { return false; }
             finally { Soltar(pc); }
+        }
+        // --- Volumen general y por programa (sesiones de audio de la salida predeterminada) ---
+        [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IAudioSessionManager2 {
+            [PreserveSig] int GetAudioSessionControl(IntPtr guid, int flags, out IntPtr ctl);
+            [PreserveSig] int GetSimpleAudioVolume(IntPtr guid, int flags, out IntPtr vol);
+            [PreserveSig] int GetSessionEnumerator(out IAudioSessionEnumerator lista);
+        }
+        [ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IAudioSessionEnumerator {
+            [PreserveSig] int GetCount(out int n);
+            [PreserveSig] int GetSession(int i, out IAudioSessionControl2 s);
+        }
+        [ComImport, Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IAudioSessionControl2 {
+            [PreserveSig] int GetState(out int estado);
+            [PreserveSig] int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string nombre);
+            [PreserveSig] int SetDisplayName(IntPtr a, IntPtr b);
+            [PreserveSig] int GetIconPath(IntPtr a);
+            [PreserveSig] int SetIconPath(IntPtr a, IntPtr b);
+            [PreserveSig] int GetGroupingParam(IntPtr a);
+            [PreserveSig] int SetGroupingParam(IntPtr a, IntPtr b);
+            [PreserveSig] int RegisterAudioSessionNotification(IntPtr a);
+            [PreserveSig] int UnregisterAudioSessionNotification(IntPtr a);
+            [PreserveSig] int GetSessionIdentifier(IntPtr a);
+            [PreserveSig] int GetSessionInstanceIdentifier(IntPtr a);
+            [PreserveSig] int GetProcessId(out uint pid);
+            [PreserveSig] int IsSystemSoundsSession();
+        }
+        [ComImport, Guid("87CE5498-68D6-44E5-9215-6F24A0EB9F05"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface ISimpleAudioVolume {
+            [PreserveSig] int SetMasterVolume(float nivel, ref Guid ctx);
+            [PreserveSig] int GetMasterVolume(out float nivel);
+            [PreserveSig] int SetMute(int mudo, ref Guid ctx);
+            [PreserveSig] int GetMute(out int mudo);
+        }
+        [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IAudioEndpointVolume {
+            [PreserveSig] int RegisterControlChangeNotify(IntPtr a);
+            [PreserveSig] int UnregisterControlChangeNotify(IntPtr a);
+            [PreserveSig] int GetChannelCount(out uint n);
+            [PreserveSig] int SetMasterVolumeLevel(float db, ref Guid ctx);
+            [PreserveSig] int SetMasterVolumeLevelScalar(float nivel, ref Guid ctx);
+            [PreserveSig] int GetMasterVolumeLevel(out float db);
+            [PreserveSig] int GetMasterVolumeLevelScalar(out float nivel);
+        }
+        static object Activar(Guid iid) {
+            IMMDeviceEnumerator en = null; IMMDevice d = null;
+            try {
+                en = (IMMDeviceEnumerator)new EnumeradorCom();
+                if (en.GetDefaultAudioEndpoint(0, 1, out d) != 0 || d == null) return null;
+                IntPtr p;
+                if (d.Activate(ref iid, 23, IntPtr.Zero, out p) != 0 || p == IntPtr.Zero) return null;
+                try { return Marshal.GetObjectForIUnknown(p); } finally { Marshal.Release(p); }
+            } finally { Soltar(d); Soltar(en); }
+        }
+        // Volumen general de la salida predeterminada, de 0 a 100 (-1 si no se pudo leer)
+        public static int General() {
+            IAudioEndpointVolume v = null;
+            try {
+                v = Activar(typeof(IAudioEndpointVolume).GUID) as IAudioEndpointVolume;
+                float f;
+                if (v == null || v.GetMasterVolumeLevelScalar(out f) != 0) return -1;
+                return (int)Math.Round(f * 100);
+            } catch { return -1; } finally { Soltar(v); }
+        }
+        public static bool PonerGeneral(int nivel) {
+            IAudioEndpointVolume v = null;
+            try {
+                v = Activar(typeof(IAudioEndpointVolume).GUID) as IAudioEndpointVolume;
+                Guid g = Guid.Empty;
+                return v != null && v.SetMasterVolumeLevelScalar(Math.Max(0, Math.Min(100, nivel)) / 100f, ref g) == 0;
+            } catch { return false; } finally { Soltar(v); }
+        }
+        // Cada elemento: "pid|nombre|volumen 0-100". Una por programa (el volumen es el de su primera sesión).
+        public static string[] Sesiones() {
+            var res = new System.Collections.Generic.List<string>();
+            var vistos = new System.Collections.Generic.HashSet<uint>();
+            IAudioSessionManager2 m = null; IAudioSessionEnumerator l = null;
+            try {
+                m = Activar(typeof(IAudioSessionManager2).GUID) as IAudioSessionManager2;
+                if (m == null || m.GetSessionEnumerator(out l) != 0 || l == null) return res.ToArray();
+                int n;
+                if (l.GetCount(out n) != 0) return res.ToArray();
+                for (int i = 0; i < n; i++) {
+                    IAudioSessionControl2 s = null;
+                    try {
+                        if (l.GetSession(i, out s) != 0 || s == null) continue;
+                        int est; if (s.GetState(out est) != 0 || est == 2) continue;   // 2 = sesión terminada
+                        uint pid; if (s.GetProcessId(out pid) != 0) continue;
+                        if (!vistos.Add(pid)) continue;
+                        string nom; if (s.GetDisplayName(out nom) != 0) nom = "";
+                        var sv = s as ISimpleAudioVolume;
+                        float f = 1; if (sv == null || sv.GetMasterVolume(out f) != 0) f = 1;
+                        res.Add(pid + "|" + (nom ?? "").Replace("|", "/") + "|" + (int)Math.Round(f * 100));
+                    } catch { } finally { Soltar(s); }
+                }
+            } catch { } finally { Soltar(l); Soltar(m); }
+            return res.ToArray();
+        }
+        // Pone el volumen a todas las sesiones de ese programa
+        public static bool PonerSesion(uint pidBuscado, int nivel) {
+            bool ok = false;
+            IAudioSessionManager2 m = null; IAudioSessionEnumerator l = null;
+            try {
+                m = Activar(typeof(IAudioSessionManager2).GUID) as IAudioSessionManager2;
+                if (m == null || m.GetSessionEnumerator(out l) != 0 || l == null) return false;
+                int n;
+                if (l.GetCount(out n) != 0) return false;
+                for (int i = 0; i < n; i++) {
+                    IAudioSessionControl2 s = null;
+                    try {
+                        if (l.GetSession(i, out s) != 0 || s == null) continue;
+                        uint pid; if (s.GetProcessId(out pid) != 0 || pid != pidBuscado) continue;
+                        var sv = s as ISimpleAudioVolume;
+                        Guid g = Guid.Empty;
+                        if (sv != null && sv.SetMasterVolume(Math.Max(0, Math.Min(100, nivel)) / 100f, ref g) == 0) ok = true;
+                    } catch { } finally { Soltar(s); }
+                }
+            } catch { } finally { Soltar(l); Soltar(m); }
+            return ok;
         }
     }
     // Barra de título de la ventana con los colores del tema (en Windows 10 solo se puede elegir clara u oscura).
@@ -585,7 +753,205 @@ namespace Nativo {
             SendMessage(h, 0x0086, activa ? new IntPtr(1) : IntPtr.Zero, IntPtr.Zero);
         }
     }
+    // Ícono del color del tema: cambia el tono del fondo azul (y si hace falta el de la aguja) píxel por píxel (BGRA).
+    public static class IconoTema {
+        [DllImport("shell32.dll")] static extern void SHChangeNotify(int e, uint f, IntPtr a, IntPtr b);
+        public static void AvisarCambio() { SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); }
+        public static void Tenir(byte[] p, double tono, double sat, double brillo, double tonoAguja) {
+            for (int i = 0; i + 3 < p.Length; i += 4) {
+                if (p[i + 3] == 0) continue;
+                double b = p[i] / 255.0, g = p[i + 1] / 255.0, r = p[i + 2] / 255.0;
+                double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b)), d = max - min;
+                if (max <= 0 || d <= 0) continue;
+                double s = d / max, v = max, h;
+                if (max == r) h = 60 * (((g - b) / d) % 6); else if (max == g) h = 60 * (((b - r) / d) + 2); else h = 60 * (((r - g) / d) + 4);
+                if (h < 0) h += 360;
+                double nh, ns = s, nv = v;
+                if (h >= 195 && h <= 250) {
+                    double k = Math.Min(1, Math.Max(0, (s - 0.12) / 0.3));
+                    nh = tono < 0 ? h : tono;
+                    ns = Math.Min(1, s * (1 + (sat - 1) * k));
+                    nv = Math.Min(1, v * (1 + (brillo - 1) * k));
+                } else if (tonoAguja >= 0 && h >= 130 && h <= 185 && s > 0.25) {
+                    nh = tonoAguja;
+                } else continue;
+                double c = nv * ns, x = c * (1 - Math.Abs((nh / 60) % 2 - 1)), m = nv - c, rr, gg, bb;
+                if (nh < 60) { rr = c; gg = x; bb = 0; } else if (nh < 120) { rr = x; gg = c; bb = 0; } else if (nh < 180) { rr = 0; gg = c; bb = x; }
+                else if (nh < 240) { rr = 0; gg = x; bb = c; } else if (nh < 300) { rr = x; gg = 0; bb = c; } else { rr = c; gg = 0; bb = x; }
+                p[i] = (byte)Math.Round((bb + m) * 255); p[i + 1] = (byte)Math.Round((gg + m) * 255); p[i + 2] = (byte)Math.Round((rr + m) * 255);
+            }
+        }
+    }
+    // Teclas multimedia (volumen, y play/pausa y canciones si no hay sesión de medios a la vista).
+    public static class Medios {
+        [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+        public static void Tecla(byte vk) { keybd_event(vk, 0, 1, UIntPtr.Zero); keybd_event(vk, 0, 3, UIntPtr.Zero); }
+        // Mantener despierta: ni suspensión ni pantalla apagada mientras dure (vale para el hilo de la ventana)
+        [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint estado);
+        public static void Despierta(bool si) { SetThreadExecutionState(si ? 0x80000003u : 0x80000000u); }
+    }
+    // Atajos de teclado globales: una ventana invisible (solo para mensajes) recibe WM_HOTKEY. No consume nada mientras no se usan.
+    public static class Atajos {
+        delegate IntPtr ProcVentana(IntPtr h, uint m, IntPtr w, IntPtr l);
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct ClaseVentana { public uint style; public ProcVentana lpfnWndProc; public int cbClsExtra; public int cbWndExtra; public IntPtr hInstance; public IntPtr hIcon; public IntPtr hCursor; public IntPtr hbrBackground; public string lpszMenuName; public string lpszClassName; }
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern ushort RegisterClassW(ref ClaseVentana c);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateWindowExW(uint ex, string cls, string name, uint style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr inst, IntPtr param);
+        [DllImport("user32.dll")] static extern IntPtr DefWindowProcW(IntPtr h, uint m, IntPtr w, IntPtr l);
+        [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
+        [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandleW(string n);
+        static ProcVentana proc;
+        static IntPtr hwnd = IntPtr.Zero;
+        public static Action<int> AlPulsar;
+        static IntPtr Proc(IntPtr h, uint m, IntPtr w, IntPtr l) {
+            if (m == 0x0312) {
+                Action<int> a = AlPulsar;
+                if (a != null) { try { a(w.ToInt32()); } catch (Exception) { } }
+                return IntPtr.Zero;
+            }
+            return DefWindowProcW(h, m, w, l);
+        }
+        static bool Ventana() {
+            if (hwnd != IntPtr.Zero) return true;
+            proc = Proc;
+            ClaseVentana c = new ClaseVentana();
+            c.lpfnWndProc = proc;
+            c.lpszClassName = "ChauriTuneAtajos";
+            c.hInstance = GetModuleHandleW(null);
+            RegisterClassW(ref c);
+            hwnd = CreateWindowExW(0, "ChauriTuneAtajos", "", 0, 0, 0, 0, 0, new IntPtr(-3), IntPtr.Zero, c.hInstance, IntPtr.Zero);
+            return hwnd != IntPtr.Zero;
+        }
+        public static bool Poner(int id, uint mod, uint vk) { return Ventana() && RegisterHotKey(hwnd, id, mod, vk); }
+        public static void Quitar(int id) { if (hwnd != IntPtr.Zero) UnregisterHotKey(hwnd, id); }
+    }
+    // Placa de video NVIDIA para el monitor chico (nvml.dll, que viene con el driver).
+    public static class MiniGpu {
+        [StructLayout(LayoutKind.Sequential)] struct U { public uint Gpu; public uint Mem; }
+        [StructLayout(LayoutKind.Sequential)] struct M { public ulong Total; public ulong Free; public ulong Used; }
+        [DllImport("nvml.dll")] static extern int nvmlInit_v2();
+        [DllImport("nvml.dll")] static extern int nvmlDeviceGetHandleByIndex_v2(uint i, out IntPtr d);
+        [DllImport("nvml.dll")] static extern int nvmlDeviceGetUtilizationRates(IntPtr d, out U u);
+        [DllImport("nvml.dll")] static extern int nvmlDeviceGetClockInfo(IntPtr d, int t, out uint mhz);
+        [DllImport("nvml.dll")] static extern int nvmlDeviceGetPowerUsage(IntPtr d, out uint mw);
+        [DllImport("nvml.dll")] static extern int nvmlDeviceGetTemperature(IntPtr d, int s, out uint c);
+        [DllImport("nvml.dll")] static extern int nvmlDeviceGetMemoryInfo(IntPtr d, out M m);
+        [DllImport("nvml.dll", CharSet = CharSet.Ansi)] static extern int nvmlDeviceGetName(IntPtr d, System.Text.StringBuilder n, uint len);
+        static IntPtr dev;
+        static bool listo;
+        public static string Nombre = "";
+        public static bool Iniciar() {
+            if (listo) return true;
+            try {
+                if (nvmlInit_v2() != 0) return false;
+                if (nvmlDeviceGetHandleByIndex_v2(0, out dev) != 0) return false;
+                System.Text.StringBuilder sb = new System.Text.StringBuilder(96);
+                if (nvmlDeviceGetName(dev, sb, 96) == 0) Nombre = sb.ToString();
+                listo = true;
+            } catch (Exception) { return false; }
+            return true;
+        }
+        public static double[] Leer() {
+            double[] o = new double[7];
+            for (int i = 0; i < 7; i++) o[i] = double.NaN;
+            if (!listo) return o;
+            try {
+                U u; uint v; M m;
+                if (nvmlDeviceGetUtilizationRates(dev, out u) == 0) o[0] = u.Gpu;
+                if (nvmlDeviceGetClockInfo(dev, 0, out v) == 0) o[1] = v;
+                if (nvmlDeviceGetTemperature(dev, 0, out v) == 0) o[2] = v;
+                if (nvmlDeviceGetPowerUsage(dev, out v) == 0) o[3] = v / 1000.0;
+                if (nvmlDeviceGetMemoryInfo(dev, out m) == 0) { o[4] = m.Used; o[5] = m.Total; }
+                if (nvmlDeviceGetClockInfo(dev, 2, out v) == 0) o[6] = v;
+            } catch (Exception) { }
+            return o;
+        }
+    }
     // Monitor de recursos y funciones de RAMMap: listas de memoria, uso del procesador y red por programa.
+    // Dispositivo de audio elegido por programa ("Volumen de la aplicación y preferencias de dispositivo" de Windows).
+    // Si un programa tiene ahí su propio parlante o micrófono, no sigue al cambiar el predeterminado: esto lo libera para que
+    // siga al general. Es la misma función (no documentada) que usa Windows en esa pantalla y programas como EarTrumpet.
+    // Lo que un programa elige adentro de su propia configuración (Discord, OBS, un juego) no se puede cambiar desde afuera.
+    public static class AudioApps {
+        [DllImport("combase.dll", PreserveSig = true)] static extern int RoGetActivationFactory(IntPtr clase, ref Guid iid, out IntPtr fabrica);
+        [DllImport("combase.dll", PreserveSig = true)] static extern int WindowsCreateString([MarshalAs(UnmanagedType.LPWStr)] string s, int largo, out IntPtr hs);
+        [DllImport("combase.dll", PreserveSig = true)] static extern int WindowsDeleteString(IntPtr hs);
+        [DllImport("combase.dll", PreserveSig = true)] static extern IntPtr WindowsGetStringRawBuffer(IntPtr hs, out uint largo);
+        [ComImport, Guid("ab3d4648-e242-459f-b02f-541c70306324"), InterfaceType(ComInterfaceType.InterfaceIsIInspectable)]
+        interface IFabricaPolitica21H2 {
+            [PreserveSig] int R01(); [PreserveSig] int R02(); [PreserveSig] int R03(); [PreserveSig] int R04(); [PreserveSig] int R05();
+            [PreserveSig] int R06(); [PreserveSig] int R07(); [PreserveSig] int R08(); [PreserveSig] int R09(); [PreserveSig] int R10();
+            [PreserveSig] int R11(); [PreserveSig] int R12(); [PreserveSig] int R13(); [PreserveSig] int R14(); [PreserveSig] int R15();
+            [PreserveSig] int R16(); [PreserveSig] int R17(); [PreserveSig] int R18(); [PreserveSig] int R19();
+            [PreserveSig] int SetPersistedDefaultAudioEndpoint(uint pid, int flujo, int rol, IntPtr id);
+            [PreserveSig] int GetPersistedDefaultAudioEndpoint(uint pid, int flujo, int rol, out IntPtr id);
+            [PreserveSig] int ClearAllPersistedApplicationDefaultEndpoints();
+        }
+        [ComImport, Guid("2a59116d-6c4f-45e0-a74f-707e3fef9258"), InterfaceType(ComInterfaceType.InterfaceIsIInspectable)]
+        interface IFabricaPoliticaVieja {
+            [PreserveSig] int R01(); [PreserveSig] int R02(); [PreserveSig] int R03(); [PreserveSig] int R04(); [PreserveSig] int R05();
+            [PreserveSig] int R06(); [PreserveSig] int R07(); [PreserveSig] int R08(); [PreserveSig] int R09(); [PreserveSig] int R10();
+            [PreserveSig] int R11(); [PreserveSig] int R12(); [PreserveSig] int R13(); [PreserveSig] int R14(); [PreserveSig] int R15();
+            [PreserveSig] int R16(); [PreserveSig] int R17(); [PreserveSig] int R18(); [PreserveSig] int R19();
+            [PreserveSig] int SetPersistedDefaultAudioEndpoint(uint pid, int flujo, int rol, IntPtr id);
+            [PreserveSig] int GetPersistedDefaultAudioEndpoint(uint pid, int flujo, int rol, out IntPtr id);
+            [PreserveSig] int ClearAllPersistedApplicationDefaultEndpoints();
+        }
+        static object Fabrica() {
+            IntPtr clase = IntPtr.Zero;
+            try {
+                if (WindowsCreateString("Windows.Media.Internal.AudioPolicyConfig", 40, out clase) != 0) return null;
+                bool nuevo = Environment.OSVersion.Version.Build >= 21390;
+                // En las versiones anteriores de Windows 10 el orden interno de esta interfaz no está confirmado: llamar al
+                // lugar equivocado podría tocar otra cosa, así que ahí no se usa (Windows sigue cambiando el predeterminado igual).
+                if (!nuevo) return null;
+                Guid iid = typeof(IFabricaPolitica21H2).GUID;
+                IntPtr f;
+                if (RoGetActivationFactory(clase, ref iid, out f) != 0 || f == IntPtr.Zero) return null;
+                try { return Marshal.GetObjectForIUnknown(f); } finally { Marshal.Release(f); }
+            } catch { return null; }
+            finally { if (clase != IntPtr.Zero) WindowsDeleteString(clase); }
+        }
+        static int Leer(object f, uint pid, int flujo, int rol, out string id) {
+            id = null; IntPtr hs;
+            int r = (f is IFabricaPolitica21H2) ? ((IFabricaPolitica21H2)f).GetPersistedDefaultAudioEndpoint(pid, flujo, rol, out hs)
+                                                 : ((IFabricaPoliticaVieja)f).GetPersistedDefaultAudioEndpoint(pid, flujo, rol, out hs);
+            if (r == 0 && hs != IntPtr.Zero) {
+                try { uint n; IntPtr b = WindowsGetStringRawBuffer(hs, out n); id = (b != IntPtr.Zero && n > 0) ? Marshal.PtrToStringUni(b, (int)n) : null; }
+                finally { WindowsDeleteString(hs); }
+            }
+            return r;
+        }
+        static int Borrar(object f, uint pid, int flujo, int rol) {
+            return (f is IFabricaPolitica21H2) ? ((IFabricaPolitica21H2)f).SetPersistedDefaultAudioEndpoint(pid, flujo, rol, IntPtr.Zero)
+                                               : ((IFabricaPoliticaVieja)f).SetPersistedDefaultAudioEndpoint(pid, flujo, rol, IntPtr.Zero);
+        }
+        // Programas abiertos que tienen su propio dispositivo en Windows para ese flujo (0 = salida, 1 = micrófono).
+        // Si Soltar es true, se les borra esa elección y pasan a seguir al predeterminado (sin reiniciarlos).
+        // Devuelve los nombres de los programas, sin repetir. null = Windows no ofrece esta función.
+        public static string[] Propios(int flujo, bool soltar) {
+            object f = Fabrica();
+            if (f == null) return null;
+            var res = new System.Collections.Generic.List<string>();
+            try {
+                foreach (System.Diagnostics.Process p in System.Diagnostics.Process.GetProcesses()) {
+                    try {
+                        uint pid = (uint)p.Id;
+                        if (pid == 0) continue;
+                        bool tiene = false;
+                        for (int rol = 0; rol < 2 && !tiene; rol++) { string id; if (Leer(f, pid, flujo, rol, out id) == 0 && !string.IsNullOrEmpty(id)) tiene = true; }
+                        if (!tiene) continue;
+                        if (soltar) { for (int rol = 0; rol < 3; rol++) { try { Borrar(f, pid, flujo, rol); } catch { } } }
+                        string nom = p.ProcessName;
+                        if (!res.Contains(nom)) res.Add(nom);
+                    } catch { }
+                    finally { p.Dispose(); }
+                }
+            } finally { if (Marshal.IsComObject(f)) Marshal.ReleaseComObject(f); }
+            return res.ToArray();
+        }
+    }
     public static class Recursos {
         // Lista de procesos sin crear un objeto .NET por cada uno ni abrirlos (para el modo juego automático, cada 5 segundos)
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct PROCESSENTRY32W {
@@ -652,6 +1018,44 @@ namespace Nativo {
             } finally { CloseHandle(t); }
         }
         static void Privilegios() { if (privOk) return; Privilegio("SeProfileSingleProcessPrivilege"); Privilegio("SeIncreaseQuotaPrivilege"); privOk = true; }
+
+        // Modern Standby (espera moderna, S0 de bajo consumo): en esos equipos Windows solo garantiza el plan Equilibrado
+        // y lo que se ajusta es el "Modo de energía". Se lee el campo AoAc de SYSTEM_POWER_CAPABILITIES (byte 20), sin
+        // depender del idioma de Windows ni abrir powercfg. 1 = sí, 0 = no, -1 = no se pudo saber.
+        [DllImport("powrprof.dll")] static extern uint CallNtPowerInformation(int nivel, IntPtr entrada, uint largoEntrada, byte[] salida, uint largoSalida);
+        public static int EsS0() {
+            try {
+                byte[] c = new byte[76];
+                if (CallNtPowerInformation(4, IntPtr.Zero, 0, c, 76) != 0) return -1;
+                return c[20] != 0 ? 1 : 0;
+            } catch { return -1; }
+        }
+        // Temporizador fino solo mientras dura la partida: lo pide este proceso y, con GlobalTimerResolutionRequests = 1
+        // (Windows 11), vale para todo el sistema. Si Chauri Tune se cierra, Windows lo suelta solo.
+        // Devuelve la resolución vigente en unidades de 100 ns (5000 = 0,5 ms).
+        [StructLayout(LayoutKind.Sequential)] struct PPTHR { public uint Version; public uint ControlMask; public uint StateMask; }
+        [DllImport("kernel32.dll")] static extern bool SetProcessInformation(IntPtr p, int clase, ref PPTHR info, int largo);
+        [DllImport("ntdll.dll")] static extern int NtSetTimerResolution(uint deseada, bool poner, out uint actual);
+        [DllImport("ntdll.dll")] static extern int NtQueryTimerResolution(out uint gruesa, out uint fina, out uint actual);
+        // Proceso de la ventana que está adelante (el juego, en una partida): a ese nunca se le baja la prioridad.
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        public static int ProcesoAdelante() {
+            uint pid = 0;
+            try { IntPtr h = GetForegroundWindow(); if (h != IntPtr.Zero) GetWindowThreadProcessId(h, out pid); } catch { }
+            return (int)pid;
+        }
+        public static uint TimerFino(bool poner) {
+            uint g, f, a;
+            NtQueryTimerResolution(out g, out f, out a);
+            if (poner) {
+                // Windows 11 ignora el pedido de los procesos en segundo plano: este proceso se excluye de eso.
+                try { PPTHR i = new PPTHR(); i.Version = 1; i.ControlMask = 4; i.StateMask = 0; SetProcessInformation(GetCurrentProcess(), 4, ref i, 12); } catch { }
+            }
+            uint quiero = Math.Max(5000u, f);
+            NtSetTimerResolution(quiero, poner, out a);
+            return a;
+        }
 
         // 2 = vaciar conjuntos de trabajo, 3 = escribir la memoria modificada, 4 = vaciar la memoria en espera,
         // 5 = vaciar la memoria en espera de prioridad baja. Devuelve 0 si salió bien (código NTSTATUS).
@@ -864,7 +1268,7 @@ if ($LiberarMemoria) {
         $ni = New-Object System.Windows.Forms.NotifyIcon
         $ni.Icon = [System.Drawing.SystemIcons]::Information
         $ni.Visible = $true
-        $ni.ShowBalloonTip(4000, 'Chauri Tune', $msg, [System.Windows.Forms.ToolTipIcon]::Info)
+        if (Globo-Permitido) { $ni.ShowBalloonTip(4000, 'Chauri Tune', $msg, [System.Windows.Forms.ToolTipIcon]::Info) }
         Start-Sleep -Seconds 5
         $ni.Dispose()
     } catch { }
@@ -994,943 +1398,1072 @@ if ($VigilarBateria) {
 # Ícono de Chauri Tune (una "C" blanca que también es un velocímetro, con la aguja verde arriba), guardado como .ico en base64:
 # 256, 48, 32, 24 y 16 px (los dos más chicos van simplificados para que se lean). Va adentro del script para no depender de archivos aparte.
 $Script:IconoB64 = @'
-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
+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
 '@
 # Ícono del acceso directo "Liberar memoria": el mismo velocímetro con la aguja abajo, sobre un módulo de RAM.
 $Script:IconoMemB64 = @'
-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
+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
+RU5ErkJggg==
 '@
 
 $Script:Splash = $null
@@ -1948,14 +2481,6 @@ if (-not ($Perfil -or $Ids -or $Listar -or $DeshacerUltima -or $Ayuda -or $Desha
     try {
         if ($JuntoAlReloj) { throw 'Al iniciar Windows se abre directo junto al reloj, sin pantalla de carga' }
         $sw0 = New-Object System.Windows.Window
-        $logo0 = $null
-        try {
-            $ms0 = New-Object IO.MemoryStream (, [Convert]::FromBase64String(($Script:IconoB64 -replace '\s', '')))
-            $fr0 = [System.Windows.Media.Imaging.BitmapDecoder]::Create($ms0, [System.Windows.Media.Imaging.BitmapCreateOptions]::None, [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad).Frames
-            $sw0.Icon = $fr0[0]
-            # El logo también va en la pantalla de carga, al lado del nombre (el cuadro más grande del ícono).
-            $logo0 = @($fr0 | Sort-Object { $_.PixelWidth } -Descending)[0]
-        } catch { }
         $sw0.WindowStyle = [System.Windows.WindowStyle]::None
         $sw0.AllowsTransparency = $true
         $sw0.Background = [System.Windows.Media.Brushes]::Transparent
@@ -1966,23 +2491,39 @@ if (-not ($Perfil -or $Ids -or $Listar -or $DeshacerUltima -or $Ayuda -or $Desha
         $sw0.Title = 'Chauri Tune'
         $sw0.Topmost = $true
         $pin0 = { param($c) [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.ColorConverter]::ConvertFromString($c)) }
-        # La pantalla de carga usa el tema con el que se cerró Chauri Tune; la primera vez, el modo de Windows (claro u oscuro).
+        # La pantalla de carga usa el tema con el que se cerró Chauri Tune; la primera vez, el que va con los colores de Windows.
         $tema0 = $null
         try {
             $cf0 = Join-Path (Carpeta-Datos) 'config.json'
             if (Test-Path -LiteralPath $cf0) {
                 $c0 = Get-Content -LiteralPath $cf0 -Raw -Encoding UTF8 | ConvertFrom-Json
-                if ([string]$c0.Tema -in 'Claro', 'Oscuro', 'Medianoche') { $tema0 = [string]$c0.Tema }
+                if ([string]$c0.Tema -in 'Claro', 'Oscuro', 'Medianoche', 'Neon', 'Rosa', 'Negro', 'Esmeralda', 'Turquesa', 'Cereza', 'Atardecer') { $tema0 = [string]$c0.Tema }
                 elseif ($null -ne $c0.Oscuro) { $tema0 = $(if ([bool]$c0.Oscuro) { 'Oscuro' } else { 'Claro' }) }
             }
         } catch { }
-        if (-not $tema0) {
-            try { $tema0 = $(if ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name AppsUseLightTheme -ErrorAction Stop).AppsUseLightTheme -eq 0) { 'Oscuro' } else { 'Claro' }) } catch { $tema0 = 'Claro' }
-        }
+        if (-not $tema0) { $tema0 = Tema-SegunWindows }
+        $logo0 = $null
+        try {
+            # Con el ícono del color del tema si ya está armado (se arma la primera vez que se elige el tema); si no, el original.
+            $ico0 = Join-Path (Carpeta-Datos) ('chauritune-icono-6-' + ([string]$tema0).ToLowerInvariant() + '.ico')
+            if (Test-Path -LiteralPath $ico0) { $ms0 = New-Object IO.MemoryStream (, [IO.File]::ReadAllBytes($ico0)) }
+            else { $ms0 = New-Object IO.MemoryStream (, [Convert]::FromBase64String(($Script:IconoB64 -replace '\s', ''))) }
+            $fr0 = [System.Windows.Media.Imaging.BitmapDecoder]::Create($ms0, [System.Windows.Media.Imaging.BitmapCreateOptions]::None, [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad).Frames
+            $sw0.Icon = $fr0[0]
+            # El logo también va en la pantalla de carga, al lado del nombre (el cuadro más grande del ícono).
+            $logo0 = @($fr0 | Sort-Object { $_.PixelWidth } -Descending)[0]
+        } catch { }
         $col0 = @{
             Claro      = @{ F = '#FFFFFF'; B = '#D0D0D0'; T = '#1F1F1F'; A = '#0067C0'; S = '#5A5A5A'; P = '#E6E6E6' }
             Oscuro     = @{ F = '#25272C'; B = '#3A3D44'; T = '#E3E6EA'; A = '#7AA7DB'; S = '#8D949E'; P = '#3A3D44' }
-            Medianoche = @{ F = '#1B1E26'; B = '#2C3140'; T = '#C9D0DC'; A = '#6F8FCF'; S = '#78808F'; P = '#2C3140' }
+            Medianoche = @{ F = '#131B2E'; B = '#25314B'; T = '#C9D3E6'; A = '#6F8FCF'; S = '#78808F'; P = '#25314B' }
+            Neon       = @{ F = '#190F28'; B = '#3E2663'; T = '#E9E6EF'; A = '#B86BFF'; S = '#A39CB0'; P = '#2D1C47' }
+            Rosa       = @{ F = '#22111C'; B = '#4A2440'; T = '#EEE7EB'; A = '#FF6EC7'; S = '#ABA0A7'; P = '#3A1C31' }
+            Negro      = @{ F = '#0D0D0F'; B = '#27272A'; T = '#E4E4E7'; A = '#E4E4E7'; S = '#8B8B93'; P = '#202024' }
+            Esmeralda  = @{ F = '#14201C'; B = '#284036'; T = '#E4EAE7'; A = '#3DDC97'; S = '#9AA7A1'; P = '#223830' }
+            Turquesa   = @{ F = '#111E24'; B = '#24404A'; T = '#E3E9EB'; A = '#2FD4E0'; S = '#97A5A9'; P = '#1E3640' }
+            Cereza     = @{ F = '#211216'; B = '#46242C'; T = '#EDE7E8'; A = '#FF4D6D'; S = '#A99FA1'; P = '#381D24' }
+            Atardecer  = @{ F = '#211810'; B = '#463322'; T = '#EEE9E3'; A = '#FF9F45'; S = '#ABA196'; P = '#382A1C' }
         }[$tema0]
         $b0 = [System.Windows.Controls.Border]::new()
         $b0.Background = & $pin0 $col0.F; $b0.BorderBrush = & $pin0 $col0.B
@@ -2266,10 +2807,22 @@ $Script:HdrAj           = @{}
 $Script:FiltroIn        = @()
 $Script:HdrIn           = @{}
 $Script:Temas = @{
-    Claro      = @{ BrFondo = '#F3F3F3'; BrPanel = '#FFFFFF'; BrTab = '#E6E6E6'; BrTexto = '#1F1F1F'; BrTextoSuave = '#5A5A5A'; BrBorde = '#D0D0D0'; BrAcento = '#0067C0'; BrBotonGris = '#DADADA'; BrTextoBotonGris = '#202020'; BrOk = '#107C10'; BrAviso = '#B45309'; BrError = '#C42B1C'; BrBannerSim = '#FFF4CE'; BrBannerReal = '#FDE7E9'; BrHeader = '#E4EAF2'; BrHeaderTexto = '#1C2735'; BrHeaderSub = '#4D5D72'; BrHeaderAcento = '#0067C0'; BrHeaderBoton = '#D2DBE7'; BrSel = '#CCE4F7' }
-    Oscuro     = @{ BrFondo = '#1C1D21'; BrPanel = '#25272C'; BrTab = '#2F3238'; BrTexto = '#C7CBD1'; BrTextoSuave = '#8D949E'; BrBorde = '#3A3D44'; BrAcento = '#7AA7DB'; BrBotonGris = '#3A3D44'; BrTextoBotonGris = '#C7CBD1'; BrOk = '#7DBE8A'; BrAviso = '#D9A441'; BrError = '#E07A7A'; BrBannerSim = '#3A3420'; BrBannerReal = '#3D2528'; BrHeader = '#20232A'; BrHeaderTexto = '#AEB7C4'; BrHeaderSub = '#7F8896'; BrHeaderAcento = '#7AA7DB'; BrHeaderBoton = '#323843'; BrSel = '#2D4258' }
-    Medianoche = @{ BrFondo = '#14161C'; BrPanel = '#1B1E26'; BrTab = '#232733'; BrTexto = '#AEB6C4'; BrTextoSuave = '#78808F'; BrBorde = '#2C3140'; BrAcento = '#6F8FCF'; BrBotonGris = '#2C3140'; BrTextoBotonGris = '#AEB6C4'; BrOk = '#6FAF7E'; BrAviso = '#C79A3E'; BrError = '#D27077'; BrBannerSim = '#2D2A1D'; BrBannerReal = '#2E2026'; BrHeader = '#171A22'; BrHeaderTexto = '#98A3B4'; BrHeaderSub = '#6E7787'; BrHeaderAcento = '#6F8FCF'; BrHeaderBoton = '#262B37'; BrSel = '#263752' }
+    Claro      = @{ BrFondo = '#F3F3F3'; BrPanel = '#FFFFFF'; BrTab = '#E6E6E6'; BrTexto = '#1F1F1F'; BrTextoSuave = '#5A5A5A'; BrBorde = '#D0D0D0'; BrAcento = '#0067C0'; BrBotonGris = '#DADADA'; BrTextoBotonGris = '#202020'; BrOk = '#107C10'; BrAviso = '#B45309'; BrError = '#C42B1C'; BrBannerSim = '#FFF4CE'; BrBannerReal = '#FDE7E9'; BrHeader = '#E4EAF2'; BrHeaderTexto = '#1C2735'; BrHeaderSub = '#4D5D72'; BrHeaderAcento = '#0067C0'; BrHeaderBoton = '#D2DBE7'; BrSel = '#CCE4F7'; BrBoton = '#0067C0'; BrTextoBoton = '#FFFFFF' }
+    Oscuro     = @{ BrFondo = '#1C1D21'; BrPanel = '#25272C'; BrTab = '#2F3238'; BrTexto = '#C7CBD1'; BrTextoSuave = '#8D949E'; BrBorde = '#3A3D44'; BrAcento = '#7AA7DB'; BrBotonGris = '#3A3D44'; BrTextoBotonGris = '#C7CBD1'; BrOk = '#7DBE8A'; BrAviso = '#D9A441'; BrError = '#E07A7A'; BrBannerSim = '#3A3420'; BrBannerReal = '#3D2528'; BrHeader = '#20232A'; BrHeaderTexto = '#AEB7C4'; BrHeaderSub = '#7F8896'; BrHeaderAcento = '#7AA7DB'; BrHeaderBoton = '#323843'; BrSel = '#2D4258'; BrBoton = '#0D0E11'; BrTextoBoton = '#FFFFFF' }
+    Medianoche = @{ BrFondo = '#0D1322'; BrPanel = '#131B2E'; BrTab = '#1A243B'; BrTexto = '#B9C3D6'; BrTextoSuave = '#78808F'; BrBorde = '#25314B'; BrAcento = '#6F8FCF'; BrBotonGris = '#25314B'; BrTextoBotonGris = '#B9C3D6'; BrOk = '#6FAF7E'; BrAviso = '#C79A3E'; BrError = '#D27077'; BrBannerSim = '#2D2A1D'; BrBannerReal = '#2E2026'; BrHeader = '#0A101D'; BrHeaderTexto = '#98A3B4'; BrHeaderSub = '#6E7787'; BrHeaderAcento = '#6F8FCF'; BrHeaderBoton = '#1A243B'; BrSel = '#1E3157'; BrBoton = '#05060A'; BrTextoBoton = '#FFFFFF' }
+    Neon       = @{ BrFondo = '#110A1B'; BrPanel = '#190F28'; BrTab = '#241539'; BrTexto = '#E9E6EF'; BrTextoSuave = '#A39CB0'; BrBorde = '#3E2663'; BrAcento = '#B86BFF'; BrBotonGris = '#2D1C47'; BrTextoBotonGris = '#E9E6EF'; BrOk = '#5EE6A8'; BrAviso = '#FFC857'; BrError = '#FF5C8A'; BrBannerSim = '#2E2614'; BrBannerReal = '#3A1430'; BrHeader = '#150C23'; BrHeaderTexto = '#DCC8FF'; BrHeaderSub = '#9579C4'; BrHeaderAcento = '#C77DFF'; BrHeaderBoton = '#2C1A47'; BrSel = '#41206E'; BrBoton = '#8A3FFC'; BrTextoBoton = '#FFFFFF' }
+    Rosa       = @{ BrFondo = '#170B13'; BrPanel = '#22111C'; BrTab = '#2E1726'; BrTexto = '#EEE7EB'; BrTextoSuave = '#ABA0A7'; BrBorde = '#4A2440'; BrAcento = '#FF6EC7'; BrBotonGris = '#3A1C31'; BrTextoBotonGris = '#EEE7EB'; BrOk = '#5FE3A1'; BrAviso = '#FFC857'; BrError = '#FF5C5C'; BrBannerSim = '#2E2614'; BrBannerReal = '#3D1424'; BrHeader = '#1B0D17'; BrHeaderTexto = '#EBCBE0'; BrHeaderSub = '#A57C96'; BrHeaderAcento = '#FF6EC7'; BrHeaderBoton = '#33182B'; BrSel = '#4D1D3E'; BrBoton = '#E0389E'; BrTextoBoton = '#FFFFFF' }
+    Negro      = @{ BrFondo = '#000000'; BrPanel = '#0D0D0F'; BrTab = '#18181B'; BrTexto = '#E4E4E7'; BrTextoSuave = '#8B8B93'; BrBorde = '#27272A'; BrAcento = '#E4E4E7'; BrBotonGris = '#202024'; BrTextoBotonGris = '#E4E4E7'; BrOk = '#6FCF8E'; BrAviso = '#E8B04B'; BrError = '#F07178'; BrBannerSim = '#2A2414'; BrBannerReal = '#2E1418'; BrHeader = '#000000'; BrHeaderTexto = '#D4D4D8'; BrHeaderSub = '#7A7A82'; BrHeaderAcento = '#FFFFFF'; BrHeaderBoton = '#1C1C20'; BrSel = '#2A2A2E'; BrBoton = '#F2F2F3'; BrTextoBoton = '#000000' }
+    Esmeralda  = @{ BrFondo = '#0E1714'; BrPanel = '#14201C'; BrTab = '#1B2C26'; BrTexto = '#E4EAE7'; BrTextoSuave = '#9AA7A1'; BrBorde = '#284036'; BrAcento = '#3DDC97'; BrBotonGris = '#223830'; BrTextoBotonGris = '#E4EAE7'; BrOk = '#5FE3A1'; BrAviso = '#E6B85C'; BrError = '#F07A7A'; BrBannerSim = '#2B2A16'; BrBannerReal = '#33191C'; BrHeader = '#101B17'; BrHeaderTexto = '#C2DDD0'; BrHeaderSub = '#7C9A8D'; BrHeaderAcento = '#3DDC97'; BrHeaderBoton = '#1F332B'; BrSel = '#1C4434'; BrBoton = '#119E66'; BrTextoBoton = '#FFFFFF' }
+    Turquesa   = @{ BrFondo = '#0B1519'; BrPanel = '#111E24'; BrTab = '#182B33'; BrTexto = '#E3E9EB'; BrTextoSuave = '#97A5A9'; BrBorde = '#24404A'; BrAcento = '#2FD4E0'; BrBotonGris = '#1E3640'; BrTextoBotonGris = '#E3E9EB'; BrOk = '#5FE3A1'; BrAviso = '#E6B85C'; BrError = '#F07A7A'; BrBannerSim = '#2A2916'; BrBannerReal = '#32191E'; BrHeader = '#0E1A1F'; BrHeaderTexto = '#BFDCE4'; BrHeaderSub = '#7896A0'; BrHeaderAcento = '#2FD4E0'; BrHeaderBoton = '#1B313A'; BrSel = '#16424C'; BrBoton = '#0E8FA0'; BrTextoBoton = '#FFFFFF' }
+    Cereza     = @{ BrFondo = '#170C0F'; BrPanel = '#211216'; BrTab = '#2D181E'; BrTexto = '#EDE7E8'; BrTextoSuave = '#A99FA1'; BrBorde = '#46242C'; BrAcento = '#FF4D6D'; BrBotonGris = '#381D24'; BrTextoBotonGris = '#EDE7E8'; BrOk = '#5FE3A1'; BrAviso = '#FFC857'; BrError = '#FF6B6B'; BrBannerSim = '#2E2614'; BrBannerReal = '#3D141C'; BrHeader = '#1B0E12'; BrHeaderTexto = '#E6C8CE'; BrHeaderSub = '#A07B83'; BrHeaderAcento = '#FF4D6D'; BrHeaderBoton = '#33191F'; BrSel = '#4A1B26'; BrBoton = '#D61F45'; BrTextoBoton = '#FFFFFF' }
+    Atardecer  = @{ BrFondo = '#17110B'; BrPanel = '#211810'; BrTab = '#2D2116'; BrTexto = '#EEE9E3'; BrTextoSuave = '#ABA196'; BrBorde = '#463322'; BrAcento = '#FF9F45'; BrBotonGris = '#382A1C'; BrTextoBotonGris = '#EEE9E3'; BrOk = '#7DDC8E'; BrAviso = '#FFD166'; BrError = '#FF6B6B'; BrBannerSim = '#33280F'; BrBannerReal = '#3A1A16'; BrHeader = '#1B140D'; BrHeaderTexto = '#E8D3BC'; BrHeaderSub = '#A38A70'; BrHeaderAcento = '#FF9F45'; BrHeaderBoton = '#33261A'; BrSel = '#4A3218'; BrBoton = '#E0701A'; BrTextoBoton = '#FFFFFF' }
 }
+
+# Orden en la paleta de temas
+$Script:OrdenTemas = @('Claro', 'Oscuro', 'Medianoche', 'Negro', 'Neon', 'Rosa', 'Cereza', 'Atardecer', 'Esmeralda', 'Turquesa')
+# Nombre que se ve (el guardado en config.json sigue siendo 'Neon', así no se pierde el tema elegido)
+function Nombre-Tema { param([string]$T) if ($T -eq 'Neon') { return 'Neón' } return $T }
 
 $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
 $Script:Build      = [int]$cv.CurrentBuildNumber
@@ -2285,6 +2838,8 @@ $Script:NombreWin  = $(if ($Script:EsWin10) { 'Windows 10' } else { 'Windows 11'
 function Actualizar-UI {
     if ($Script:Ventana) {
         $Script:Ventana.Dispatcher.Invoke([Action]{}, [System.Windows.Threading.DispatcherPriority]::Background)
+    } elseif ($Script:MiniMon) {
+        $Script:MiniMon.W.Dispatcher.Invoke([Action]{}, [System.Windows.Threading.DispatcherPriority]::Background)
     }
 }
 
@@ -2942,9 +3497,106 @@ function Actualizar-Banner {
 }
 
 function Siguiente-Tema {
-    $orden = @('Claro', 'Oscuro', 'Medianoche')
+    $orden = $Script:OrdenTemas
     $i = [array]::IndexOf($orden, $Script:Tema)
     return $orden[($i + 1) % $orden.Count]
+}
+
+
+# Paleta de temas: se arma recién al tocar el botón Tema (no suma nada al abrir Chauri Tune).
+function Abrir-PaletaTemas {
+    if ($Script:PopTemas -and $Script:PopTemas.IsOpen) { $Script:PopTemas.IsOpen = $false; return }
+    $pop = [System.Windows.Controls.Primitives.Popup]::new()
+    $pop.PlacementTarget = $Script:Ctl.BtnTema
+    $pop.Placement = [System.Windows.Controls.Primitives.PlacementMode]::Bottom
+    $pop.VerticalOffset = 6
+    $pop.StaysOpen = $false
+    $pop.AllowsTransparency = $true
+    $pop.PopupAnimation = [System.Windows.Controls.Primitives.PopupAnimation]::Fade
+    $raiz = [System.Windows.Controls.Border]::new()
+    $raiz.CornerRadius = [System.Windows.CornerRadius]::new(10)
+    $raiz.BorderThickness = [System.Windows.Thickness]::new(1)
+    $raiz.Padding = [System.Windows.Thickness]::new(12, 10, 12, 12)
+    $raiz.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, 'BrPanel')
+    $raiz.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, 'BrBorde')
+    $sp = [System.Windows.Controls.StackPanel]::new()
+    $tit = [System.Windows.Controls.TextBlock]::new()
+    $tit.Text = 'Elegí un tema'
+    $tit.FontSize = 13.5
+    $tit.FontWeight = [System.Windows.FontWeights]::SemiBold
+    $tit.Margin = [System.Windows.Thickness]::new(4, 0, 0, 8)
+    $tit.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
+    [void]$sp.Children.Add($tit)
+    $wp = [System.Windows.Controls.WrapPanel]::new()
+    $wp.Width = 5 * 136
+    foreach ($n in $Script:OrdenTemas) {
+        $c = $Script:Temas[$n]
+        if (-not $c) { continue }
+        $actual = ($n -eq $Script:Tema)
+        $tile = [System.Windows.Controls.Border]::new()
+        $tile.Width = 128; $tile.Height = 84
+        $tile.Margin = [System.Windows.Thickness]::new(4)
+        $tile.CornerRadius = [System.Windows.CornerRadius]::new(8)
+        $tile.BorderThickness = [System.Windows.Thickness]::new($(if ($actual) { 2 } else { 1 }))
+        $tile.BorderBrush = Pincel $(if ($actual) { $c.BrAcento } else { $c.BrBorde })
+        $tile.Background = Pincel $c.BrFondo
+        $tile.Cursor = [System.Windows.Input.Cursors]::Hand
+        $tile.Tag = $n
+        $tile.ToolTip = Nombre-Tema $n
+        $g = [System.Windows.Controls.Grid]::new()
+        $r1 = [System.Windows.Controls.RowDefinition]::new(); $r1.Height = [System.Windows.GridLength]::new(16)
+        $r2 = [System.Windows.Controls.RowDefinition]::new(); $r2.Height = [System.Windows.GridLength]::new(1, [System.Windows.GridUnitType]::Star)
+        $r3 = [System.Windows.Controls.RowDefinition]::new(); $r3.Height = [System.Windows.GridLength]::Auto
+        $g.RowDefinitions.Add($r1); $g.RowDefinitions.Add($r2); $g.RowDefinitions.Add($r3)
+        # Mini ventana: encabezado, un renglón de texto, un botón y el acento
+        $cab = [System.Windows.Controls.Border]::new()
+        $cab.Background = Pincel $c.BrHeader
+        $cab.CornerRadius = [System.Windows.CornerRadius]::new(7, 7, 0, 0)
+        $pt = [System.Windows.Shapes.Ellipse]::new(); $pt.Width = 6; $pt.Height = 6; $pt.Fill = Pincel $c.BrHeaderAcento
+        $pt.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Left; $pt.Margin = [System.Windows.Thickness]::new(8, 0, 0, 0)
+        $cab.Child = $pt
+        [System.Windows.Controls.Grid]::SetRow($cab, 0)
+        $cuerpo = [System.Windows.Controls.StackPanel]::new()
+        $cuerpo.Margin = [System.Windows.Thickness]::new(8, 6, 8, 0)
+        $panel = [System.Windows.Controls.Border]::new()
+        $panel.Background = Pincel $c.BrPanel; $panel.CornerRadius = [System.Windows.CornerRadius]::new(3)
+        $panel.Padding = [System.Windows.Thickness]::new(5, 4, 5, 4)
+        $fila = [System.Windows.Controls.StackPanel]::new(); $fila.Orientation = [System.Windows.Controls.Orientation]::Horizontal
+        $btn = [System.Windows.Controls.Border]::new(); $btn.Width = 30; $btn.Height = 8; $btn.CornerRadius = [System.Windows.CornerRadius]::new(2); $btn.Background = Pincel $c.BrBoton
+        $lin = [System.Windows.Controls.Border]::new(); $lin.Width = 34; $lin.Height = 4; $lin.CornerRadius = [System.Windows.CornerRadius]::new(2); $lin.Background = Pincel $c.BrTextoSuave
+        $lin.Margin = [System.Windows.Thickness]::new(6, 0, 0, 0); $lin.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+        $ac = [System.Windows.Shapes.Ellipse]::new(); $ac.Width = 8; $ac.Height = 8; $ac.Fill = Pincel $c.BrAcento; $ac.Margin = [System.Windows.Thickness]::new(6, 0, 0, 0)
+        [void]$fila.Children.Add($btn); [void]$fila.Children.Add($lin); [void]$fila.Children.Add($ac)
+        $panel.Child = $fila
+        [void]$cuerpo.Children.Add($panel)
+        [System.Windows.Controls.Grid]::SetRow($cuerpo, 1)
+        $nom = [System.Windows.Controls.TextBlock]::new()
+        $nom.Text = $(if ($actual) { [string][char]0x2713 + ' ' + (Nombre-Tema $n) } else { Nombre-Tema $n })
+        $nom.FontSize = 12.5
+        $nom.FontWeight = [System.Windows.FontWeights]::SemiBold
+        $nom.Foreground = Pincel $c.BrTexto
+        $nom.Margin = [System.Windows.Thickness]::new(9, 0, 6, 7)
+        [System.Windows.Controls.Grid]::SetRow($nom, 2)
+        [void]$g.Children.Add($cab); [void]$g.Children.Add($cuerpo); [void]$g.Children.Add($nom)
+        $tile.Child = $g
+        $tile.Add_MouseEnter({ param($s, $e) $s.Opacity = 0.85 })
+        $tile.Add_MouseLeave({ param($s, $e) $s.Opacity = 1 })
+        $tile.Add_MouseLeftButtonUp({
+            param($s, $e)
+            # Se cierra la paleta de este mosaico (aunque ya no sea la última que se abrió)
+            try { $pp = $s; while ($pp -and -not ($pp -is [System.Windows.Controls.Primitives.Popup])) { $pp = [System.Windows.LogicalTreeHelper]::GetParent($pp) }; if ($pp) { $pp.IsOpen = $false } } catch { }
+            try { if ($Script:PopTemas) { $Script:PopTemas.IsOpen = $false } } catch { }
+            Aplicar-Tema ([string]$s.Tag)
+            Guardar-Config
+        })
+        [void]$wp.Children.Add($tile)
+    }
+    [void]$sp.Children.Add($wp)
+    $raiz.Child = $sp
+    $pop.Child = $raiz
+    $pop.Add_Closed({ param($s, $e) if ([object]::ReferenceEquals($Script:PopTemas, $s)) { $Script:PopTemas = $null } })
+    $Script:PopTemas = $pop
+    $pop.IsOpen = $true
 }
 
 function Cargar-Config {
@@ -2954,6 +3606,7 @@ function Cargar-Config {
             $c = Get-Content -Path $Script:RutaConfig -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($c.PresentMon) { $Script:PresentMon = [string]$c.PresentMon }
             if ($c.Juegos) { $Script:JuegosConfig = @($c.Juegos | ForEach-Object { [string]$_ }) }
+            if ($null -ne $c.JuegosVistos) { $Script:JuegosVistosEnConfig = $true; $Script:JuegosVistos = @($c.JuegosVistos | ForEach-Object { [string]$_ }) }
             if ($c.OtrosNo) { $Script:OtrosNo = @($c.OtrosNo | ForEach-Object { [string]$_ }) }
             if ($null -ne $c.PuntoPreguntar) { $Script:PuntoPreguntar = [bool]$c.PuntoPreguntar }
             if ($null -ne $c.Simulacion) { $Script:CfgSim = [bool]$c.Simulacion }
@@ -2981,11 +3634,18 @@ function Cargar-Config {
             if ($c.MemTarea) { $Script:MemTarea = $true }
             if ($c.TareasDisparos) { $Script:TareasDisparos = [int]$c.TareasDisparos }
             if ($c.MemSinJuego) { $Script:MemSinJuego = $true }
+            if ($c.AtajosApagados) { $Script:AtajosApagados = $true }
+            if ($c.MiniMonTam) { $Script:MiniMonTam = [string]$c.MiniMonTam }
+            if ($c.ReproTam) { $Script:ReproTam = [string]$c.ReproTam }
+            if ($c.PanelAncho) { $Script:PanelAncho = [string]$c.PanelAncho }
+            if ($null -ne $c.PanelOcultos) { $Script:PanelOcultos = [string]$c.PanelOcultos }
+            if ($null -ne $c.PanelOrden) { $Script:PanelOrden = [string]$c.PanelOrden }
             if ($c.BatAviso) { $Script:BatAviso = $true }
             if ($c.BatLimite) { $Script:BatLimite = [int]$c.BatLimite }
             if ($c.DiasSinUso) { $Script:DiasSinUso = [int]$c.DiasSinUso }
             if ($c.BatTarea) { $Script:BatTarea = $true }
             if ($c.Partida) { $Script:PartidaMarcados = @($c.Partida | ForEach-Object { [string]$_ }) }
+            if ($c.Sesion) { foreach ($k in @('Plan', 'Hz', 'Notif', 'Mem', 'Fondo', 'Timer')) { if ($null -ne $c.Sesion.$k) { $Script:SesOpc[$k] = [bool]$c.Sesion.$k } } }
             if ($c.MemAutoLibre) { $Script:MemAutoLibre = [int]$c.MemAutoLibre; $Script:MemUmbralGuardado = $true }
             if ($c.MemAutoEspera) { $Script:MemAutoEspera = [int]$c.MemAutoEspera }
             if ($c.Asistente) { $Script:CfgAsistente = @{}; foreach ($pr in $c.Asistente.PSObject.Properties) { $Script:CfgAsistente[$pr.Name] = [string]$pr.Value } }
@@ -2993,18 +3653,13 @@ function Cargar-Config {
             elseif ($null -ne $c.Oscuro) { $t = if ([bool]$c.Oscuro) { 'Oscuro' } else { 'Claro' } }
         } catch { }
     }
-    if (-not $t) {
-        try {
-            $v = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name AppsUseLightTheme -ErrorAction Stop).AppsUseLightTheme
-            $t = if ($v -eq 0) { 'Oscuro' } else { 'Claro' }
-        } catch { $t = 'Claro' }
-    }
+    if (-not $t) { $t = Tema-SegunWindows }
     $Script:Tema = $t
 }
 
 function Guardar-Config {
     try {
-        $o = @{ Tema = $Script:Tema; PresentMon = $Script:PresentMon; PuntoPreguntar = $Script:PuntoPreguntar; Juegos = @(Juegos-Seleccionados | ForEach-Object { $_.Id }); OtrosNo = @(Otros-Desmarcados) }
+        $o = @{ Tema = $Script:Tema; PresentMon = $Script:PresentMon; PuntoPreguntar = $Script:PuntoPreguntar; Juegos = @(Juegos-Seleccionados | ForEach-Object { $_.Id }); OtrosNo = @(Otros-Desmarcados); JuegosVistos = @($Script:JuegosVistos) }
         if ($Script:Ctl.ChkAutoPlan) {
             $o.AutoPlan = ($Script:Ctl.ChkAutoPlan.IsChecked -eq $true)
             $o.AutoPrioridad = ($Script:Ctl.ChkAutoPrioridad.IsChecked -eq $true)
@@ -3041,8 +3696,15 @@ function Guardar-Config {
         if ($Script:BatTarea) { $o.BatTarea = $true }
         if ([int]$Script:TareasDisparos -gt 0) { $o.TareasDisparos = [int]$Script:TareasDisparos }
         if ($Script:PartidaMarcados.Count) { $o.Partida = @($Script:PartidaMarcados) }
+        if ($Script:SesOpc) { $o.Sesion = $Script:SesOpc }
         if ($Script:MemTarea) { $o.MemTarea = $true; try { $o.MemAutoExes = @(Exes-JuegosCache) } catch { } }
         if ($Script:MemSinJuego) { $o.MemSinJuego = $true }
+        if ($Script:AtajosApagados) { $o.AtajosApagados = $true }
+        if ($Script:MiniMonTam) { $o.MiniMonTam = $Script:MiniMonTam }
+        if ($Script:ReproTam) { $o.ReproTam = $Script:ReproTam }
+        if ($Script:PanelAncho) { $o.PanelAncho = $Script:PanelAncho }
+        if ($Script:PanelOcultos) { $o.PanelOcultos = $Script:PanelOcultos }
+        if ($Script:PanelOrden) { $o.PanelOrden = $Script:PanelOrden }
         $o.MemAutoLibre = $Script:MemAutoLibre
         $o.MemAutoEspera = $Script:MemAutoEspera
         # Modo simulación: lo que muestra la casilla de la ventana (la autoprueba y la línea de comandos no lo cambian).
@@ -3081,6 +3743,30 @@ function Datos-Ventana {
     } catch { return $Script:CfgVentana }
 }
 
+function Encajar-Ventana {
+    param([switch]$Dpi)
+    try {
+        $v = $Script:Ventana
+        if ($v.WindowState -eq [System.Windows.WindowState]::Minimized) { return }
+        if ($v.WindowState -eq [System.Windows.WindowState]::Maximized) {
+            if (-not $Dpi) { return }
+            $v.WindowState = [System.Windows.WindowState]::Normal
+            $v.WindowState = [System.Windows.WindowState]::Maximized
+            return
+        }
+        $wa = [System.Windows.SystemParameters]::WorkArea
+        $cx = $v.Left + $v.ActualWidth / 2
+        if ($cx -lt $wa.Left -or $cx -gt $wa.Right) { return }
+        if ($v.ActualWidth -gt $wa.Width) { if ($v.MinWidth -gt $wa.Width) { $v.MinWidth = $wa.Width }; $v.Width = $wa.Width }
+        if ($v.ActualHeight -gt $wa.Height) { if ($v.MinHeight -gt $wa.Height) { $v.MinHeight = $wa.Height }; $v.Height = $wa.Height }
+        $an = [math]::Min($v.ActualWidth, $wa.Width); $al = [math]::Min($v.ActualHeight, $wa.Height)
+        if ($v.Left + $an -gt $wa.Right) { $v.Left = $wa.Right - $an }
+        if ($v.Top + $al -gt $wa.Bottom) { $v.Top = $wa.Bottom - $al }
+        if ($v.Left -lt $wa.Left) { $v.Left = $wa.Left }
+        if ($v.Top -lt $wa.Top) { $v.Top = $wa.Top }
+    } catch { }
+}
+
 function Restaurar-Ventana {
     $c = $Script:CfgVentana
     if (-not $c) { return }
@@ -3094,6 +3780,19 @@ function Restaurar-Ventana {
             $v.WindowStartupLocation = [System.Windows.WindowStartupLocation]::Manual
             if ($v.MinWidth -gt $w) { $v.MinWidth = $w }
             if ($v.MinHeight -gt $h) { $v.MinHeight = $h }
+            # En la pantalla principal no se mete debajo de la barra de tareas ni se sale por la derecha
+            # (pasa si se cambió la escala de Windows, por ejemplo de 100 % a 125 %, desde la última vez).
+            $wa = [System.Windows.SystemParameters]::WorkArea
+            if (($l + $w / 2) -ge $wa.Left -and ($l + $w / 2) -le $wa.Right) {
+                if ($w -gt $wa.Width) { $w = $wa.Width }
+                if ($h -gt $wa.Height) { $h = $wa.Height }
+                if ($l + $w -gt $wa.Right) { $l = $wa.Right - $w }
+                if ($t + $h -gt $wa.Bottom) { $t = $wa.Bottom - $h }
+                if ($l -lt $wa.Left) { $l = $wa.Left }
+                if ($t -lt $wa.Top) { $t = $wa.Top }
+                if ($v.MinWidth -gt $w) { $v.MinWidth = $w }
+                if ($v.MinHeight -gt $h) { $v.MinHeight = $h }
+            }
             $v.Left = $l; $v.Top = $t; $v.Width = $w; $v.Height = $h
         }
         if ($c.Max) { $v.WindowState = [System.Windows.WindowState]::Maximized }
@@ -3110,10 +3809,11 @@ function Aplicar-Tema {
     $t = $Script:Temas[$Tema]
     foreach ($k in $t.Keys) { $Script:Ventana.Resources[$k] = Pincel $t[$k] }
     $Script:Tema = $Tema
-    if ($Script:Ctl.BtnTema) { Poner-TextoBoton $Script:Ctl.BtnTema ('Tema: ' + $Tema) }
+    if ($Script:Ctl.BtnTema) { Poner-TextoBoton $Script:Ctl.BtnTema ('Tema: ' + (Nombre-Tema $Tema)) }
     Actualizar-Banner
     Poner-BarraTitulo
     if ($Script:Bandeja) { Pintar-MenuBandeja }
+    if ($Script:Ventana) { Actualizar-IconoTema }
 }
 
 # Barra de título de Windows con el color del encabezado del tema (Windows 11; en Windows 10 queda oscura o clara según el tema).
@@ -3367,22 +4067,34 @@ function Aplicar-Reg {
             Registrar ('Se aplicaría: {0}' -f $etiqueta) 'SIM'
             return
         }
+        $nuevoResp = $null
         if ($yaGuardado) {
             Agregar-Coduenio $yaGuardado $Modulo $Valor $Tipo
         } else {
-            [void]$Script:Respaldo.Add([pscustomobject]@{
+            $nuevoResp = [pscustomobject]@{
                 Tipo = 'Registro'; Modulo = $Modulo; Id = $id; Ruta = $Ruta; Nombre = $Nombre
                 ClaveExistia = $claveExistia; Existia = $existia; Valor = $orig; TipoValor = $tipoOrig
                 ValorAplicado = $Valor; TipoAplicado = $Tipo; Otros = @()
-            })
+            }
+            [void]$Script:Respaldo.Add($nuevoResp)
             Guardar-Respaldo
         }
-        $w = $r.Base.CreateSubKey($r.Sub)
-        $w.SetValue($n, $Valor, [Microsoft.Win32.RegistryValueKind]$Tipo)
-        $w.Close()
+        try {
+            $w = $r.Base.CreateSubKey($r.Sub)
+            $w.SetValue($n, $Valor, [Microsoft.Win32.RegistryValueKind]$Tipo)
+            $w.Close()
+        } catch {
+            # No se escribió nada: el respaldo de este valor no hace falta (si quedara, "deshacer" lo tocaría sin motivo).
+            if ($nuevoResp) { try { [void]$Script:Respaldo.Remove($nuevoResp); Guardar-Respaldo } catch { } }
+            throw
+        }
         Registrar ('Aplicado: {0}' -f $etiqueta) 'OK'
     } catch {
-        Registrar ('No se pudo aplicar {0}: {1}' -f $etiqueta, $_.Exception.Message) 'ERROR'
+        $ex = $_.Exception
+        while ($ex.InnerException) { $ex = $ex.InnerException }
+        if ($ex -is [System.InvalidOperationException] -or $ex -is [System.UnauthorizedAccessException] -or $ex -is [System.Security.SecurityException]) {
+            Registrar ('Windows no deja cambiar {0} desde programas en esta versión (lo protege). No se cambió nada.' -f $etiqueta) 'AVISO'
+        } else { Registrar ('No se pudo aplicar {0}: {1}' -f $etiqueta, $_.Exception.Message) 'ERROR' }
     }
 }
 
@@ -3802,6 +4514,7 @@ function Limpiar-Temporales {
                 $tam = $f.Length
                 Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop
                 $ok++; $bytes += $tam
+                $Script:TempLiberado += $tam; $Script:TempBorrados++
             } catch { $enUso++ }
             $n++
             if ($n % 300 -eq 0) { Actualizar-UI }
@@ -3825,6 +4538,85 @@ function Limpiar-Temporales {
         if ($vacias -gt 0) { $txt += (', {0} carpetas vacías quitadas' -f $vacias) }
         if ($enUso -gt 0) { $txt += ('; {0} en uso por algún programa se dejaron (se pueden borrar después de reiniciar)' -f $enUso) }
         Registrar $txt 'OK'
+    }
+}
+
+# --- Caché de los navegadores ---
+# Solo la caché (imágenes y archivos que el navegador vuelve a bajar solo): nunca contraseñas, cookies, historial,
+# pestañas ni extensiones. Si el navegador está abierto se saltea, para no romper su caché mientras la usa.
+function Perfiles-Usuario {
+    $l = [System.Collections.ArrayList]::new()
+    try {
+        foreach ($pr in @(Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" -ErrorAction Stop)) {
+            $sid = (Invoke-CimMethod -InputObject $pr -MethodName GetOwnerSid -ErrorAction Stop).Sid
+            if (-not $sid) { continue }
+            $p = (Get-CimInstance Win32_UserProfile -Filter ("SID='{0}'" -f $sid) -ErrorAction Stop).LocalPath
+            if ($p -and (Test-Path -LiteralPath $p)) { [void]$l.Add($p) }
+        }
+    } catch { }
+    if ($l.Count -eq 0 -and $env:USERPROFILE) { [void]$l.Add($env:USERPROFILE) }
+    return @($l | Sort-Object -Unique)
+}
+
+function Carpetas-CacheNavegadores {
+    $res = [System.Collections.ArrayList]::new()
+    $chromium = @(
+        @{ N = 'Chrome'; P = 'chrome'; R = 'AppData\Local\Google\Chrome\User Data' },
+        @{ N = 'Edge'; P = 'msedge'; R = 'AppData\Local\Microsoft\Edge\User Data' },
+        @{ N = 'Brave'; P = 'brave'; R = 'AppData\Local\BraveSoftware\Brave-Browser\User Data' },
+        @{ N = 'Vivaldi'; P = 'vivaldi'; R = 'AppData\Local\Vivaldi\User Data' },
+        @{ N = 'Opera'; P = 'opera'; R = 'AppData\Local\Opera Software\Opera Stable' },
+        @{ N = 'Opera GX'; P = 'opera'; R = 'AppData\Local\Opera Software\Opera GX Stable' }
+    )
+    $subs = @('Cache', 'Code Cache', 'GPUCache', 'DawnCache', 'DawnGraphiteCache', 'DawnWebGPUCache')
+    foreach ($perfil in @(Perfiles-Usuario)) {
+        foreach ($b in $chromium) {
+            $raiz = Join-Path $perfil $b.R
+            if (-not (Test-Path -LiteralPath $raiz)) { continue }
+            $dirs = [System.Collections.ArrayList]::new()
+            foreach ($x in 'ShaderCache', 'GrShaderCache') { $d = Join-Path $raiz $x; if (Test-Path -LiteralPath $d) { [void]$dirs.Add($d) } }
+            # Opera guarda la caché directo en la carpeta; los demás, por perfil (Default, Profile 1, ...)
+            $perfs = @(Get-ChildItem -LiteralPath $raiz -Directory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq 'Default' -or $_.Name -like 'Profile *' })
+            $bases = @($(if ($perfs.Count -gt 0) { $perfs.FullName } else { $raiz }))
+            foreach ($bp in $bases) { foreach ($s in $subs) { $d = Join-Path $bp $s; if (Test-Path -LiteralPath $d) { [void]$dirs.Add($d) } } }
+            if ($dirs.Count -gt 0) { [void]$res.Add(@{ N = $b.N; P = $b.P; Dirs = @($dirs) }) }
+        }
+        $ff = Join-Path $perfil 'AppData\Local\Mozilla\Firefox\Profiles'
+        if (Test-Path -LiteralPath $ff) {
+            $dirs = @(Get-ChildItem -LiteralPath $ff -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'cache2' } | Where-Object { Test-Path -LiteralPath $_ })
+            if ($dirs.Count -gt 0) { [void]$res.Add(@{ N = 'Firefox'; P = 'firefox'; Dirs = $dirs }) }
+        }
+    }
+    return @($res)
+}
+
+function Limpiar-CacheNavegadores {
+    param([switch]$SoloMedir)
+    $Script:NavSalteados = @()
+    $total = 0.0
+    foreach ($b in @(Carpetas-CacheNavegadores)) {
+        $abierto = [bool](Get-Process -Name $b.P -ErrorAction SilentlyContinue)
+        $arch = @(foreach ($d in $b.Dirs) { Get-ChildItem -LiteralPath $d -Recurse -File -Force -ErrorAction SilentlyContinue })
+        $tam = [double]($arch | Measure-Object -Property Length -Sum).Sum
+        if ($SoloMedir) {
+            Registrar ('Caché de {0}: {1} archivos (~{2}){3}' -f $b.N, $arch.Count, (Texto-Bytes $tam), $(if ($abierto) { ' (está abierto: cerralo para limpiarla)' } else { '' })) 'INFO'
+            continue
+        }
+        if ($abierto) { $Script:NavSalteados += $b.N; Registrar ('Caché de {0}: se salteó porque está abierto. Cerralo y volvé a limpiar.' -f $b.N) 'AVISO'; continue }
+        if ($Script:Simulacion) { Registrar ('Caché de {0}: se borrarían {1} archivos (~{2}).' -f $b.N, $arch.Count, (Texto-Bytes $tam)) 'SIM'; continue }
+        $ok = 0; $bytes = 0.0; $n = 0
+        foreach ($f in $arch) {
+            try {
+                $t = $f.Length
+                Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop
+                $ok++; $bytes += $t
+                $Script:TempLiberado += $t; $Script:TempBorrados++
+            } catch { }
+            $n++
+            if ($n % 300 -eq 0) { Actualizar-UI }
+        }
+        $total += $bytes
+        Registrar ('Caché de {0}: se borraron {1} archivos ({2}).' -f $b.N, $ok, (Texto-Bytes $bytes)) 'OK'
     }
 }
 
@@ -4265,7 +5057,7 @@ function Mostrar-MisApps {
         }
         if (@($a.Inicio).Count -gt 0) {
             $arr = @($a.Inicio | Where-Object { $_.Activo }).Count -gt 0
-            Nueva-OpcionApp $ops $a 'inicio' 'Que no arranque con Windows' $(if ($arr) { 'arranca con Windows' } else { 'no arranca' }) $(if ($arr) { 'BrAviso' } else { 'BrOk' }) 'La app se abre cuando la necesitás, en vez de quedar abierta desde que prendés la PC. Es lo mismo que en la pestaña Inicio.'
+            Nueva-OpcionApp $ops $a 'inicio' 'Que no arranque con Windows' $(if ($arr) { 'arranca con Windows' } else { 'no arranca' }) $(if ($arr) { 'BrAviso' } else { 'BrOk' }) 'La app se abre cuando la necesitás, en vez de quedar abierta desde que prendés la PC. Es lo mismo que en la pestaña Arranque.'
         }
         if ($a.AcelRuta) {
             $on = Estado-Acel $a
@@ -4357,9 +5149,9 @@ function Ejecutar-MisApps {
     $sel = @($Script:AppsOps | Where-Object { $_.Cb.IsChecked -eq $true })
     if ($sel.Count -eq 0) { Aviso 'Marcá al menos una opción en las tarjetas de tus apps.'; return }
     if ($Deshacer) {
-        if (-not (Confirmar ('Se van a deshacer {0} cambio(s) en tus apps. ¿Continuar?' -f $sel.Count))) { return }
+        if (-not (Confirmar ((Cant $sel.Count 'Se va a deshacer 1 cambio en tus apps. ¿Continuar?' 'Se van a deshacer {0} cambios en tus apps. ¿Continuar?') -f $sel.Count))) { return }
     } else {
-        $txt = ('Vas a aplicar {0} cambio(s) en {1} app(s). Todo se puede deshacer desde esta pestaña, salvo limpiar la caché (que se vuelve a armar sola).' -f $sel.Count, @($sel | ForEach-Object { $_.A.D.Id } | Select-Object -Unique).Count)
+        $txt = ((Cant $sel.Count 'Vas a aplicar 1 cambio en {1} app.' 'Vas a aplicar {0} cambios en {1} apps.') + ' Todo se puede deshacer desde esta pestaña, salvo limpiar la caché (que se vuelve a armar sola).') -f $sel.Count, @($sel | ForEach-Object { $_.A.D.Id } | Select-Object -Unique).Count
         if ($Script:Simulacion) { $txt += "`n`nModo simulación: no se cambia nada, solo se muestra lo que se haría." }
         if ((Dialogo $txt 'Optimizar mis apps' 'Pregunta' @('Aplicar', 'Cancelar')) -ne 0) { return }
         if (@($sel | Where-Object { $_.Op -eq 'tel' }).Count -gt 0 -and -not $Script:Simulacion) { if (-not (Asegurar-Punto)) { return } }
@@ -4408,14 +5200,16 @@ function Ejecutar-MisApps {
 
 function Limpiar-TempAhora {
     $c = @(Carpetas-TempElegidas)
-    if ($c.Count -eq 0) { Aviso 'Marcá al menos una carpeta para limpiar.'; return }
+    $nav = ($Script:Ctl.ChkTempNavegadores.IsChecked -eq $true)
+    if ($c.Count -eq 0 -and -not $nav) { Aviso 'Marcá al menos una carpeta para limpiar.'; return }
     $dias = Dias-TempElegidos
     if ($dias -eq 0 -and -not $Script:Simulacion) {
         if (-not (Confirmar "Vas a borrar TODOS los temporales, también los de hoy.`n`nSi hay un instalador o una actualización en curso, puede fallar: cerrá los programas abiertos antes de seguir.`n`n¿Continuar?")) { return }
     }
     Correr-Tarea 'Limpiar temporales' {
         Seccion 'Limpiar archivos temporales'
-        Limpiar-Temporales -Carpetas $c -Dias $dias
+        if ($c.Count -gt 0) { Limpiar-Temporales -Carpetas $c -Dias $dias }
+        if ($nav) { Limpiar-CacheNavegadores }
     }
 }
 
@@ -4670,9 +5464,9 @@ function Detectar-Hardware {
         $Script:CacheDiscos = $(if ($xd) { @($xd.R) } else { @(Get-PhysicalDisk) })
         foreach ($d in $Script:CacheDiscos) {
             $tam = [math]::Round($d.Size / 1GB)
-            [void]$info.Add(@{ E = 'Disco'; V = ('{0} · {1} · {2} GB · estado: {3}' -f $d.FriendlyName, $d.MediaType, $tam, $d.HealthStatus) })
+            [void]$info.Add(@{ E = 'Disco'; V = ('{0} · {1} · {2} GB · estado: {3}' -f $d.FriendlyName, $d.MediaType, $tam, (Texto-SaludDisco ([string]$d.HealthStatus))) })
             if (@('Healthy', '0') -notcontains [string]$d.HealthStatus) {
-                [void]$al.Add(@{ N = 'AVISO'; T = ('El disco "{0}" no figura como saludable ({1}). Hacé copia de tus datos y revisalo con CrystalDiskInfo.' -f $d.FriendlyName, $d.HealthStatus) })
+                [void]$al.Add(@{ N = 'AVISO'; T = ('El disco "{0}" no figura como saludable ({1}). Hacé copia de tus datos y revisalo con CrystalDiskInfo.' -f $d.FriendlyName, (Texto-SaludDisco ([string]$d.HealthStatus))) })
             }
         }
     } catch { }
@@ -4849,7 +5643,7 @@ function Dibujar-PerfilesPropios {
 }
 
 # Pendrive de técnico: si junto a Iniciar-ChauriTune.bat hay un autoperfil.json (un perfil exportado desde
-# Chauri Tune), Mi PC ofrece marcarlo con un clic. Solo marca: aplicar sigue siendo decisión de quien lo usa.
+# Chauri Tune), Inicio ofrece marcarlo con un clic. Solo marca: aplicar sigue siendo decisión de quien lo usa.
 function Revisar-AutoPerfilTecnico {
     $dirBase = Carpeta-App
     if (-not $dirBase) { return }
@@ -4889,7 +5683,7 @@ function Revisar-AutoPerfilTecnico {
         [void]$dp.Children.Add($btn); [void]$dp.Children.Add($tx)
         $b.Child = $dp
         $Script:Ctl.PanelMiPc.Children.Insert(0, $b)
-        Registrar ('Se encontró autoperfil.json junto a Chauri Tune: "{0}". Lo podés marcar desde Mi PC.' -f $nom) 'INFO'
+        Registrar ('Se encontró autoperfil.json junto a Chauri Tune: "{0}". Lo podés marcar desde Inicio.' -f $nom) 'INFO'
     } catch { Registrar ('Hay un autoperfil.json junto a Chauri Tune pero no se pudo leer: {0}' -f $_.Exception.Message) 'AVISO' }
 }
 
@@ -5028,6 +5822,32 @@ function Guid-PlanActivo {
     return $null
 }
 
+# Modern Standby (espera moderna): se pregunta una sola vez a Windows (Nativo.Recursos.EsS0) y se recuerda.
+$Script:S0 = $null
+function Es-S0 {
+    if ($null -eq $Script:S0) {
+        $Script:S0 = $false
+        try { if (-not ('Nativo.Recursos' -as [type])) { Cargar-CodigoNativo }; $Script:S0 = ([Nativo.Recursos]::EsS0() -eq 1) } catch { }
+    }
+    return [bool]$Script:S0
+}
+$Script:GuidEquilibrado = '381b4222-f694-41f0-9685-ff5bb260df2e'
+$Script:OverlayMejorRend = 'ded574b5-45a0-4f42-8737-46345c09c238'
+# Modo de energía de Windows (el control de Configuración > Sistema > Energía): solo actúa con el plan Equilibrado.
+function Leer-OverlayEnergia {
+    $v = ''
+    try { $v = [string](Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes' -Name ActiveOverlayAcPowerScheme -ErrorAction Stop).ActiveOverlayAcPowerScheme } catch { }
+    if (-not $v) { $v = '00000000-0000-0000-0000-000000000000' }
+    return $v.ToLower()
+}
+function Modos-Energia {
+    return @(
+        @{ Guid = '961cc777-2547-4f9d-8174-7d86181b8a7a'; Nom = 'Mejor eficiencia energética' },
+        @{ Guid = '00000000-0000-0000-0000-000000000000'; Nom = 'Equilibrado' },
+        @{ Guid = $Script:OverlayMejorRend; Nom = 'Mejor rendimiento' }
+    )
+}
+
 function Leer-Potencia {
     # /qh muestra también las opciones ocultas (modo Boost, preferencia energética, estacionamiento de núcleos,
     # enlace USB 3 y SATA...). Con /query esas no aparecen y se daban por inexistentes: nunca se aplicaban.
@@ -5041,9 +5861,12 @@ function Leer-Potencia {
         $bloque = $(if ($sig.Success) { $resto.Substring(0, $sig.Index) } else { $resto })
         $m = [regex]::Matches($bloque, '0x[0-9a-fA-F]{8}')
     } else {
-        $salida = & powercfg /qh $Plan $Sub $Set
+        # Si la opción no existe en este equipo, powercfg lo avisa por la salida de errores: con 'Stop' eso cortaría
+        # todo (Windows PowerShell 5.1 convierte esa salida en error), así que acá se ignora.
+        $ErrorActionPreference = 'SilentlyContinue'
+        $salida = & powercfg /qh $Plan $Sub $Set 2>$null
         # Por si algún Windows no reconociera /qh: se prueba con /query (que solo ve las opciones visibles).
-        if ($LASTEXITCODE -ne 0) { $salida = & powercfg /query $Plan $Sub $Set }
+        if ($LASTEXITCODE -ne 0) { $salida = & powercfg /query $Plan $Sub $Set 2>$null }
         if ($LASTEXITCODE -ne 0) { return $null }
         $m = [regex]::Matches(($salida -join "`n"), '0x[0-9a-fA-F]{8}')
     }
@@ -5256,7 +6079,7 @@ function AjPotH { param($Sub, $Set, $AC, $Desc) @{ Sub = $Sub; Set = $Set; AC = 
 $spDisco = '0012ee47-9041-4b5d-9b77-535fba8b1442'
 $spUsb = '2a737441-1930-4402-8d77-b2bebba308a3'
 $plMax = @(
-    (AjPot $spProc '893dee8e-2bef-41e0-89c6-b55d0929964c' 100 'Estado mínimo del procesador = 100 % (sin demora para subir la frecuencia)'),
+    (AjPot $spProc '893dee8e-2bef-41e0-89c6-b55d0929964c' 10 'Estado mínimo del procesador = 10 % (con preferencia energética en rendimiento, Boost agresivo y respuesta inmediata sube al instante; en reposo no calienta de más)'),
     (AjPot $spProc 'bc5038f7-23e0-4960-96da-33abaf5935ec' 100 'Estado máximo del procesador = 100 %'),
     (AjPot $spProc 'be337238-0d82-4146-a960-4f3749d470c7' 2 'Modo Boost del procesador = agresivo'),
     (AjPot $spProc '36687f9e-e3a5-4dbf-b1dc-15eb381c6863' 0 'Preferencia energética (EPP) = máximo rendimiento'),
@@ -5292,6 +6115,64 @@ $adv  = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
 $vfx  = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects'
 $pers = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 $wu   = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+
+# --- Temporizador fijo de 0,5 ms (lo usa el ajuste rend-timer-fijo) ---
+# Una tarea de Windows al iniciar sesión deja corriendo un proceso oculto y liviano que pide al sistema la
+# resolución de temporizador más fina (0,5 ms). Con GlobalTimerResolutionRequests = 1 vale para todo el sistema.
+# Se instala y se quita con PowerShell codificado, así el respaldo guarda cómo deshacerlo sin depender de archivos.
+$Script:TareaTimer = 'Temporizador 0,5 ms'
+$Script:CodigoTimer = @'
+# Chauri Tune - fixed 0.5 ms timer resolution. Created and removed by Chauri Tune (rend-timer-fijo).
+Add-Type -Namespace CTT -Name N -MemberDefinition @"
+[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+public struct PPT { public uint Version; public uint ControlMask; public uint StateMask; }
+[System.Runtime.InteropServices.DllImport("ntdll.dll")] public static extern int NtSetTimerResolution(uint Desired, bool Set, out uint Current);
+[System.Runtime.InteropServices.DllImport("ntdll.dll")] public static extern int NtQueryTimerResolution(out uint Coarsest, out uint Finest, out uint Current);
+[System.Runtime.InteropServices.DllImport("kernel32.dll")] public static extern bool SetProcessInformation(System.IntPtr Process, int Class, ref PPT Info, int Size);
+[System.Runtime.InteropServices.DllImport("kernel32.dll")] public static extern System.IntPtr GetCurrentProcess();
+"@
+# Windows 11 may ignore timer requests from background processes: opt out of that (and of EcoQoS) for this one.
+$i = New-Object CTT.N+PPT
+$i.Version = 1; $i.ControlMask = 5; $i.StateMask = 0
+try { [void][CTT.N]::SetProcessInformation([CTT.N]::GetCurrentProcess(), 4, [ref]$i, 12) } catch { }
+$c = [uint32]0; $f = [uint32]0; $a = [uint32]0
+[void][CTT.N]::NtQueryTimerResolution([ref]$c, [ref]$f, [ref]$a)
+$want = [uint32][math]::Max(5000, [int64]$f)
+try { $me = [System.Diagnostics.Process]::GetCurrentProcess(); $me.PriorityClass = 'BelowNormal' } catch { }
+while ($true) {
+    [void][CTT.N]::NtSetTimerResolution($want, $true, [ref]$a)
+    try { [GC]::Collect(); $me = [System.Diagnostics.Process]::GetCurrentProcess(); $me.MaxWorkingSet = $me.MaxWorkingSet; $me.Dispose() } catch { }
+    Start-Sleep -Seconds 600
+}
+'@
+$Script:InstalarTimer = @'
+$ErrorActionPreference = 'Stop'
+$ruta = Join-Path '__DIR__' 'temporizador.ps1'
+[IO.File]::WriteAllText($ruta, [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__COD__')), (New-Object Text.UTF8Encoding $true))
+$yo = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+$acc = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument ('--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + $ruta + '"')
+$trig = New-ScheduledTaskTrigger -AtLogOn -User $yo
+$trig.Delay = 'PT30S'
+$prin = New-ScheduledTaskPrincipal -UserId $yo -LogonType Interactive -RunLevel Limited
+$set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority 7
+try { Stop-ScheduledTask -TaskPath '__CARPETA__' -TaskName '__TAREA__' -ErrorAction SilentlyContinue } catch { }
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue | Where-Object { [string]$_.CommandLine -like '*temporizador.ps1*' } | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop } catch { } }
+Register-ScheduledTask -TaskPath '__CARPETA__' -TaskName '__TAREA__' -Action $acc -Trigger $trig -Principal $prin -Settings $set -Force | Out-Null
+Start-ScheduledTask -TaskPath '__CARPETA__' -TaskName '__TAREA__'
+exit 0
+'@
+$Script:QuitarTimer = @'
+try { Stop-ScheduledTask -TaskPath '__CARPETA__' -TaskName '__TAREA__' -ErrorAction SilentlyContinue } catch { }
+try { Unregister-ScheduledTask -TaskPath '__CARPETA__' -TaskName '__TAREA__' -Confirm:$false -ErrorAction SilentlyContinue } catch { }
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue | Where-Object { [string]$_.CommandLine -like '*temporizador.ps1*' } | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop } catch { } }
+try { Remove-Item -LiteralPath (Join-Path '__DIR__' 'temporizador.ps1') -Force -ErrorAction SilentlyContinue } catch { }
+exit 0
+'@
+function Comando-Timer([string]$Plantilla) {
+    $t = $Plantilla.Replace('__DIR__', $Script:Dir).Replace('__CARPETA__', '\OptimizadorChauri\').Replace('__TAREA__', $Script:TareaTimer)
+    $t = $t.Replace('__COD__', [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Script:CodigoTimer)))
+    return ('-NoProfile -ExecutionPolicy Bypass -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($t)))
+}
 
 $Script:Ajustes = @(
     # ---------------- Privacidad y telemetría ----------------
@@ -5773,7 +6654,8 @@ $Script:Ajustes = @(
     @{ Id = 'rend-ntfs'; Grupo = 'Rendimiento'
        Nombre = 'No registrar el "último acceso" de los archivos'
        Desc = 'Evita que Windows escriba en el disco la fecha de último acceso cada vez que lee un archivo. Menos escrituras y un poco más de velocidad con muchos archivos chicos (carpetas de código, node_modules, bibliotecas de fotos). No afecta a tus archivos.'
-       Acciones = @( (AccReg 'HKLM\SYSTEM\CurrentControlSet\Control\FileSystem' 'NtfsDisableLastAccessUpdate' 1) ) },
+       # Con fsutil queda "administrado por el usuario" (0x80000001): si se escribe un 1 a mano, Windows lo vuelve a "administrado por el sistema" al reiniciar
+       Acciones = @( (AccCmd 'fsutil.exe' 'behavior set disablelastaccess 1' 'behavior set disablelastaccess 2' 'No registrar el último acceso (fsutil)' { try { $v = [long](Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name NtfsDisableLastAccessUpdate -ErrorAction Stop).NtfsDisableLastAccessUpdate; (($v -band 1) -eq 1) } catch { $false } }) ) },
     @{ Id = 'rend-sysmain'; Grupo = 'Rendimiento'
        Nombre = 'Desactivar SysMain (Superfetch)'
        Desc = 'Apaga el servicio que precarga programas en la RAM. En SSD casi no cambia nada y reduce un poco la actividad de disco; en un disco mecánico (HDD) suele empeorar el arranque, así que no lo apliques si Windows está en un HDD.'
@@ -5808,9 +6690,16 @@ $Script:Ajustes = @(
        Nombre = 'AVANZADO: temporizador de alta resolución global (como antes de Windows 10 2004)'
        Desc = 'Desde Windows 10 2004, cuando un programa pide un temporizador más preciso, lo recibe solo ese programa. Con este ajuste vuelve a valer para todo el sistema, como antes. Sirve únicamente en casos puntuales: juegos viejos que dependían de que otro programa (el navegador, Discord) subiera la precisión, o si usás una herramienta para fijarla. En el resto no cambia nada y en reposo el procesador descansa un poco menos (más consumo, sobre todo en notebooks). Requiere reiniciar.'
        Acciones = @( (AccReg 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\kernel' 'GlobalTimerResolutionRequests' 1 'DWord' 22000) ) },
+    @{ Id = 'rend-timer-fijo'; Grupo = 'Rendimiento'
+       Nombre = 'AVANZADO: dejar fijo el temporizador de Windows en 0,5 ms'
+       Desc = 'Deja corriendo de fondo un proceso muy liviano (una tarea de Windows al iniciar sesión, unos 15 MB de memoria y sin uso de procesador) que pide la resolución de temporizador más fina que permite tu PC, normalmente 0,5 ms, y la mantiene para todo el sistema. Es lo mismo que hacen herramientas como ISLC o TimerResolution, pero sin instalar nada. Puede emparejar un poco el ritmo de cuadros en juegos con límite de FPS o que no piden ellos mismos un temporizador fino; sin límite de FPS o en juegos actuales, en general no cambia. En reposo el procesador descansa un poco menos (más consumo, sobre todo en notebooks). Incluye el ajuste del temporizador global. Requiere reiniciar para que el temporizador global quede en efecto.'
+       Acciones = @(
+           (AccReg 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\kernel' 'GlobalTimerResolutionRequests' 1 'DWord' 22000),
+           (AccCmd 'powershell.exe' (Comando-Timer $Script:InstalarTimer) (Comando-Timer $Script:QuitarTimer) 'Crear la tarea del temporizador fijo de 0,5 ms' { [bool](Get-ScheduledTask -TaskPath '\OptimizadorChauri\' -TaskName 'Temporizador 0,5 ms' -ErrorAction SilentlyContinue) })
+       ) },
     @{ Id = 'rend-vbs'; Grupo = 'Rendimiento'
        Nombre = 'AVANZADO: desactivar VBS e Integridad de memoria (HVCI)'
-       Desc = 'Desactiva la Seguridad basada en virtualización y la Integridad de memoria. En algunos juegos y PC recientes puede dar entre 0 y 10 % más de FPS. A cambio, Windows pierde una capa de protección contra malware que ataca el núcleo del sistema. Solo para PC de gaming usadas con cuidado. Algunos juegos con anti-cheat y funciones de seguridad pueden exigirla. Se deshace desde acá y requiere reiniciar. Si después de reiniciar Mi PC sigue mostrando VBS en ejecución, la mantiene Windows (bloqueo UEFI) o la usa Hyper-V, WSL 2 o el Espacio aislado: la Integridad de memoria se apaga a mano en Seguridad de Windows > Seguridad del dispositivo > Aislamiento del núcleo.'
+       Desc = 'Desactiva la Seguridad basada en virtualización y la Integridad de memoria. En algunos juegos y PC recientes puede dar entre 0 y 10 % más de FPS. A cambio, Windows pierde una capa de protección contra malware que ataca el núcleo del sistema. Solo para PC de gaming usadas con cuidado. Algunos juegos con anti-cheat y funciones de seguridad pueden exigirla. Se deshace desde acá y requiere reiniciar. Si después de reiniciar Inicio sigue mostrando VBS en ejecución, la mantiene Windows (bloqueo UEFI) o la usa Hyper-V, WSL 2 o el Espacio aislado: la Integridad de memoria se apaga a mano en Seguridad de Windows > Seguridad del dispositivo > Aislamiento del núcleo.'
        Acciones = @(
            (AccReg 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard' 'EnableVirtualizationBasedSecurity' 0),
            (AccReg 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' 'Enabled' 0)
@@ -5819,15 +6708,15 @@ $Script:Ajustes = @(
     # ---------------- Procesador y energía ----------------
     @{ Id = 'plan-max-amd'; Grupo = 'Procesador y energía'
        Nombre = 'Plan de energía "Chauri Tune Máximo (AMD Ryzen)"'
-       Desc = 'Parte del plan "Máximo rendimiento" de Windows (ya trae los temporizadores de reposo al mínimo) y lo lleva más lejos, solo con la PC enchufada: procesador siempre al 100 % de su estado mínimo (la frecuencia no tiene que "despertar" cuando el juego la pide), Boost agresivo, preferencia energética en rendimiento, sin estados de limitación ni ciclo de trabajo, respuesta inmediata al mouse y al teclado, todos los núcleos despiertos, y sin ahorro de energía en PCI Express, USB (incluido el enlace USB 3), discos SATA, Wi-Fi ni suspensión. Precision Boost sigue funcionando igual: el estado mínimo no limita el turbo. Consume y calienta más en reposo. Elegí un solo plan de energía por vez. Al deshacer vuelve tu plan anterior y se elimina el creado. Si ya lo habías creado, aplicarlo de nuevo lo actualiza.'
+       Desc = 'Parte del plan "Máximo rendimiento" de Windows (ya trae los temporizadores de reposo al mínimo) y lo lleva más lejos, solo con la PC enchufada: preferencia energética en rendimiento y Boost agresivo (el procesador sube al máximo apenas el juego lo pide), estado mínimo en 10 % para que en reposo no caliente de más, sin estados de limitación ni ciclo de trabajo, respuesta inmediata al mouse y al teclado, todos los núcleos despiertos, y sin ahorro de energía en PCI Express, USB (incluido el enlace USB 3), discos SATA, Wi-Fi ni suspensión. Precision Boost sigue funcionando igual. Si querés el procesador siempre a frecuencia alta, también en reposo, sumá el ajuste "Procesador siempre a frecuencia alta". Elegí un solo plan de energía por vez. Al deshacer vuelve tu plan anterior y se elimina el creado. Si ya lo habías creado, aplicarlo de nuevo lo actualiza.'
        Acciones = @( (AccPlan 'Chauri Tune Máximo (AMD Ryzen)' 'Plan creado por Chauri Tune: máximo rendimiento y mínima latencia con procesadores AMD Ryzen' 'e9a42b02-d5df-448d-aa00-03f14749eb61' '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' $plMax) ) },
     @{ Id = 'plan-max-x3d'; Grupo = 'Procesador y energía'
        Nombre = 'Plan de energía "Chauri Tune Máximo (Ryzen X3D de dos CCD)"'
-       Desc = 'Para Ryzen 9 7900X3D, 7950X3D, 9900X3D y 9950X3D. En estos procesadores los planes "Alto rendimiento" y "Máximo rendimiento" bajan los FPS: despiertan todos los núcleos y el driver de AMD ya no puede mandar el juego a los núcleos con 3D V-Cache. Por eso este plan parte de "Equilibrado", deja que Windows estacione núcleos como espera el driver, y ajusta todo lo demás al máximo (estado mínimo 100 %, Boost agresivo, preferencia energética en rendimiento, sin limitación, sin ahorro de energía en PCI Express, USB, discos, Wi-Fi ni suspensión). Necesita el driver de chipset de AMD y el Modo Juego activados. Elegí un solo plan de energía por vez. Al deshacer vuelve tu plan anterior.'
+       Desc = 'Para Ryzen 9 7900X3D, 7950X3D, 9900X3D y 9950X3D. En estos procesadores los planes "Alto rendimiento" y "Máximo rendimiento" bajan los FPS: despiertan todos los núcleos y el driver de AMD ya no puede mandar el juego a los núcleos con 3D V-Cache. Por eso este plan parte de "Equilibrado", deja que Windows estacione núcleos como espera el driver, y ajusta todo lo demás al máximo (Boost agresivo, preferencia energética en rendimiento, respuesta inmediata, estado mínimo en 10 % para que en reposo no caliente, sin limitación, sin ahorro de energía en PCI Express, USB, discos, Wi-Fi ni suspensión). Necesita el driver de chipset de AMD y el Modo Juego activados. Elegí un solo plan de energía por vez. Al deshacer vuelve tu plan anterior.'
        Acciones = @( (AccPlan 'Chauri Tune Máximo (Ryzen X3D de dos CCD)' 'Plan creado por Chauri Tune: máximo rendimiento respetando el estacionamiento de núcleos de los Ryzen X3D de dos CCD' '381b4222-f694-41f0-9685-ff5bb260df2e' '' $plMax) ) },
     @{ Id = 'plan-max-intel'; Grupo = 'Procesador y energía'
        Nombre = 'Plan de energía "Chauri Tune Máximo (Intel)"'
-       Desc = 'Parte del plan "Máximo rendimiento" de Windows y lo lleva más lejos, solo con la PC enchufada: procesador siempre al 100 % de su estado mínimo, Boost agresivo, preferencia energética en rendimiento, sin estados de limitación ni ciclo de trabajo, respuesta inmediata al mouse y al teclado, todos los núcleos despiertos, gráficos Intel al máximo, y sin ahorro de energía en PCI Express, USB (incluido el enlace USB 3), discos SATA, Wi-Fi ni suspensión. En procesadores con núcleos P y E (12.ª generación en adelante y Core Ultra) además: preferencia energética y respuesta al máximo también en los núcleos P, y los hilos largos (como el del juego) van preferentemente a los núcleos P. Consume y calienta más en reposo. Elegí un solo plan de energía por vez. Al deshacer vuelve tu plan anterior. Si ya lo habías creado, aplicarlo de nuevo lo actualiza.'
+       Desc = 'Parte del plan "Máximo rendimiento" de Windows y lo lleva más lejos, solo con la PC enchufada: preferencia energética en rendimiento y Boost agresivo (sube al máximo apenas hace falta), estado mínimo en 10 % para que en reposo no caliente de más, sin estados de limitación ni ciclo de trabajo, respuesta inmediata al mouse y al teclado, todos los núcleos despiertos, gráficos Intel al máximo, y sin ahorro de energía en PCI Express, USB (incluido el enlace USB 3), discos SATA, Wi-Fi ni suspensión. En procesadores con núcleos P y E (12.ª generación en adelante y Core Ultra) además: preferencia energética y respuesta al máximo también en los núcleos P, y los hilos largos (como el del juego) van preferentemente a los núcleos P. Si querés el procesador siempre a frecuencia alta, también en reposo, sumá el ajuste "Procesador siempre a frecuencia alta". Elegí un solo plan de energía por vez. Al deshacer vuelve tu plan anterior. Si ya lo habías creado, aplicarlo de nuevo lo actualiza.'
        Acciones = @( (AccPlan 'Chauri Tune Máximo (Intel)' 'Plan creado por Chauri Tune: máximo rendimiento y mínima latencia con procesadores Intel' 'e9a42b02-d5df-448d-aa00-03f14749eb61' '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' $plMax) ) },
     @{ Id = 'plan-gaming-amd'; Grupo = 'Procesador y energía'
        Nombre = 'Plan de energía "Chauri Tune Gaming (AMD Ryzen)": versión suave'
@@ -6135,6 +7024,10 @@ $Script:Ajustes = @(
        Nombre = 'No volver a abrir las apps al iniciar sesión'
        Desc = 'Windows puede reabrir solo, al encender, las apps que habías dejado abiertas (Configuración > Cuentas > Opciones de inicio de sesión > "Guardar automáticamente las aplicaciones reiniciables"). Apagarlo hace que el escritorio arranque limpio y más rápido, sin launchers ni navegadores abriéndose de golpe.'
        Acciones = @( (AccReg 'HKCU\Software\Microsoft\Windows NT\CurrentVersion\Winlogon' 'RestartApps' 0) ) },
+    @{ Id = 'sis-explorador-aparte'; Grupo = 'Sistema y configuración de Windows'
+       Nombre = 'Abrir las carpetas en un proceso aparte (Explorador más estable)'
+       Desc = 'Cada ventana del Explorador corre separada de la barra de tareas y el escritorio: si una carpeta se cuelga (un disco de red o un archivo raro), no se cae toda la barra de tareas. Usa un poco más de memoria.'
+       Acciones = @( (AccReg $adv 'SeparateProcess' 1) ) },
 
     # ---------------- Interfaz ----------------
     @{ Id = 'ui-menu'; Grupo = 'Interfaz'; Rec = $true; Explorer = $true
@@ -6249,10 +7142,6 @@ $Script:Ajustes = @(
        Nombre = 'Menú Inicio con más lugar para las apps ancladas'
        Desc = 'Usa el diseño "Más anclados" del menú Inicio: una fila más de apps ancladas y menos espacio para recomendaciones. Desde Windows 11 22H2.'
        Acciones = @( (AccReg $adv 'Start_Layout' 1 'DWord' 22621) ) },
-    @{ Id = 'sis-explorador-aparte'; Grupo = 'Sistema y configuración de Windows'
-       Nombre = 'Abrir las carpetas en un proceso aparte (Explorador más estable)'
-       Desc = 'Cada ventana del Explorador corre separada de la barra de tareas y el escritorio: si una carpeta se cuelga (un disco de red o un archivo raro), no se cae toda la barra de tareas. Usa un poco más de memoria.'
-       Acciones = @( (AccReg $adv 'SeparateProcess' 1) ) },
 
     @{ Id = 'dev-rutas-largas'; Grupo = 'Desarrollo y productividad'
        Nombre = 'Permitir rutas de archivo largas (más de 260 caracteres)'
@@ -6433,6 +7322,8 @@ $meta = @{
     'rend-inicio-rapido'    = @{ Reinicio = $true }
     'rend-vbs'              = @{ Avanzado = $true; Reinicio = $true }
     'rend-timer'            = @{ Avanzado = $true; Reinicio = $true }
+    # En Windows 10 (desde 2004) no existe el temporizador global: el pedido le serviría solo al propio proceso.
+    'rend-timer-fijo'       = @{ Avanzado = $true; Reinicio = $true; Win11 = $true }
     'priv-office'           = @{ Perfiles = @('produccion', 'trabajo') }
     'cpu-nucleos'           = @{ Perfiles = @('gaming', 'produccion'); Hw = 'no-x3d-dual' }
     'cpu-rendimiento'       = @{ Perfiles = @('gaming', 'produccion') }
@@ -6514,6 +7405,7 @@ $evidencia = @{
     'plan-max-x3d'          = @{ Impacto = 'bajo'; Prueba = 'AMD documenta que en los X3D de dos CCD el estacionamiento de núcleos es lo que manda los juegos a la caché 3D; con "Alto rendimiento" se pierde y los FPS bajan en juegos sensibles a la caché. Este plan conserva eso y ajusta el resto.' }
     'plan-max-intel'        = @{ Impacto = 'bajo'; Prueba = 'Frente a "Equilibrado", los planes de alto rendimiento suben poco el promedio (en general 0-7 %, según el juego) y se notan más en los 1 % low y en la latencia de entrada. En notebooks no conviene: el calor puede bajar el turbo.' }
     'rend-timer'            = @{ Impacto = 'minimo'; Prueba = 'Evidencia dudosa: hay mejoras de fluidez en algunos juegos viejos y en pruebas con herramientas que fijan la resolución, pero en juegos actuales las mediciones no muestran diferencias. Por eso es avanzado y no lo marca ningún perfil.' }
+    'rend-timer-fijo'       = @{ Impacto = 'minimo'; Prueba = 'Herramientas como ISLC o TimerResolution muestran mejoras de ritmo de cuadros en algunos juegos con límite de FPS y en juegos viejos; en juegos actuales sin límite, las mediciones suelen quedar dentro del margen de error. Por eso es avanzado y no lo marca ningún perfil.' }
     'rend-vbs'              = @{ Impacto = 'medio'; Prueba = 'Entre 0 y ~10 % menos FPS con VBS activo, según el juego y el procesador (Tom''s Hardware, 2023, con RTX 4090; ComputerBase midió ~8 % en Windows 11 24H2 con un Ryzen 7 5800X3D). PCWorld no vio diferencias en la mayoría de sus juegos. Microsoft sugiere desactivarlo solo si priorizás el rendimiento en juegos.' }
     'gpu-hags'              = @{ Impacto = 'bajo'; Prueba = 'Tom''s Hardware y Gamers Nexus midieron cambios dentro del margen de error en el promedio de FPS (a veces sube, a veces baja). Es obligatorio para la generación de fotogramas DLSS de NVIDIA. En programas de producción (Puget Systems) mejora algunos y empeora otros ~5 %.' }
     'gpu-juegos-ventana'    = @{ Impacto = 'bajo'; Prueba = 'Mejora latencia y fluidez en juegos DirectX 10/11 en ventana o sin bordes; en pantalla completa exclusiva no cambia.' }
@@ -6712,6 +7604,7 @@ $Script:Recom = @{
     'rend-throttling'       = 'cond|Recomendado si usás Discord, OBS o videos de fondo mientras jugás'
     'rend-bitlocker'        = 'no|No recomendado salvo que la PC nunca salga de tu casa y quieras el disco al máximo'
     'rend-timer'            = 'no|No recomendado: la evidencia es dudosa'
+    'rend-timer-fijo'       = 'opc|Opcional: probalo midiendo antes y después (sirve sobre todo con límite de FPS)'
     'rend-vbs'              = 'no|Solo si priorizás FPS antes que seguridad (y medís antes y después)'
     'plan-max-amd'          = 'si'
     'plan-max-x3d'          = 'si'
@@ -6822,6 +7715,8 @@ $Script:Recom = @{
 }
 if ($Script:EsWin10 -and $Script:Recom.ContainsKey('rend-prefetch')) { $Script:Recom['rend-prefetch'] = ([string]$Script:Recom['rend-prefetch']) -replace 'Windows 11', 'Windows 10' }
 
+# Planes propios de Chauri Tune: en equipos con espera moderna (Modern Standby) Windows los ignora o bloquea el Modo de energía.
+$Script:IdsPlanesPropios = @('rend-energia', 'plan-max-amd', 'plan-max-x3d', 'plan-max-intel', 'plan-gaming-amd', 'plan-gaming-intel', 'plan-equilibrado')
 function Recom-Ajuste {
     param($A)
     $hw = $Script:Hw
@@ -6833,6 +7728,8 @@ function Recom-Ajuste {
         }
     }
     if ($A.Solo -eq 'desktop' -and $hw.EsPortatil) { return @{ N = 'no'; T = 'No recomendado en notebooks' } }
+    if ((Es-S0) -and $Script:IdsPlanesPropios -contains $A.Id) { return @{ N = 'no'; T = 'No recomendado: tu equipo usa espera moderna (Modern Standby) y Windows solo garantiza el plan Equilibrado. Usá "Modo de energía: Mejor rendimiento"' } }
+    if ((Es-S0) -and $A.Id -eq 'cpu-modo-energia') { return @{ N = 'si'; T = 'Recomendado: en tu equipo (espera moderna) es la forma de darle más rendimiento al procesador' } }
     if ($A.Solo -eq 'notebook' -and -not $hw.EsPortatil) { return @{ N = 'na'; T = 'Solo sirve en notebooks' } }
     if (@('rend-sysmain', 'rend-prefetch') -contains $A.Id -and $hw.Almacenamiento -eq 'hdd') { return @{ N = 'no'; T = 'No recomendado: tu Windows está en un disco mecánico (HDD)' } }
     $ajRedNombres = @('red-dns-cloudflare', 'red-dns-google', 'red-dns-quad9', 'red-dns-cloudflare-seg', 'red-dns-cloudflare-familia', 'red-dns-adguard', 'red-dns-adguard-familia', 'red-dns-opendns', 'red-doh', 'seg-llmnr')
@@ -7283,8 +8180,175 @@ function Asegurar-Inicio {
     try { Cargar-PanelInicio } finally { try { [System.Windows.Input.Mouse]::OverrideCursor = $null } catch { } }
 }
 
+# --- Atajos de teclado globales (funcionan aunque Chauri Tune esté en la bandeja o estés en otro programa) ---
+# Ctrl + Alt + M: monitor de recursos · Ctrl + Alt + P: reproductor · Ctrl + Alt + R: liberar RAM (el panel rápido ya tiene Ctrl + Alt + C).
+# Si otro programa ya usa una combinación, esa queda para el otro programa. Se apagan en Configuración.
+$Script:ListaAtajos = @(
+    @{ Id = 0xC701; Vk = 0x4D; Texto = 'Ctrl + Alt + M'; Que = 'abrir el monitor de recursos' }
+    @{ Id = 0xC702; Vk = 0x50; Texto = 'Ctrl + Alt + P'; Que = 'abrir el reproductor de música' }
+    @{ Id = 0xC703; Vk = 0x52; Texto = 'Ctrl + Alt + R'; Que = 'liberar la memoria RAM' }
+)
+function Iniciar-Atajos {
+    if ($Script:AtajosApagados -or $Script:AtajosPuestos -or $Autoprueba -or $Script:EsConsola) { return }
+    try {
+        Asegurar-Recursos
+        [Nativo.Atajos]::AlPulsar = [Action[int]]{ param($id) try { Ejecutar-Atajo $id } catch { } }
+        $ok = @()
+        foreach ($a in $Script:ListaAtajos) {
+            # 0x4003 = Ctrl + Alt, sin repetir mientras se mantiene apretado
+            if ([Nativo.Atajos]::Poner($a.Id, 0x4003, $a.Vk)) { $ok += $a.Texto }
+        }
+        $Script:AtajosPuestos = $true
+        $Script:AtajosActivos = $ok
+    } catch { }
+}
+function Quitar-Atajos {
+    try { foreach ($a in $Script:ListaAtajos) { [Nativo.Atajos]::Quitar($a.Id) } } catch { }
+    $Script:AtajosPuestos = $false
+    $Script:AtajosActivos = @()
+}
+function Ejecutar-Atajo {
+    param([int]$Id)
+    switch ($Id) {
+        0xC701 { Abrir-MiniMonitor }
+        0xC702 { Abrir-Reproductor }
+        0xC703 {
+            $txt = $(try { Rapida-LiberarRam } catch { 'No se pudo liberar la memoria.' })
+            Avisar-App 'Liberar RAM' $txt $null
+        }
+    }
+}
+
+# --- Aviso de poco espacio en el disco de Windows: se revisa cada 15 minutos (una consulta instantánea) y avisa como mucho una vez por día ---
+function Iniciar-AvisoDisco {
+    if ($Script:TimerDisco -or $Autoprueba -or $Script:EsConsola) { return }
+    $t = New-Object System.Windows.Threading.DispatcherTimer
+    $t.Interval = [TimeSpan]::FromMinutes(15)
+    $t.Add_Tick({ try { Revisar-EspacioDisco } catch { } })
+    $t.Start()
+    $Script:TimerDisco = $t
+}
+function Revisar-EspacioDisco {
+    if ($Script:AvisoDiscoEn -and ((Get-Date) - $Script:AvisoDiscoEn).TotalHours -lt 24) { return }
+    $d = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($env:windir))
+    if (-not $d.IsReady -or $d.TotalSize -le 0) { return }
+    $libre = [double]$d.AvailableFreeSpace
+    if ($libre -lt 10GB -or ($libre / $d.TotalSize) -lt 0.08) {
+        $Script:AvisoDiscoEn = Get-Date
+        Avisar-App ('Poco espacio en el disco {0}' -f $d.Name.TrimEnd('\')) ('Quedan {0} libres. Con poco espacio Windows y los juegos andan más lento y las actualizaciones fallan. Tocá este aviso para borrar temporales.' -f (Texto-Bytes $libre)) { Mostrar-Ventana; Ir-Pestana 'Monitor' }
+    }
+}
+
+# --- Utilidades de todos los días (Herramientas) ---
+# Contraseñas Wi-Fi guardadas: primero solo la lista de nombres; la contraseña se lee de a una, cuando la pedís para
+# una red, y solo se muestra en pantalla (no se guarda en archivos, en el registro ni en el portapapeles por su cuenta).
+function Redes-WifiGuardadas {
+    $l = [System.Collections.ArrayList]::new()
+    try {
+        foreach ($ln in @(& netsh wlan show profiles 2>$null)) {
+            if ([string]$ln -match '(Perfil de todos los usuarios|All User Profile|Perfil de usuario)\s*:\s*(.+)$') { $n = $Matches[2].Trim(); if ($n -and -not $l.Contains($n)) { [void]$l.Add($n) } }
+        }
+    } catch { }
+    return @($l)
+}
+function Clave-Wifi {
+    param([string]$Red)
+    try {
+        foreach ($ln in @(& netsh wlan show profile name="$Red" key=clear 2>$null)) {
+            if ([string]$ln -match '(Contenido de la clave|Key Content)\s*:\s*(.*)$') { return $Matches[2].Trim() }
+        }
+    } catch { }
+    return ''
+}
+function Mostrar-ClavesWifi {
+    $redes = @(Redes-WifiGuardadas)
+    if ($redes.Count -eq 0) { [void](Dialogo 'Esta PC no tiene redes Wi-Fi guardadas (o no tiene Wi-Fi).' 'Contraseñas Wi-Fi'); return }
+    try {
+        $w = New-Object System.Windows.Window
+        $w.Add_SourceInitialized({ param($s, $e) Poner-BarraTitulo $s })
+        try { if ($Script:IconoApp) { $w.Icon = $Script:IconoApp } } catch { }
+        $w.Title = 'Contraseñas Wi-Fi'; $w.Width = 460; $w.SizeToContent = [System.Windows.SizeToContent]::Height
+        $w.ResizeMode = [System.Windows.ResizeMode]::NoResize; $w.ShowInTaskbar = $false
+        $w.WindowStartupLocation = [System.Windows.WindowStartupLocation]::CenterOwner
+        try { $w.Owner = $Script:Ventana; $w.Resources.MergedDictionaries.Add($Script:Ventana.Resources) } catch { }
+        $w.SetResourceReference([System.Windows.Controls.Control]::BackgroundProperty, 'BrFondo')
+        $w.FontFamily = [System.Windows.Media.FontFamily]::new('Segoe UI')
+        $sp = [System.Windows.Controls.StackPanel]::new()
+        $sp.Margin = [System.Windows.Thickness]::new(20, 18, 20, 16)
+        $t = [System.Windows.Controls.TextBlock]::new()
+        $t.Text = ('Redes Wi-Fi guardadas en esta PC: {0}. Elegí una y tocá "Ver contraseña". Solo se muestra acá: no se guarda en ningún lado.' -f $redes.Count)
+        $t.TextWrapping = [System.Windows.TextWrapping]::Wrap; $t.FontSize = 13.5
+        $t.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
+        [void]$sp.Children.Add($t)
+        $cb = [System.Windows.Controls.ComboBox]::new()
+        $cb.Margin = [System.Windows.Thickness]::new(0, 12, 0, 0)
+        foreach ($r in $redes) { [void]$cb.Items.Add([string]$r) }
+        $cb.SelectedIndex = 0
+        [void]$sp.Children.Add($cb)
+        $tb = [System.Windows.Controls.TextBox]::new()
+        $tb.IsReadOnly = $true; $tb.Margin = [System.Windows.Thickness]::new(0, 10, 0, 0); $tb.Padding = [System.Windows.Thickness]::new(6, 5, 6, 5); $tb.FontSize = 14
+        [void]$sp.Children.Add($tb)
+        $cb.Tag = $tb
+        $cb.Add_SelectionChanged({ param($s2, $e2) try { $s2.Tag.Text = '' } catch { } })
+        $pie = [System.Windows.Controls.StackPanel]::new()
+        $pie.Orientation = [System.Windows.Controls.Orientation]::Horizontal
+        $pie.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Right
+        $pie.Margin = [System.Windows.Thickness]::new(0, 14, 0, 0)
+        $bv = [System.Windows.Controls.Button]::new(); $bv.Content = 'Ver contraseña'
+        try { $bv.Style = $Script:Ventana.FindResource('Boton') } catch { }
+        $bv.Tag = @{ Cb = $cb; Tb = $tb }
+        $bv.Add_Click({
+            param($s2, $e2)
+            $c = Clave-Wifi ([string]$s2.Tag.Cb.SelectedItem)
+            $s2.Tag.Tb.Text = $(if ($c) { $c } else { '(sin contraseña o no guardada)' })
+            try { [void]$s2.Tag.Tb.Focus(); $s2.Tag.Tb.SelectAll() } catch { }
+        })
+        $bc = [System.Windows.Controls.Button]::new(); $bc.Content = 'Cerrar'; $bc.IsCancel = $true
+        try { $bc.Style = $Script:Ventana.FindResource('BotonGris') } catch { }
+        $bc.Tag = $w
+        $bc.Add_Click({ param($s2, $e2) $s2.Tag.Close() })
+        [void]$pie.Children.Add($bv); [void]$pie.Children.Add($bc)
+        [void]$sp.Children.Add($pie)
+        $w.Content = $sp
+        [void]$w.ShowDialog()
+    } catch { Registrar ('No se pudo mostrar las contraseñas Wi-Fi: {0}' -f $_.Exception.Message) 'ERROR' }
+}
+
+function Informe-Bateria {
+    $hay = $false
+    try { $hay = [bool](@(Get-CimInstance -ClassName Win32_Battery -ErrorAction Stop).Count) } catch { }
+    if (-not $hay) { Registrar 'Esta PC no tiene batería (es de escritorio o Windows no la detecta): no hay informe para mostrar.' 'INFO'; return }
+    $ruta = Join-Path $Script:Dir 'informe-bateria.html'
+    try {
+        & powercfg /batteryreport /output "$ruta" 2>$null | Out-Null
+        if (Test-Path -LiteralPath $ruta) {
+            Registrar ('Informe de la batería listo: {0}' -f $ruta) 'OK'
+            # Se abre a través del Explorador para que el navegador no arranque como administrador
+            Start-Process -FilePath (Join-Path $env:windir 'explorer.exe') -ArgumentList ('"{0}"' -f $ruta)
+        } else { Registrar 'Windows no pudo crear el informe de la batería.' 'ERROR' }
+    } catch { Registrar ('No se pudo crear el informe de la batería: {0}' -f $_.Exception.Message) 'ERROR' }
+}
+
+# Cuánto tardó Windows en arrancar la última vez, en total y hasta el escritorio (lo registra el propio Windows en su visor de eventos)
+function Leer-DetalleArranque {
+    try {
+        $ev = Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Diagnostics-Performance/Operational'; Id = 100 } -MaxEvents 1 -ErrorAction Stop
+        $d = @{}
+        foreach ($x in ([xml]$ev.ToXml()).Event.EventData.Data) { $d[[string]$x.Name] = [string]$x.'#text' }
+        $total = [double]$d['BootTime'] / 1000
+        $escr = [double]$d['MainPathBootTime'] / 1000
+        if ($total -le 0) { return $null }
+        return @{ Total = $total; Escritorio = $escr; Fecha = $ev.TimeCreated }
+    } catch { return $null }
+}
+
 function Cargar-PanelInicio {
     $Script:InicioArmado = $true
+    try {
+        $ta = Leer-DetalleArranque
+        $Script:Ctl.TxtArranque.Text = $(if ($ta) { 'Último arranque ({0:dd/MM HH:mm}): Windows tardó {1:N0} segundos en total; {2:N0} hasta mostrar el escritorio. Cuantos menos programas arrancan con Windows, menos tarda.' -f $ta.Fecha, $ta.Total, $ta.Escritorio } else { '' })
+        $Script:Ctl.TxtArranque.Visibility = $(if ($ta) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed })
+    } catch { }
     $panel = $Script:Ctl.PanelInicio
     $panel.Children.Clear()
     $Script:ItemsInicio = @()
@@ -7524,7 +8588,7 @@ function Deshacer-Modulo {
     # Solo se borran del respaldo los cambios que se pudieron restaurar: si algo falló, el valor original
     # queda guardado para reintentar más tarde.
     $ids = @($regs | Where-Object { $Script:FallosDeshacer -notcontains [string]$_.Id } | ForEach-Object { $_.Id })
-    if ($Script:FallosDeshacer.Count -gt 0) { Registrar ('{0} cambio(s) no se pudieron deshacer y quedan guardados para reintentar (por ejemplo después de reiniciar).' -f $Script:FallosDeshacer.Count) 'AVISO' }
+    if ($Script:FallosDeshacer.Count -gt 0) { Registrar ((Cant $Script:FallosDeshacer.Count '1 cambio no se pudo deshacer y queda guardado para reintentar (por ejemplo después de reiniciar).' '{0} cambios no se pudieron deshacer y quedan guardados para reintentar (por ejemplo después de reiniciar).') -f $Script:FallosDeshacer.Count) 'AVISO' }
     $restantes = @($Script:Respaldo | Where-Object { $ids -notcontains $_.Id })
     $Script:Respaldo.Clear()
     foreach ($r in $restantes) { [void]$Script:Respaldo.Add($r) }
@@ -7695,7 +8759,7 @@ function Ofrecer-Reinicio {
 }
 
 function Ejecutar-Ajustes {
-    param([bool]$Deshacer, [switch]$Directo)
+    param([bool]$Deshacer, [switch]$Directo, [switch]$DesdeAsistente)
     $sel = @($Script:Ajustes | Where-Object { $Script:CbAjustes[$_.Id].IsChecked -eq $true })
     if ($sel.Count -eq 0) { Aviso 'Marcá al menos un ajuste de la lista.'; return }
     foreach ($gx in $Script:Excluyentes) {
@@ -7715,10 +8779,12 @@ function Ejecutar-Ajustes {
             $nota = [System.Collections.ArrayList]::new()
             if ($Script:Simulacion) { [void]$nota.Add('Se aplica de verdad (sale del modo simulación).') }
             if (-not $Script:PuntoCreado) { [void]$nota.Add('Antes se crea un punto de restauración (una copia de seguridad de Windows; tarda alrededor de un minuto).') }
-            [void]$nota.Add('Si algo no te gusta, después lo deshacés con un clic desde Mi PC.')
+            [void]$nota.Add('Si algo no te gusta, después lo deshacés con un clic desde Inicio.')
             if (@($sel | Where-Object { $_.Explorer }).Count -gt 0) { [void]$nota.Add('Al final la barra de tareas se reinicia un segundo (las carpetas abiertas se vuelven a abrir solas).') }
             $icono = if ($res.Revisar) { 'Aviso' } else { 'Pregunta' }
-            if ((Dialogo ($res.Corto + "`n`n" + ($nota -join "`n")) 'Optimizar ahora' $icono @('Optimizar', 'Cancelar') -Detalle $res.Detalle) -ne 0) { Registrar 'No se aplicó nada: los ajustes quedaron marcados en la pestaña Ajustes.' 'INFO'; return }
+            # Desde el asistente la lista ya se vio en su última pantalla: se vuelve a preguntar solo si hay algo para revisar o si se sale del modo simulación
+            $preguntar = (-not $DesdeAsistente -or $res.Revisar -or $Script:Simulacion)
+            if ($preguntar -and (Dialogo ($res.Corto + "`n`n" + ($nota -join "`n")) 'Optimizar ahora' $icono @('Optimizar', 'Cancelar') -Detalle $res.Detalle) -ne 0) { Registrar 'No se aplicó nada: los ajustes quedaron marcados en la pestaña Ajustes.' 'INFO'; return }
             if ($Script:Simulacion) {
                 $Script:IgnorarSim = $true
                 $Script:Ctl.ChkSim.IsChecked = $false
@@ -7751,7 +8817,7 @@ function Ejecutar-Ajustes {
             if (-not (Asegurar-Punto)) { return }
         }
     } elseif (-not $Script:Simulacion) {
-        if (-not (Confirmar ('Se van a deshacer {0} ajuste(s). ¿Continuar?' -f $sel.Count))) { return }
+        if (-not (Confirmar ((Cant $sel.Count 'Se va a deshacer 1 ajuste. ¿Continuar?' 'Se van a deshacer {0} ajustes. ¿Continuar?') -f $sel.Count))) { return }
     }
 
     $Script:NecesitaExplorer = $false
@@ -7791,7 +8857,7 @@ function Ejecutar-Ajustes {
         $txt = 'Listo, tu PC quedó optimizada.'
         if ($res -and $res.Total -gt $res.Ya) { $txt += $(if (($res.Total - $res.Ya) -eq 1) { ' Se aplicó 1 mejora.' } else { (' Se aplicaron {0} mejoras.' -f ($res.Total - $res.Ya)) }) }
         if ($Script:ResumenEstado) { $txt += ("`nAhora tenés {0} de {1} optimizaciones activas." -f $Script:ResumenEstado.Si, $Script:ResumenEstado.Total) }
-        $txt += "`n`nSi algo no anda como antes, en Mi PC tocá ""Deshacer la última optimización""."
+        $txt += "`n`nSi algo no anda como antes, en Inicio tocá ""Deshacer la última optimización""."
         if ($Script:AntesDespues.Antes -and -not $Script:AntesDespues.Despues) { $txt += "`nDespués de reiniciar, abrí Chauri Tune: te muestra el antes y después (arranque, procesos, programas al inicio)." }
         if ($reinicio) { Ofrecer-Reinicio ($txt + "`n`nReiniciá la PC para que todos los cambios hagan efecto.") }
         else { [void](Dialogo $txt 'Chauri Tune' 'Ok') }
@@ -8134,6 +9200,7 @@ $Script:Reparaciones = @(
     @{ N = 'Abrir Seguridad y mantenimiento'; D = 'Mensajes de Windows sobre la seguridad y el mantenimiento del equipo (solo para ver, no cambia nada).'; Accion = { Start-Process 'wscui.cpl' }; Tarea = $false },
     @{ N = 'Abrir Administrador de dispositivos'; D = 'Abre el Administrador de dispositivos para revisar drivers y hardware con problemas.'; Accion = { Start-Process 'devmgmt.msc' }; Tarea = $false },
     @{ N = 'Revisar el disco (chkdsk)'; D = 'Busca errores en el sistema de archivos del disco de Windows sin reiniciar (chkdsk /scan). Si encuentra algo que no puede arreglar con Windows abierto, te dice cómo repararlo.'; Accion = { Revisar-Disco }; Tarea = $true },
+    @{ N = 'Ver las contraseñas Wi-Fi guardadas'; D = 'Muestra las redes Wi-Fi a las que se conectó esta PC y su contraseña, para pasársela a alguien o conectar el celular. No se guarda en ningún lado.'; Accion = { Mostrar-ClavesWifi }; Tarea = $false },
     @{ N = 'Sincronizar la hora ahora'; D = 'Pone en hora el reloj de Windows con el servidor de hora de Windows. Sirve cuando la hora quedó corrida (pasa con la pila de la placa madre gastada o con arranque dual) y algunos sitios o juegos dan error de certificado.'; Accion = { Sincronizar-Hora }; Tarea = $true },
     @{ N = 'Reconstruir el índice de búsqueda'; D = 'Para cuando la búsqueda del menú Inicio no encuentra archivos o apps que sí están. Windows vuelve a indexar todo en segundo plano.'; Accion = { Reconstruir-Indice }; Tarea = $true },
     @{ N = 'Comprimir los archivos de Windows (Compact OS)'; D = 'Función de Windows que comprime sus propios archivos y libera entre 2 y 5 GB. Conviene en discos chicos o casi llenos; usa un poco de procesador al abrir programas. Se puede revertir.'; Accion = { Comprimir-Windows $true }; Tarea = $true },
@@ -8454,6 +9521,7 @@ function Es-Minimo {
 function Perfil-Incluye {
     param($A, [string]$Perfil)
     if ($A.Avanzado) { return $false }
+    if ((Es-S0) -and $Script:IdsPlanesPropios -contains $A.Id) { return $false }
     if ($A.Hw -and -not (Coincide-Hw $A.Hw)) { return $false }
     if ($A.Solo -eq 'desktop' -and $Script:Hw.EsPortatil) { return $false }
     if ($A.AlmPerfil) {
@@ -8875,7 +9943,7 @@ function Generar-Guia {
     elseif ($d.RamTipo -eq 'DDR4') { $velTxt = 'Activá XMP. DDR4 de 3200 a 3600 MT/s con CL16 va muy bien en Intel.' }
     else { $velTxt = 'Activá el perfil de memoria de tu kit (XMP / EXPO / DOCP).' }
     Linea ('  [ ] Memoria RAM: ' + $velTxt)
-    if ($d.RamConf -gt 0 -and $d.RamVel -gt 0 -and ($d.RamConf + 50) -ge $d.RamVel) { Linea '      (Tu RAM ya trabaja a la velocidad que soporta: puede que ya lo tengas activo. Verificalo en la pestaña Mi PC.)' }
+    if ($d.RamConf -gt 0 -and $d.RamVel -gt 0 -and ($d.RamConf + 50) -ge $d.RamVel) { Linea '      (Tu RAM ya trabaja a la velocidad que soporta: puede que ya lo tengas activo. Verificalo en la pestaña Inicio.)' }
     if ($d.RamModulos -eq 1 -and -not $port) { Linea '  [ ] Agregá un segundo módulo de RAM idéntico para activar el dual channel.' }
     if ($d.RamModulos -ge 4) { Linea '      Con 4 módulos (sobre todo DDR5) es normal tener que bajar un escalón la velocidad para ser estable.' }
     if ($dedicada) {
@@ -8883,7 +9951,7 @@ function Generar-Guia {
         if ($gpu.V -eq 'intel') { Linea '      Importante: en placas Intel Arc, Resizable BAR es necesario para rendir bien.' }
     }
     Linea '  [ ] CSM / Legacy: desactivado (arranque UEFI). Secure Boot: activado (varios juegos con anti-cheat lo exigen). TPM (Intel PTT / AMD fTPM): activado.'
-    if ($dedicada -and -not $port) { Linea '  [ ] Ranura de la placa de video: velocidad en Auto (o la más alta que soporten tu placa madre y tu procesador). En la pestaña Mi PC figura a qué velocidad está conectada ("Conexión de la placa de video").' }
+    if ($dedicada -and -not $port) { Linea '  [ ] Ranura de la placa de video: velocidad en Auto (o la más alta que soporten tu placa madre y tu procesador). En la pestaña Inicio figura a qué velocidad está conectada ("Conexión de la placa de video").' }
     if (-not $port) {
         Linea '  [ ] Ventiladores: armá una curva que acompañe la temperatura (silencio hasta ~50 °C, subida fuerte desde 65-70 °C y 100 % a los 80-85 °C). Hacelo para el del procesador y los del gabinete. Paso a paso en Guías y drivers > "BIOS: ventiladores, energía y otros ajustes".'
         Linea '  [ ] Límites de potencia del procesador (PL1 / PL2): si tu placa madre es de gama de entrada o el procesador calienta mucho, dejalos en los valores de Intel / AMD en lugar de "ilimitado". Evita que el procesador y la placa se frenen por temperatura.'
@@ -8912,17 +9980,17 @@ function Generar-Guia {
     } elseif ($cpu -eq 'intel') {
         Linea '  [ ] Intel: Turbo Boost = Enabled. Hyper-Threading = Enabled. C-States y SpeedStep: dejalos activados.'
         Linea '  [ ] Intel: límites de potencia (PL1 / PL2): si tu placa viene "sin límites" (MCE / Enhanced Turbo), elegí el perfil "Intel Default Settings" para evitar temperaturas altas e inestabilidad.'
-        if ($hw.CpuNombre -match 'i[3579]-1[34]\d{3}') { Linea '      Tu procesador es de 13ª o 14ª generación: actualizá la BIOS a una versión con el microcódigo 0x12F o posterior (Intel lo publicó en 2025 contra la inestabilidad por voltaje) y elegí el perfil "Intel Default Settings". La pestaña Mi PC muestra tu microcódigo actual.' }
+        if ($hw.CpuNombre -match 'i[3579]-1[34]\d{3}') { Linea '      Tu procesador es de 13ª o 14ª generación: actualizá la BIOS a una versión con el microcódigo 0x12F o posterior (Intel lo publicó en 2025 contra la inestabilidad por voltaje) y elegí el perfil "Intel Default Settings". La pestaña Inicio muestra tu microcódigo actual.' }
         if ($hw.CpuHibrido) { if ($Script:EsWin10) { Linea '      Tu procesador tiene núcleos P y E: dejá todos activados. Windows 10 no aprovecha Thread Director como Windows 11: si tu PC lo permite, conviene pasar a Windows 11.' } else { Linea '      Tu procesador tiene núcleos P y E: dejá todos activados y Windows 11 los administra solo (Thread Director). Mantené Windows actualizado.' } }
     }
     if ((-not $port) -and $hw.Gpus.Count -gt 1) {
         Linea '  [ ] Tenés gráficos integrados y placa dedicada: en la BIOS poné "Primary Display" en PCIe / PEG y conectá el monitor a la placa de video, no a la placa madre.'
     }
-    Linea '  [ ] Guardá, reiniciá y volvé a abrir esta herramienta para comprobar los cambios en la pestaña Mi PC.'
+    Linea '  [ ] Guardá, reiniciá y volvé a abrir esta herramienta para comprobar los cambios en la pestaña Inicio.'
 
     # ---------------- Paso 4 ----------------
     Paso-Guia 'PASO 4 · WINDOWS: APLICAR LOS AJUSTES CON ESTA HERRAMIENTA'
-    Linea '  [ ] Pestaña "Mi PC" > botón "Gaming". Se marcan los ajustes ideales para tu hardware (nunca los AVANZADOS).'
+    Linea '  [ ] Pestaña "Ajustes" > botón "Gaming". Se marcan los ajustes ideales para tu hardware (nunca los AVANZADOS).'
     Linea '  [ ] Pestaña "Ajustes": revisá la lista; cada ajuste explica qué hace y si se puede deshacer. Con la SIMULACIÓN activada tocá "Aplicar seleccionados" y leé el registro de abajo.'
     Linea '  [ ] Cuando estés conforme: desactivá la simulación, tocá "Aplicar seleccionados", aceptá el punto de restauración y reiniciá al terminar.'
     $sel = @($Script:Ajustes | Where-Object { Perfil-Incluye $_ 'gaming' })
@@ -8936,8 +10004,8 @@ function Generar-Guia {
     }
     if ($port) { Linea '    Notebook: no se crea un plan propio, porque en notebooks el calor puede bajar el rendimiento. Enchufada, elegí Configuración > Sistema > Energía > Modo de energía "Mejor rendimiento" y el modo Rendimiento / Turbo de la aplicación del fabricante.' }
     elseif ($hw.CpuX3DDual) { Linea '    Para tu Ryzen X3D de dos CCD se crea el plan "Chauri Tune Máximo (Ryzen X3D de dos CCD)": parte de Equilibrado para que el driver de AMD siga mandando los juegos a la caché 3D, y ajusta todo lo demás al máximo.' }
-    elseif ($cpu -eq 'amd') { Linea '    Para tu Ryzen se crea el plan "Chauri Tune Máximo (AMD Ryzen)": parte de "Máximo rendimiento", procesador al 100 %, Boost agresivo, respuesta inmediata y sin ahorros de energía en PCIe, USB, discos y Wi-Fi (solo enchufada).' }
-    elseif ($cpu -eq 'intel') { Linea '    Para tu Intel se crea el plan "Chauri Tune Máximo (Intel)": parte de "Máximo rendimiento", procesador al 100 %, Boost agresivo, respuesta inmediata y sin ahorros de energía en PCIe, USB, discos y Wi-Fi (solo enchufada); con núcleos P y E, el juego va preferentemente a los P.' }
+    elseif ($cpu -eq 'amd') { Linea '    Para tu Ryzen se crea el plan "Chauri Tune Máximo (AMD Ryzen)": parte de "Máximo rendimiento", preferencia energética en rendimiento, Boost agresivo, respuesta inmediata y sin ahorros de energía en PCIe, USB, discos y Wi-Fi (solo enchufada).' }
+    elseif ($cpu -eq 'intel') { Linea '    Para tu Intel se crea el plan "Chauri Tune Máximo (Intel)": parte de "Máximo rendimiento", preferencia energética en rendimiento, Boost agresivo, respuesta inmediata y sin ahorros de energía en PCIe, USB, discos y Wi-Fi (solo enchufada); con núcleos P y E, el juego va preferentemente a los P.' }
     else { Linea '    Usá el plan "Máximo rendimiento" de la pestaña Ajustes (marcalo a mano).' }
     Linea '    Es un plan nuevo: tu plan anterior no se modifica, y al deshacer se borra el creado y se vuelve al anterior. La mejora frente a "Equilibrado" suele ser chica y se nota en la estabilidad de los FPS mínimos.'
     Linea ''
@@ -8950,7 +10018,7 @@ function Generar-Guia {
         Linea '    [ ] Si tenés un NVMe libre, instalá ahí los juegos que más tardan en cargar.'
     } elseif ($alm -eq 'hdd') {
         Linea '    [ ] Disco mecánico: NO desactives SysMain (Superfetch) ni el Inicio rápido (en HDD ayudan). El perfil apaga la indexación, el registro de último acceso y las animaciones para aliviar el disco.'
-        Linea '    [ ] Pestaña Inicio: desmarcá todo lo que no necesites que arranque con Windows. En HDD es lo que más acelera el arranque.'
+        Linea '    [ ] Pestaña Arranque: desmarcá todo lo que no necesites que arranque con Windows. En HDD es lo que más acelera el arranque.'
         Linea '    [ ] Pestaña Configuración > "Optimizar unidades": en un HDD desfragmenta. Hacelo cada tanto.'
         Linea '    [ ] Lo más efectivo de todo: pasar Windows y los juegos a un SSD. Clonar el disco es posible y cuesta poco.'
     } else {
@@ -9965,7 +11033,7 @@ $Script:SvcOpciones = @{
     Nota   = @(@('', 'Todos'), @('mios', 'Cambiados por vos'), @('prot', 'Protegidos'))
 }
 # Títulos visibles de las columnas de Servicios (las claves Estado/Inicio/Nota son internas).
-$Script:SvcTitulos = @{ Estado = 'Estado'; Inicio = 'Inicio'; Nota = 'Nota' }
+$Script:SvcTitulos = @{ Estado = 'Estado'; Inicio = 'Tipo de inicio'; Nota = 'Nota' }
 
 function Dibujar-EncabezadoSvc {
     param([string]$Clave, [string]$Titulo)
@@ -10346,7 +11414,7 @@ function Marcar-Parciales {
         if ($p) { $n++ }
     }
     Actualizar-Contador
-    Registrar ('Quedaron marcadas las {0} optimizaciones que están en parte. Tocá "Aplicar seleccionados" para completarlas: solo se aplica lo que falta.' -f $n) 'INFO'
+    Registrar ((Cant $n 'Quedó marcada la optimización que está en parte. Tocá "Aplicar seleccionados" para completarla: solo se aplica lo que falta.' 'Quedaron marcadas las {0} optimizaciones que están en parte. Tocá "Aplicar seleccionados" para completarlas: solo se aplica lo que falta.') -f $n) 'INFO'
 }
 
 function Evaluar-Estados {
@@ -10416,7 +11484,7 @@ function Evaluar-Estados {
     if (Get-Command Contar-Restauradas -ErrorAction SilentlyContinue) { Contar-Restauradas }
 }
 
-# Recuadro de estado de Mi PC: en modo simple, una frase corta; en avanzado, con el detalle y el plan de energía.
+# Recuadro de estado de Inicio: en modo simple, una frase corta; en avanzado, con el detalle y el plan de energía.
 function Poner-EstadoMiPc {
     $r = $Script:ResumenEstado
     if (-not $r -or -not $Script:Ctl.TxtEstadoMiPc) { return }
@@ -10425,7 +11493,7 @@ function Poner-EstadoMiPc {
     } else {
         ('Estado actual de tu Windows: {0} de {1} optimizaciones en efecto y {2} en parte (en Ajustes se ven en verde y en amarillo). Plan de energía activo: "{3}".' -f $r.Si, $r.Total, $r.Parcial, $r.Plan)
     })
-    if ($Script:Perdidas -and @($Script:Perdidas).Count -gt 0) { $txt += ("`n`nAtención: {0} optimizaciones que estaban en efecto se perdieron desde la última vez (seguramente por una actualización de Windows)." -f @($Script:Perdidas).Count) }
+    if ($Script:Perdidas -and @($Script:Perdidas).Count -gt 0) { $txt += ((Cant @($Script:Perdidas).Count "`n`nAtención: una optimización que estaba en efecto dejó de estarlo desde la última vez." "`n`nAtención: {0} optimizaciones que estaban en efecto dejaron de estarlo desde la última vez.") -f @($Script:Perdidas).Count) }
     try { $Script:Ctl.TxtEstadoMiPc.Text = $txt } catch { }
 }
 
@@ -10444,6 +11512,8 @@ function Marcar-Activos {
 # =====================================================================
 $Script:CbJuegos = @{}
 $Script:JuegosConfig = @()
+$Script:JuegosVistos = @()   # juegos que alguna vez se encontraron instalados (para desmarcarlos solos si los desinstalás)
+$Script:JuegosVistosEnConfig = $false
 $Script:JuegosDetectados = @{}
 $Script:OtrosJuegos = @()
 
@@ -10604,6 +11674,16 @@ function Leer-BibliotecasSteam {
     return @($libs)
 }
 
+# Una carpeta de juego cuenta si existe y tiene algo adentro (Steam a veces deja la carpeta vacía al desinstalar)
+function Carpeta-JuegoExiste {
+    param([string]$Dir)
+    if (-not $Dir) { return $false }
+    try {
+        if (-not (Test-Path -LiteralPath $Dir -PathType Container)) { return $false }
+        return [bool](Get-ChildItem -LiteralPath $Dir -Force -ErrorAction SilentlyContinue | Select-Object -First 1)
+    } catch { return $false }
+}
+
 function Detectar-Juegos {
     $inst = [System.Collections.ArrayList]::new()
     foreach ($lib in @(Leer-BibliotecasSteam)) {
@@ -10616,7 +11696,9 @@ function Detectar-Juegos {
                 $d = [regex]::Match($t, '"installdir"\s+"([^"]+)"').Groups[1].Value
                 $appid = [regex]::Match($f.Name, 'appmanifest_(\d+)\.acf').Groups[1].Value
                 if ($n -and $n -notmatch 'Steamworks|Redistributable|Proton|Steam Linux|SDK|Dedicated Server|Wallpaper Engine|SteamVR|Soundpad|3DMark|PCMark|Lossless Scaling|Spacewar|OBS Studio|Blender|Aseprite|VoiceMeeter|FPS Monitor|Steam Audio') {
-                    [void]$inst.Add(@{ N = $n; Dir = (Join-Path $sa ('common\' + $d)); AppId = $appid })
+                    # Si la carpeta del juego ya no está (lo desinstalaste y Steam dejó el manifiesto), no se cuenta
+                    $dj = Join-Path $sa ('common\' + $d)
+                    if ($d -and (Carpeta-JuegoExiste $dj)) { [void]$inst.Add(@{ N = $n; Dir = $dj; AppId = $appid }) }
                 }
             } catch { }
         }
@@ -10626,7 +11708,7 @@ function Detectar-Juegos {
         foreach ($f in @(Get-ChildItem -Path $epic -Filter '*.item' -ErrorAction SilentlyContinue)) {
             try {
                 $j = Get-Content -Path $f.FullName -Raw | ConvertFrom-Json
-                if ($j.DisplayName) { [void]$inst.Add(@{ N = [string]$j.DisplayName; Dir = [string]$j.InstallLocation }) }
+                if ($j.DisplayName -and (Carpeta-JuegoExiste ([string]$j.InstallLocation))) { [void]$inst.Add(@{ N = [string]$j.DisplayName; Dir = [string]$j.InstallLocation }) }
             } catch { }
         }
     }
@@ -10638,7 +11720,7 @@ function Detectar-Juegos {
                 $t = Get-Content -LiteralPath $f.FullName -Raw -ErrorAction SilentlyContinue
                 $ruta = [regex]::Match([string]$t, 'product_install_full_path:\s*"?([^"\r\n]+)"?').Groups[1].Value.Trim()
                 $nom = $(if ($f.Name -match '^league_of_legends') { 'League of Legends' } elseif ($f.Name -match '^valorant') { 'VALORANT' } else { '' })
-                if ($nom -and $ruta) { [void]$inst.Add(@{ N = $nom; Dir = $ruta }) }
+                if ($nom -and $ruta -and (Carpeta-JuegoExiste $ruta)) { [void]$inst.Add(@{ N = $nom; Dir = $ruta }) }
             }
         }
     } catch { }
@@ -10654,6 +11736,9 @@ function Detectar-Juegos {
             $ico = ''
             if ($k.DisplayIcon) { $ico = (([string]$k.DisplayIcon -replace '"', '') -replace ',-?\d+$', '').Trim() }
             if (-not $dir -and $ico) { try { $dir = Split-Path $ico -Parent } catch { } }
+            # Al desinstalar, a veces queda la entrada en "Programas instalados" apuntando a una carpeta que ya no existe
+            # (pasa con juegos de Steam como Dota 2): solo cuenta si la carpeta del juego sigue ahí.
+            if (-not (Carpeta-JuegoExiste $dir)) { continue }
             [void]$deReg.Add(@{ N = $n; Dir = $dir; Id = $g0.Id; Ico = $ico })
         }
     }
@@ -10662,8 +11747,8 @@ function Detectar-Juegos {
         $dirs = [System.Collections.ArrayList]::new()
         $hallado = $false
         foreach ($i in $inst) { if ($i.N -match $g.Patron -and $i.Dir) { [void]$dirs.Add($i.Dir); $hallado = $true } }
-        foreach ($i in @($deReg | Where-Object { $_.Id -eq $g.Id })) { $hallado = $true; if ($i.Dir -and (Test-Path -LiteralPath $i.Dir) -and -not $dirs.Contains($i.Dir)) { [void]$dirs.Add($i.Dir) } }
-        foreach ($r in @($g.Rutas)) { if ($r -and (Test-Path $r)) { [void]$dirs.Add($r); $hallado = $true } }
+        foreach ($i in @($deReg | Where-Object { $_.Id -eq $g.Id })) { $hallado = $true; if (-not $dirs.Contains($i.Dir)) { [void]$dirs.Add($i.Dir) } }
+        foreach ($r in @($g.Rutas)) { if ($r -and (Carpeta-JuegoExiste $r)) { [void]$dirs.Add($r); $hallado = $true } }
         # El ícono que Windows usa en "Programas instalados" sirve de ícono del juego si no se encuentra su .exe
         $icoReg = @($deReg | Where-Object { $_.Id -eq $g.Id -and $_.Ico -match '\.(exe|ico)$' -and (Test-Path -LiteralPath $_.Ico -PathType Leaf) } | ForEach-Object { $_.Ico })[0]
         if ($hallado) { $Script:JuegosDetectados[$g.Id] = @{ Dirs = @($dirs); Icono = [string]$icoReg } }
@@ -10783,7 +11868,13 @@ function Construir-MisJuegos {
         $cb.Width = 270
         $cb.Margin = [System.Windows.Thickness]::new(0, 3, 12, 5)
         $cb.Tag = $g.Id
-        $cb.IsChecked = ($det -or ($previos -contains $g.Id))
+        # Un juego que estaba instalado (y por eso quedó marcado) y ya no está, se desmarca solo. Uno que marcaste a mano
+        # sin que se haya encontrado nunca instalado (por ejemplo, en una carpeta rara) queda como lo dejaste.
+        # (La primera vez con esta versión todavía no hay lista de vistos: los marcados que no están instalados se desmarcan.)
+        $sacado = ((-not $det) -and (($Script:JuegosVistos -contains $g.Id) -or -not $Script:JuegosVistosEnConfig))
+        $cb.IsChecked = ($det -or (($previos -contains $g.Id) -and -not $sacado))
+        if ($det -and $Script:JuegosVistos -notcontains $g.Id) { $Script:JuegosVistos = @($Script:JuegosVistos) + $g.Id; $Script:JuegosVistosCambio = $true }
+        if ($sacado) { $Script:JuegosVistos = @($Script:JuegosVistos | Where-Object { $_ -ne $g.Id }); $Script:JuegosVistosCambio = $true }
         $cb.Add_Click({ Mostrar-RecomJuegos; Guardar-Config })
         $Script:CbJuegos[$g.Id] = $cb
         [void]$panel.Children.Add($cb)
@@ -10852,6 +11943,7 @@ function Marcar-ParaJuegos {
         if ($ids -notcontains $a.Id) { continue }
         if ($a.Hw -and -not (Coincide-Hw $a.Hw)) { continue }
         if ($a.Solo -eq 'desktop' -and $Script:Hw.EsPortatil) { continue }
+        if ((Es-S0) -and $Script:IdsPlanesPropios -contains $a.Id) { continue }
         $Script:CbAjustes[$a.Id].IsChecked = $true
         $n++
     }
@@ -11180,7 +12272,7 @@ function Chequeo-Salud {
             $rc = $null
             try { $rc = $d | Get-StorageReliabilityCounter -ErrorAction Stop } catch { }
             $p = [System.Collections.ArrayList]::new()
-            [void]$p.Add('estado: ' + $d.HealthStatus)
+            [void]$p.Add('estado: ' + (Texto-SaludDisco ([string]$d.HealthStatus)))
             if ($rc) {
                 if ($null -ne $rc.Wear) { [void]$p.Add(('desgaste: {0} %' -f $rc.Wear)) }
                 if ($rc.PowerOnHours) { [void]$p.Add(('horas de uso: {0}' -f $rc.PowerOnHours)) }
@@ -11482,7 +12574,7 @@ function Cargar-SaludGuardada {
 
 # Agrupa los errores WHEA por componente (PCI Express, procesador, memoria) y dice qué dispositivo y qué probar.
 # Agrupa los errores WHEA por componente (PCI Express, procesador, memoria) y dice qué dispositivo y qué probar.
-# -Corto devuelve una sola línea para Mi PC.
+# -Corto devuelve una sola línea para Inicio.
 function Detalle-Whea {
     param($Eventos, [switch]$Corto)
     $pnp = $null; $buses = $null
@@ -11589,13 +12681,6 @@ function Detalle-Whea {
         [void]$out.Add('    [ ! ] ' + $t)
     }
     return $out
-}
-
-function Informe-Bateria {
-    $f = Join-Path ([Environment]::GetFolderPath('Desktop')) 'informe-bateria.html'
-    & powercfg /batteryreport /output $f | Out-Null
-    if (Test-Path $f) { Registrar ('Informe de batería guardado en el Escritorio: {0}' -f $f) 'OK'; Start-Process $f }
-    else { Aviso 'Este equipo no tiene batería o Windows no pudo generar el informe.' }
 }
 
 $Script:MonTimer = $null
@@ -11711,7 +12796,6 @@ function Detener-Monitor {
 # =====================================================================
 $Script:AutoTimer = $null
 $Script:AutoJuego = $null
-$Script:AutoPlanPrevio = $null
 
 # =====================================================================
 #  MODO JUEGO FIJO: vigía liviano que funciona sin Chauri Tune abierto
@@ -11737,6 +12821,18 @@ $planPrevio = $null
 $buscar = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
 foreach ($x in $exes) { [void]$buscar.Add([string]$x) }
 $vueltas = 0
+# Anti-cheats: con alguno corriendo no se toca la prioridad ni la afinidad del juego.
+$antiCheats = @('vgc', 'vgtray', 'faceit*', 'easyanticheat*', 'eac_launcher', 'beservice*', 'battleye*', 'gamersclub*', 'gcac*', 'eaanticheat*', 'cod', 'cod2*', 'codhq', 'modernwarfare*', 'blackops*')
+# El plan de antes se anota en un archivo: si se corta la luz jugando, al volver se restaura (antes quedaba el de juego).
+$rutaPlan = Join-Path (Split-Path $log) 'vigia-plan.txt'
+try {
+    if (Test-Path $rutaPlan) {
+        $hayJuego = $false
+        foreach ($p in [System.Diagnostics.Process]::GetProcesses()) { if ($buscar.Contains($p.ProcessName)) { $hayJuego = $true }; $p.Dispose() }
+        if (-not $hayJuego) { $prev = ([string](Get-Content $rutaPlan -Raw)).Trim(); if ($prev) { & powercfg /setactive $prev | Out-Null; L 'Plan anterior restaurado (había quedado el de juego).' }; Remove-Item $rutaPlan -Force }
+        else { $planPrevio = ([string](Get-Content $rutaPlan -Raw)).Trim() }
+    }
+} catch { }
 L ('Vigía iniciado: ' + $exes.Count + ' juegos.')
 while ($true) {
     $act = New-Object 'System.Collections.Generic.List[System.Diagnostics.Process]'
@@ -11745,6 +12841,10 @@ while ($true) {
     foreach ($p in $act) {
         if ($vistos.ContainsKey($p.Id)) { continue }
         $vistos[$p.Id] = $p.ProcessName
+        if ($afinidad -or $prioridad) {
+            $ac = @(Get-Process -Name $antiCheats -ErrorAction SilentlyContinue | Select-Object -First 1)
+            if ($ac.Count -gt 0 -or @($antiCheats | Where-Object { $p.ProcessName -like $_ }).Count -gt 0) { L ($p.ProcessName + ': hay un anti-cheat, no se toca la prioridad ni la afinidad.'); continue }
+        }
         if ($afinidad -and $mask -ne 0) {
             try { $p.ProcessorAffinity = [IntPtr]$mask; L ($p.ProcessName + ': sin el hilo 0.') } catch { L ($p.ProcessName + ': no se pudo cambiar la afinidad (anti-cheat o permisos).') }
         }
@@ -11754,12 +12854,16 @@ while ($true) {
     foreach ($k in @($vistos.Keys)) { if ($ids -notcontains $k) { $vistos.Remove($k) } }
     if ($planJuego) {
         if ($act.Count -gt 0 -and -not $planPrevio) {
-            $m = [regex]::Match(((& powercfg /getactivescheme) -join ' '), '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}')
-            if ($m.Success -and $m.Value -ne $planJuego) { $planPrevio = $m.Value; & powercfg /setactive $planJuego | Out-Null; L 'Plan de juego activado.' }
+            $txtAct = ((& powercfg /getactivescheme) -join ' ')
+            $m = [regex]::Match($txtAct, '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}')
+            # Si ya hay un plan de alto rendimiento activo (por ejemplo el Máximo), se deja ese.
+            if ($txtAct -match '\((Chauri Tune Máximo|Optimizador Máximo|Chauri Tune Gaming|Optimizador Gaming|PostFormateo Gaming|Ultimate|Máximo rendimiento|Maximo rendimiento|Alto rendimiento|High performance)') { $planPrevio = 'igual' }
+            elseif ($m.Success -and $m.Value -ne $planJuego) { $planPrevio = $m.Value; try { Set-Content -Path $rutaPlan -Value $planPrevio -Encoding ASCII } catch { }; & powercfg /setactive $planJuego | Out-Null; L 'Plan de juego activado.' }
             else { $planPrevio = 'igual' }
         } elseif ($act.Count -eq 0 -and $planPrevio) {
             if ($planPrevio -ne 'igual') { & powercfg /setactive $planPrevio | Out-Null; L 'Plan anterior restaurado.' }
             $planPrevio = $null
+            try { Remove-Item $rutaPlan -Force -ErrorAction SilentlyContinue } catch { }
         }
     }
     Start-Sleep -Seconds 4
@@ -11831,6 +12935,18 @@ function Instalar-Vigia {
     Estado-Vigia
 }
 
+# Si el vigía fijo dejó anotado un plan de antes (juego abierto o corte de luz), se vuelve a ese.
+function Restaurar-PlanVigia {
+    $r = Join-Path $Script:Dir 'vigia-plan.txt'
+    try {
+        if (Test-Path -LiteralPath $r) {
+            $prev = ([string](Get-Content -LiteralPath $r -Raw)).Trim()
+            if ($prev -match '^[0-9a-fA-F-]{36}$') { & powercfg /setactive $prev | Out-Null; Registrar 'Se volvió al plan de energía que había antes del modo juego fijo.' 'OK' }
+            Remove-Item -LiteralPath $r -Force -ErrorAction SilentlyContinue
+        }
+    } catch { }
+}
+
 function Quitar-Vigia {
     Seccion 'Modo juego fijo'
     if ($Script:Simulacion) { Registrar 'Se quitaría la tarea del modo juego fijo.' 'SIM'; return }
@@ -11842,6 +12958,7 @@ function Quitar-Vigia {
             Registrar 'Modo juego fijo quitado: ya no queda nada funcionando de fondo.' 'OK'
         } else { Registrar 'El modo juego fijo no estaba instalado.' 'INFO' }
         Remove-Item -Path (Join-Path $Script:Dir 'vigia-juegos.ps1') -Force -ErrorAction SilentlyContinue
+        Restaurar-PlanVigia
     } catch { Registrar ('No se pudo quitar el modo fijo: {0}' -f $_.Exception.Message) 'ERROR' }
     Estado-Vigia
 }
@@ -11866,10 +12983,21 @@ function Lista-ExesJuegos {
     return @($n | Select-Object -Unique)
 }
 
+# Planes de alto rendimiento, del preferido al último recurso. Si ya tenés uno de estos activo, la partida no lo cambia.
+$Script:PatronesPlanAlto = @('Chauri Tune Máximo|Optimizador Máximo', 'Chauri Tune Gaming|Optimizador Gaming|PostFormateo Gaming', 'Ultimate|Máximo rendimiento|Maximo rendimiento', 'Alto rendimiento|High performance')
+function Plan-EsAlto {
+    param([string]$Guid)
+    if (-not $Guid) { return $false }
+    if (@('8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', 'e9a42b02-d5df-448d-aa00-03f14749eb61') -contains $Guid.ToLower()) { return $true }
+    $pl = @(Leer-PlanesEnergia | Where-Object { [string]$_.Guid -eq $Guid })[0]
+    if (-not $pl) { return $false }
+    foreach ($pat in $Script:PatronesPlanAlto) { if ([string]$pl.Nom -match $pat) { return $true } }
+    return $false
+}
 function Plan-Gaming {
     $o = (& powercfg /list) -join "`n"
     $planes = @([regex]::Matches($o, '([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})\s+\(([^)]+)\)') | ForEach-Object { @{ G = $_.Groups[1].Value; N = $_.Groups[2].Value } })
-    foreach ($pat in 'Chauri Tune Máximo|Optimizador Máximo', 'Chauri Tune Gaming|Optimizador Gaming|PostFormateo Gaming', 'Ultimate|Máximo rendimiento|Maximo rendimiento', 'Alto rendimiento|High performance') {
+    foreach ($pat in $Script:PatronesPlanAlto) {
         $p = $planes | Where-Object { $_.N -match $pat } | Select-Object -First 1
         if ($p) { return $p }
     }
@@ -11919,42 +13047,29 @@ function Tick-Auto {
         $Script:AutoJuego = $proc.ProcessName
         $Script:InicioJuego = Get-Date
         $Script:MemJuegoMB = 0.0
-        if ($Script:Ctl.ChkAutoPlan.IsChecked -ne $true) {
-            Registrar ('Juego detectado ({0}).' -f $proc.ProcessName) 'INFO'
-        } elseif ($Script:Hw.CpuX3DDual) {
-            Registrar ('Juego detectado ({0}). En tu Ryzen X3D de dos CCD no se cambia el plan de energía (AMD necesita Equilibrado).' -f $proc.ProcessName) 'INFO'
-        } else {
-            $plan = Plan-Gaming
-            if (-not $plan) {
-                Registrar 'Juego detectado, pero no hay un plan de alto rendimiento para activar: creá uno en Ajustes > Procesador y energía.' 'INFO'
-            } else {
-                $prev = Guid-PlanActivo
-                if ($prev -and $prev -ne $plan.G) {
-                    if ($Script:Simulacion) { Registrar ('Juego detectado ({0}): se activaría el plan "{1}".' -f $proc.ProcessName, $plan.N) 'SIM' }
-                    else {
-                        & powercfg /setactive $plan.G
-                        $Script:AutoPlanPrevio = $prev
-                        Registrar ('Juego detectado ({0}): plan de energía "{1}" activado.' -f $proc.ProcessName, $plan.N) 'OK'
-                    }
-                }
+        Registrar ('Juego detectado ({0}).' -f $proc.ProcessName) 'INFO'
+        if ($Script:Hw.CpuX3DDual -and $Script:Ctl.ChkAutoPlan.IsChecked -eq $true) { Registrar 'En tu Ryzen X3D de dos CCD no se cambia el plan de energía (AMD necesita Equilibrado).' 'INFO' }
+        # La partida (energía, notificaciones, memoria...): si ya hay una manual en curso, se respeta esa.
+        $hechoSes = $null
+        if (-not $Script:Sesion) { try { $hechoSes = Iniciar-Sesion 'auto' } catch { Registrar ('Partida: {0}' -f $_.Exception.Message) 'AVISO' } }
+        $quiereAfi = ($Script:Ctl.ChkAutoAfinidad.IsChecked -eq $true)
+        $quierePri = ($Script:Ctl.ChkAutoPrioridad.IsChecked -eq $true)
+        $ac = $(if ($quiereAfi -or $quierePri) { Hay-AntiCheat ([string]$proc.ProcessName) } else { $null })
+        if ($ac) { Registrar ('No se cambia la prioridad ni la afinidad de {0}: hay un anti-cheat ({1}) y Chauri Tune no toca juegos protegidos.' -f $proc.ProcessName, $ac) 'INFO' }
+        elseif (-not $Script:Simulacion) {
+            if ($quiereAfi) { Aplicar-Afinidad $proc }
+            if ($quierePri) {
+                try { $proc.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::High; Registrar ('Prioridad de {0} subida a Alta.' -f $proc.ProcessName) 'OK' }
+                catch { Registrar 'No se pudo cambiar la prioridad del juego (algunos anti-cheat lo impiden).' 'INFO' }
             }
         }
-        if ($Script:Ctl.ChkAutoAfinidad.IsChecked -eq $true -and -not $Script:Simulacion) { Aplicar-Afinidad $proc }
-        if ($Script:Ctl.ChkAutoPrioridad.IsChecked -eq $true -and -not $Script:Simulacion) {
-            try { $proc.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::High; Registrar ('Prioridad de {0} subida a Alta.' -f $proc.ProcessName) 'OK' }
-            catch { Registrar 'No se pudo cambiar la prioridad del juego (algunos anti-cheat lo impiden).' 'INFO' }
-        }
         if ($Script:AvisosJuego -and -not $Script:Simulacion) {
-            $que = [System.Collections.ArrayList]::new()
-            if ($Script:AutoPlanPrevio) { [void]$que.Add('plan de energía de alto rendimiento') }
-            if ($Script:Ctl.ChkAutoPrioridad.IsChecked -eq $true) { [void]$que.Add('prioridad alta') }
-            if ($Script:Ctl.ChkMemAuto -and $Script:Ctl.ChkMemAuto.IsChecked -eq $true) { [void]$que.Add('memoria vigilada') }
-            $det = $(if ($que.Count) { ' (' + ($que -join ', ') + ')' } else { '' })
+            $det = $(if ($hechoSes -and $hechoSes -ne 'no hacía falta cambiar nada') { ' (' + $hechoSes + ')' } else { '' })
             Avisar-App ('Modo juego activado para {0}' -f $proc.ProcessName) ('Chauri Tune preparó la PC para jugar{0}. Cuando cierres el juego se vuelve todo a como estaba.' -f $det) $null
         }
     } elseif (-not $proc -and $Script:AutoJuego) {
         Registrar ('Se cerró {0}.' -f $Script:AutoJuego) 'INFO'
-        Restaurar-PlanAuto
+        if ($Script:Sesion -and [string]$Script:Sesion.Origen -eq 'auto') { try { [void](Terminar-Sesion) } catch { } }
         if ($Script:InicioJuego) {
             $min = ((Get-Date) - $Script:InicioJuego).TotalMinutes
             if ($min -ge 2) {
@@ -11972,11 +13087,9 @@ function Tick-Auto {
     }
 }
 
+# Al apagar el modo automático (o salir) termina la partida que había empezado él.
 function Restaurar-PlanAuto {
-    if ($Script:AutoPlanPrevio) {
-        try { & powercfg /setactive $Script:AutoPlanPrevio; Registrar 'Plan de energía anterior restaurado.' 'OK' } catch { }
-        $Script:AutoPlanPrevio = $null
-    }
+    if ($Script:Sesion -and [string]$Script:Sesion.Origen -eq 'auto') { try { [void](Terminar-Sesion) } catch { } }
 }
 
 function Iniciar-Auto {
@@ -12482,13 +13595,13 @@ function Ordenar-Instalados {
     Mostrar-Instalados
 }
 
-# Botón resaltado en azul (elegido) o con su color normal. Lo usan los perfiles, packs y filtros.
+# Botón resaltado con el color de botón del tema (elegido) o con su color normal. Lo usan los perfiles, packs y filtros.
 function Resaltar-Boton {
     param($B, [bool]$Activo)
     if (-not $B) { return }
     if ($Activo) {
-        $B.Background = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.ColorConverter]::ConvertFromString('#0067C0'))
-        $B.Foreground = [System.Windows.Media.Brushes]::White
+        $B.SetResourceReference([System.Windows.Controls.Control]::BackgroundProperty, 'BrBoton')
+        $B.SetResourceReference([System.Windows.Controls.Control]::ForegroundProperty, 'BrTextoBoton')
     } else {
         $B.ClearValue([System.Windows.Controls.Control]::BackgroundProperty)
         $B.ClearValue([System.Windows.Controls.Control]::ForegroundProperty)
@@ -13907,9 +15020,12 @@ $Script:Perdidas = @()
 
 # Sube cuando cambia cómo se revisa el estado: así, después de actualizar Chauri Tune, una revisión más precisa
 # no se confunde con optimizaciones que "se perdieron" por una actualización de Windows.
-$Script:VersionRevision = 4
+$Script:VersionRevision = 5
 function Guardar-Instantanea {
     if (-not $Script:EstadoAj) { return }
+    # Con una partida en curso (o recién restaurada) el plan de energía y las notificaciones están cambiados a propósito:
+    # no se guarda como "estado de siempre", así después no aparecen como optimizaciones perdidas.
+    try { if ($Script:Sesion -or $Script:NoInstantanea -or (Test-Path -LiteralPath (Join-Path $Script:Dir 'modo-partida-estado.json'))) { return } } catch { }
     try {
         $o = [ordered]@{ '_revision' = $Script:VersionRevision }
         foreach ($k in $Script:EstadoAj.Keys) { $o[$k] = $Script:EstadoAj[$k] }
@@ -13929,11 +15045,11 @@ function Revision-Perdidas {
     $Script:Perdidas = @($Script:Ajustes | Where-Object { $ant[$_.Id] -eq 'si' -and $Script:EstadoAj[$_.Id] -ne 'si' -and $Script:EstadoAj[$_.Id] -ne 'desconocido' })
     if ($Script:Perdidas.Count -gt 0) {
         $lista = ($Script:Perdidas | ForEach-Object { $_.Nombre }) -join '; '
-        Registrar ('{0} optimizaciones dejaron de estar en efecto desde la última vez (probablemente por una actualización de Windows): {1}.' -f $Script:Perdidas.Count, $lista) 'AVISO'
+        Registrar ((Cant $Script:Perdidas.Count 'Una optimización dejó de estar en efecto desde la última vez (la cambió Windows, un driver o algún programa): {1}.' '{0} optimizaciones dejaron de estar en efecto desde la última vez (las cambió Windows, un driver o algún programa): {1}.') -f $Script:Perdidas.Count, $lista) 'AVISO'
         if ($Globo) {
             # Tocando el aviso se abre Chauri Tune directo en el detalle (la tarea ya corre con permisos de administrador).
             $Script:AbrirPerdidas = $false
-            Mostrar-Globo 'Chauri Tune' ('{0} optimizaciones se perdieron (posiblemente por una actualización de Windows). Tocá este aviso para ver cuáles y volver a aplicarlas.' -f $Script:Perdidas.Count) -AlClic { $Script:AbrirPerdidas = $true }
+            Mostrar-Globo 'Chauri Tune' ((Cant $Script:Perdidas.Count 'Una optimización dejó de estar en efecto. Tocá este aviso para ver cuál y volver a aplicarla.' '{0} optimizaciones dejaron de estar en efecto. Tocá este aviso para ver cuáles y volver a aplicarlas.') -f $Script:Perdidas.Count) -AlClic { $Script:AbrirPerdidas = $true }
             if ($Script:AbrirPerdidas) {
                 try {
                     $ruta = $PSCommandPath
@@ -13986,7 +15102,7 @@ function Marcar-Perdidas {
     foreach ($a in $Script:Ajustes) { $Script:CbAjustes[$a.Id].IsChecked = ($ids -contains $a.Id) }
     Actualizar-Contador
     $Script:Ctl.Tabs.SelectedItem = $Script:Ctl.TabAjustes
-    Registrar ('Quedaron marcadas las {0} optimizaciones que se perdieron. Tocá "Aplicar seleccionados" para recuperarlas.' -f $ids.Count) 'INFO'
+    Registrar ((Cant $ids.Count 'Quedó marcada la optimización que se perdió. Tocá "Aplicar seleccionados" para recuperarla.' 'Quedaron marcadas las {0} optimizaciones que se perdieron. Tocá "Aplicar seleccionados" para recuperarlas.') -f $ids.Count) 'INFO'
 }
 
 # Qué optimizaciones se perdieron y por qué, con la opción de verlas en Ajustes o restaurarlas ahí mismo.
@@ -13999,7 +15115,8 @@ function Detalle-Perdidas {
         [void]$lin.Add(('- {0}{1}' -f $a.Nombre, $por))
     }
     if ($l.Count -gt 15) { [void]$lin.Add(('- y {0} más.' -f ($l.Count - 15))) }
-    $msg = ("Estas {0} optimizaciones estaban en efecto y ya no (casi siempre las deshace una actualización de Windows o la reinstalación de un driver):`n`n{1}`n`n""Verlas en Ajustes"" las deja marcadas en la pestaña Ajustes para revisarlas una por una. ""Restaurarlas ahora"" las vuelve a aplicar (antes te muestra la lista para confirmar)." -f $l.Count, ($lin -join "`n"))
+    $pie = "`n`n""Verlas en Ajustes"" las deja marcadas en la pestaña Ajustes para revisarlas una por una. ""Restaurarlas ahora"" las vuelve a aplicar (antes te muestra la lista para confirmar)."
+    $msg = ((Cant $l.Count "Esta optimización estaba en efecto y ya no. La pudo cambiar Windows, un driver o algún programa:`n`n{1}" "Estas {0} optimizaciones estaban en efecto y ya no. Las pudo cambiar Windows, un driver o algún programa:`n`n{1}") -f $l.Count, ($lin -join "`n")) + $pie
     $r = Dialogo $msg 'Optimizaciones que se perdieron' 'Aviso' @('Verlas en Ajustes', 'Restaurarlas ahora', 'Cerrar') -Cancelar 2
     if ($r -eq 0) { Ver-PerdidasEnAjustes } elseif ($r -eq 1) { Restaurar-Perdidas }
 }
@@ -14094,13 +15211,19 @@ function Mostrar-Ventana {
     }
     $Script:Ventana.Show()
     if ($Script:Ventana.WindowState -eq [System.Windows.WindowState]::Minimized) { $Script:Ventana.WindowState = [System.Windows.WindowState]::Normal }
+    # Con doble clic en el ícono, el primer clic alcanza a abrir el panel rápido: se cierra para que no quede a medio dibujar
+    if ($Script:FlyoutBandeja) { try { $Script:FlyoutBandeja.Close() } catch { } }
+    # Al esconderse junto al reloj se frenó el monitor de recursos: vuelve a andar si esa pestaña es la que está a la vista
+    try { if ([string]$Script:Ctl.Tabs.SelectedItem.Tag -eq 'Monitor') { Iniciar-MonitorRecursos } } catch { }
     # Al frente aunque otra ventana tenga el foco (Windows no deja robarlo: se pone arriba un instante)
     $Script:Ventana.Topmost = $true
     [void]$Script:Ventana.Activate()
-    $Script:Ventana.Topmost = $false
+    # Se suelta un momento después: con doble clic junto al reloj, al cerrarse los íconos ocultos Windows le devolvía
+    # el frente al explorador y la ventana quedaba detrás.
+    Con-Retardo 'VentanaAlFrente' { try { [void]$Script:Ventana.Activate(); $Script:Ventana.Topmost = $false } catch { } } 400
 }
 
-# Colores del menú del ícono junto al reloj, iguales al tema elegido (Claro, Oscuro o Medianoche).
+# Colores del menú del ícono junto al reloj, iguales al tema elegido.
 function Pintar-MenuBandeja {
     if (-not $Script:Bandeja -or -not $Script:Bandeja.ContextMenuStrip) { return }
     $t = $Script:Temas[$Script:Tema]
@@ -14171,78 +15294,791 @@ function Crear-Bandeja {
     if ($Script:Bandeja) { return }
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $ni = New-Object System.Windows.Forms.NotifyIcon
-    try { $ni.Icon = [System.Drawing.Icon]::new((Crear-IconoPropio), [System.Windows.Forms.SystemInformation]::SmallIconSize) }
+    try { $ni.Icon = [System.Drawing.Icon]::new((Ruta-IconoTema), [System.Windows.Forms.SystemInformation]::SmallIconSize) }
     catch { try { $ni.Icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Get-Process -Id $PID).Path) } catch { $ni.Icon = [System.Drawing.SystemIcons]::Application } }
     $ni.Text = 'Chauri Tune'
     $menu = New-Object System.Windows.Forms.ContextMenuStrip
-    # Menú corto: lo de todos los días. Lo demás (buscador, brillo, modo presentación) está en el panel rápido (clic izquierdo).
+    # Clic derecho: lo justo (abrir, monitor, reproductor y salir). Todo lo de uso diario está en el panel rápido (clic izquierdo).
     $panel = $menu.Items.Add('Abrir el panel rápido')
     $panel.Font = [System.Drawing.Font]::new($panel.Font, [System.Drawing.FontStyle]::Bold)
     $panel.Add_Click({ Abrir-PanelBandeja })
     $abrir = $menu.Items.Add('Abrir Chauri Tune')
     $abrir.Add_Click({ Mostrar-Ventana })
+    $mon = $menu.Items.Add('Monitor de recursos')
+    $mon.Add_Click({ Abrir-MiniMonitor })
+    $rep = $menu.Items.Add('Reproductor de música')
+    $rep.Add_Click({ Abrir-Reproductor })
     [void]$menu.Items.Add('-')
-    $partida = $menu.Items.Add('Modo partida: cerrar los programas elegidos')
-    $partida.Add_Click({ Bandeja-Partida })
-    $volver = $menu.Items.Add('Volver a abrir lo que cerré')
-    $volver.Add_Click({ try { Volver-ModoPartida } catch { } })
-    $mem = $menu.Items.Add('Liberar memoria ahora')
-    $mem.Add_Click({ Bandeja-LiberarMemoria })
-    $hz = [System.Windows.Forms.ToolStripMenuItem]::new('Frecuencia de pantalla (Hz)')
-    [void]$hz.DropDownItems.Add('...')
-    [void]$menu.Items.Add($hz)
-    $aud = [System.Windows.Forms.ToolStripMenuItem]::new('Salida de audio')
-    [void]$aud.DropDownItems.Add('...')
-    [void]$menu.Items.Add($aud)
-    $fix = [System.Windows.Forms.ToolStripMenuItem]::new('Solucionar un problema')
-    foreach ($f in $Script:ArreglosRapidos) {
-        $it = $fix.DropDownItems.Add([string]$f.N)
-        $it.Tag = [string]$f.Id
-        $it.Add_Click({ param($s, $e) Bandeja-Arreglo ([string]$s.Tag) })
-    }
-    [void]$menu.Items.Add($fix)
-    [void]$menu.Items.Add('-')
-    $Script:BandejaVolver = $volver
-    $Script:BandejaPartida = $partida
-    $Script:BandejaHz = $hz
-    $Script:BandejaAudio = $aud
-    $menu.Add_Opening({
-        try {
-            $hay = (@($Script:PartidaCerrados).Count -gt 0)
-            $Script:BandejaVolver.Visible = $hay
-            $Script:BandejaPartida.Visible = -not $hay
-            $Script:BandejaPartida.Enabled = (@($Script:PartidaMarcados).Count -gt 0)
-        } catch { }
-        try { Poblar-MenuHz $Script:BandejaHz } catch { }
-        try { Poblar-MenuAudio $Script:BandejaAudio } catch { }
-        try { Pintar-MenuBandeja } catch { }
-    })
+    $menu.Add_Opening({ try { Bloquear-HoverBandeja } catch { }; try { Pintar-MenuBandeja } catch { } })
+    $menu.Add_Closed({ try { Bloquear-HoverBandeja } catch { } })
     $salir = $menu.Items.Add('Salir')
     $salir.Add_Click({ $Script:Saliendo = $true; $Script:Ventana.Close() })
     $ni.ContextMenuStrip = $menu
     $ni.Add_MouseClick({ param($s, $e) if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) { Abrir-PanelBandeja } })
-    $ni.Add_DoubleClick({ try { if ($Script:FlyoutBandeja) { $Script:FlyoutBandeja.Close() } } catch { }; Mostrar-Ventana })
+    $ni.Add_DoubleClick({ $Script:DobleClicBandeja = Get-Date; try { if ($Script:FlyoutBandeja) { $Script:FlyoutBandeja.Opacity = 0; $Script:FlyoutBandeja.Close() } } catch { }; Mostrar-Ventana })
     $ni.Add_BalloonTipClicked({ Ejecutar-AccionGlobo })
     # Al pasar el mouse: memoria libre (el texto de la bandeja admite hasta 63 caracteres).
     # Se actualiza al pasar el mouse, como mucho cada 3 segundos (el ícono no tiene ningún temporizador propio)
     $ni.Add_MouseMove({ try { if (((Get-Date) - $Script:TipBandejaEn).TotalSeconds -lt 3) { return }; $Script:TipBandejaEn = Get-Date; Asegurar-Recursos; $m = [Nativo.Recursos]::Memoria(); $Script:Bandeja.Text = ('Chauri Tune · memoria lista para usar: {0}' -f (Texto-Bytes $m[1])) } catch { } })
+    # El monitor chico ya no se abre solo al pasar el mouse (se abría sin querer al ir a hacer clic): se abre desde
+    # el panel rápido (mosaico Monitor), el menú del clic derecho o Ctrl + Alt + M.
+    $ni.Add_MouseDown({ try { Bloquear-HoverBandeja } catch { } })
+    $ni.Add_MouseUp({ try { Bloquear-HoverBandeja } catch { } })
     $ni.Visible = $true
     $Script:Bandeja = $ni
     Pintar-MenuBandeja
     Iniciar-AutoHz
 }
 
-function Bandeja-LiberarMemoria {
+# =====================================================================
+#  MONITOR CHICO DESDE LA BANDEJA
+#  Se abre desde el panel rápido (mosaico Monitor), el menú del ícono junto al reloj o Ctrl + Alt + M, y se cierra con la X.
+#  Solo mide mientras está abierto: cerrado no queda ningún temporizador ni consulta andando.
+# =====================================================================
+$Script:MiniMon = $null
+$Script:HoverTimer = $null
+$Script:HoverPos = $null
+$Script:HoverEn = [datetime]::MinValue
+
+function Armar-HoverBandeja {
+    if ($Script:MiniMon) { return }
+    # Después de un clic (izquierdo o derecho) o con el menú abierto no se cuenta: hay que volver a dejar el mouse quieto
+    if ($Script:HoverBloqueo -and (Get-Date) -lt $Script:HoverBloqueo) { return }
+    if ([System.Windows.Forms.Control]::MouseButtons -ne [System.Windows.Forms.MouseButtons]::None) { return }
+    try { if ($Script:Bandeja.ContextMenuStrip.Visible) { return } } catch { }
+    # MouseMove también llega sin mover el puntero (cuando cambia el texto del ícono): solo se reinicia la espera si el puntero se movió de verdad.
+    $p = [System.Windows.Forms.Cursor]::Position
+    if ($null -eq $Script:HoverPos -or [math]::Abs($p.X - $Script:HoverPos.X) -gt 2 -or [math]::Abs($p.Y - $Script:HoverPos.Y) -gt 2 -or -not ($Script:HoverTimer -and $Script:HoverTimer.Enabled)) {
+        $Script:HoverPos = $p
+        $Script:HoverEn = Get-Date
+    }
+    if (-not $Script:HoverTimer) {
+        $t = New-Object System.Windows.Forms.Timer
+        $t.Interval = 100
+        $t.Add_Tick({ try { Revisar-HoverBandeja } catch { Cancelar-HoverBandeja } })
+        $Script:HoverTimer = $t
+    }
+    if (-not $Script:HoverTimer.Enabled) { $Script:HoverTimer.Start() }
+}
+
+function Cancelar-HoverBandeja {
+    if ($Script:HoverTimer) { $Script:HoverTimer.Stop() }
+    $Script:HoverPos = $null
+}
+function Bloquear-HoverBandeja {
+    Cancelar-HoverBandeja
+    $Script:HoverBloqueo = (Get-Date).AddMilliseconds(1500)
+}
+
+function Revisar-HoverBandeja {
+    # Se cancela si el puntero se movió (ya no está sobre el ícono), si se abrió el menú o el panel rápido, o si el monitor ya está abierto.
+    $p = [System.Windows.Forms.Cursor]::Position
+    $menuAbierto = $false
+    try { $menuAbierto = [bool]$Script:Bandeja.ContextMenuStrip.Visible } catch { }
+    $boton = ([System.Windows.Forms.Control]::MouseButtons -ne [System.Windows.Forms.MouseButtons]::None)
+    if ($null -eq $Script:HoverPos -or $Script:MiniMon -or $Script:FlyoutBandeja -or $menuAbierto -or $boton -or [math]::Abs($p.X - $Script:HoverPos.X) -gt 2 -or [math]::Abs($p.Y - $Script:HoverPos.Y) -gt 2) { Cancelar-HoverBandeja; return }
+    if (((Get-Date) - $Script:HoverEn).TotalMilliseconds -ge 850) { Cancelar-HoverBandeja; Abrir-MiniMonitor }
+}
+
+function Iniciar-GpuMini {
+    # Datos de la placa de video NVIDIA con la biblioteca que trae el driver (nvml.dll). Con otras marcas devuelve $false.
+    # El código va con el resto del código nativo (ya compilado y guardado), así abrir el monitor no espera una compilación.
+    try { Asegurar-Recursos; return [Nativo.MiniGpu]::Iniciar() } catch { return $false }
+}
+
+function Leer-TempDiscoMini {
+    # El disco más caliente (los SSD y NVMe informan su temperatura a Windows; muchos discos rígidos también)
     try {
-        Asegurar-Recursos
-        $antes = [Nativo.Recursos]::Memoria()
-        Vaciar-Memoria 4
-        Vaciar-Memoria 5
-        $despues = [Nativo.Recursos]::Memoria()
-        $lib = [math]::Max([double]0, $despues[1] - $antes[1])
-        $txt = $(if ($Script:Simulacion) { 'Modo simulación: no se liberó nada.' } else { ('Se liberaron {0}. Memoria disponible: {1}.' -f (Texto-Bytes $lib), (Texto-Bytes $despues[1])) })
-        $Script:AccionGlobo = $null; $Script:Bandeja.ShowBalloonTip(4000, 'Liberar memoria', $txt, [System.Windows.Forms.ToolTipIcon]::Info)
+        $mejor = $null
+        foreach ($d in @(Get-PhysicalDisk -ErrorAction Stop)) {
+            $t = $null
+            try { $t = [double]($d | Get-StorageReliabilityCounter -ErrorAction Stop).Temperature } catch { }
+            if ($t -gt 0 -and $t -lt 120 -and (-not $mejor -or $t -gt $mejor.V)) { $mejor = @{ V = $t; N = [string]$d.FriendlyName } }
+        }
+        return $mejor
+    } catch { return $null }
+}
+
+function Leer-TempCpuMini {
+    # Windows no informa la temperatura del procesador por sí solo. Primero Libre Hardware Monitor si está abierto;
+    # si no, la zona térmica de la placa (algunas notebooks y placas la informan bien; se descartan los valores fijos o absurdos).
+    $z = $null
+    if (-not $Script:SinZona) { try {
+        $zs = @(Get-CimInstance -ClassName Win32_PerfFormattedData_Counters_ThermalZoneInformation -OperationTimeoutSec 2 -ErrorAction Stop |
+            ForEach-Object { [double]$_.HighPrecisionTemperature / 10 - 273.15 } | Where-Object { $_ -gt 20 -and $_ -lt 110 })
+        if ($zs.Count -gt 0) { $z = ($zs | Measure-Object -Maximum).Maximum } else { $Script:SinZona = $true }
+    } catch { $Script:SinZona = $true } }
+    if ($null -ne $z) {
+        # Algunas placas devuelven siempre el mismo número (27,8 °C, por ejemplo): si en 5 lecturas no cambió nunca, no se usa (una vez que varió, ya se toma como real)
+        if ($null -eq $Script:ZonaLecturas) { $Script:ZonaLecturas = [System.Collections.ArrayList]::new() }
+        [void]$Script:ZonaLecturas.Add([math]::Round($z, 1))
+        while ($Script:ZonaLecturas.Count -gt 5) { $Script:ZonaLecturas.RemoveAt(0) }
+        if (@($Script:ZonaLecturas | Sort-Object -Unique).Count -gt 1) { $Script:ZonaReal = $true }
+        if (-not $Script:ZonaReal -and $Script:ZonaLecturas.Count -ge 5) { $z = $null }
+    }
+    try {
+        $s = @(Get-CimInstance -Namespace 'root\LibreHardwareMonitor' -ClassName Sensor -OperationTimeoutSec 2 -ErrorAction Stop |
+            Where-Object { $_.SensorType -eq 'Temperature' -and [string]$_.Parent -match 'cpu' })
+        if ($s.Count -eq 0) { return $z }
+        $pkg = @($s | Where-Object { $_.Name -match 'Package|Tctl|Tdie' } | Select-Object -First 1)
+        if ($pkg.Count -gt 0) { return [double]$pkg[0].Value }
+        return [double](($s | Measure-Object -Property Value -Maximum).Maximum)
+    } catch { return $z }
+}
+
+# --- Ventanitas junto al reloj (monitor y reproductor) ---
+# Sin bordes y siempre arriba. Se arrastran desde cualquier parte y se agrandan o achican desde los bordes;
+# el contenido se escala con la ventana. Recuerdan su tamaño. Cerradas no consumen nada.
+function Estilo-BotonMini {
+    if (-not $Script:EstiloBotonMini) {
+        $x = @'
+<Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Button">
+  <Setter Property="Background" Value="{DynamicResource BrBotonGris}"/>
+  <Setter Property="Foreground" Value="{DynamicResource BrTextoBotonGris}"/>
+  <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="Padding" Value="10,5"/>
+  <Setter Property="FontSize" Value="12"/>
+  <Setter Property="Focusable" Value="False"/>
+  <Setter Property="Template">
+    <Setter.Value>
+      <ControlTemplate TargetType="Button">
+        <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.8"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.65"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.4"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+    </Setter.Value>
+  </Setter>
+</Style>
+'@
+        $Script:EstiloBotonMini = [System.Windows.Markup.XamlReader]::Parse($x)
+    }
+    return $Script:EstiloBotonMini
+}
+
+function Nuevo-BotonMini {
+    param([string]$Texto, [int]$Glifo = 0, [switch]$Principal, [switch]$Plano, [string]$Ayuda)
+    $b = [System.Windows.Controls.Button]::new()
+    $b.Style = Estilo-BotonMini
+    if ($Glifo) {
+        $b.Content = [string][char]$Glifo
+        $b.FontFamily = [System.Windows.Media.FontFamily]::new('Segoe Fluent Icons, Segoe MDL2 Assets')
+    } else { $b.Content = $Texto }
+    if ($Principal) {
+        $b.SetResourceReference([System.Windows.Controls.Control]::BackgroundProperty, 'BrBoton')
+        $b.SetResourceReference([System.Windows.Controls.Control]::ForegroundProperty, 'BrTextoBoton')
+    } elseif ($Plano) {
+        $b.Background = [System.Windows.Media.Brushes]::Transparent
+        $b.SetResourceReference([System.Windows.Controls.Control]::ForegroundProperty, 'BrTextoSuave')
+    }
+    if ($Ayuda) { $b.ToolTip = $Ayuda }
+    return $b
+}
+
+function En-Boton {
+    param($Elemento)
+    $e = $Elemento
+    for ($i = 0; $e -and $i -lt 12; $i++) {
+        if ($e -is [System.Windows.Controls.Primitives.ButtonBase]) { return $true }
+        if ($e -is [System.Windows.Media.Visual]) { $e = [System.Windows.Media.VisualTreeHelper]::GetParent($e) } else { return $false }
+    }
+    return $false
+}
+
+function Nueva-Ventanita {
+    param([string]$Titulo, [string]$Clave)
+    $w = New-Object System.Windows.Window
+    $w.WindowStyle = [System.Windows.WindowStyle]::None
+    $w.AllowsTransparency = $true
+    $w.Background = [System.Windows.Media.Brushes]::Transparent
+    $w.ResizeMode = [System.Windows.ResizeMode]::CanResize
+    $w.ShowInTaskbar = $false
+    $w.ShowActivated = $false
+    $w.Topmost = $true
+    $w.MinWidth = 230
+    $w.MinHeight = 140
+    $w.FontFamily = [System.Windows.Media.FontFamily]::new('Segoe UI')
+    $ch = New-Object System.Windows.Shell.WindowChrome
+    $ch.CaptionHeight = 0
+    $ch.ResizeBorderThickness = [System.Windows.Thickness]::new(7)
+    $ch.GlassFrameThickness = [System.Windows.Thickness]::new(0)
+    $ch.CornerRadius = [System.Windows.CornerRadius]::new(0)
+    $ch.UseAeroCaptionButtons = $false
+    [System.Windows.Shell.WindowChrome]::SetWindowChrome($w, $ch)
+    # Solo se recuerda el ancho: el alto lo decide el contenido, así las letras no cambian de tamaño cuando aparece
+    # o desaparece una fila (por ejemplo, el resultado de "Liberar RAM").
+    $tam = [string](Get-Variable -Name $Clave -Scope Script -ValueOnly -ErrorAction SilentlyContinue)
+    $w.Width = 310
+    if ($tam -match '^(\d+)(,\d+)?$' -and [int]$Matches[1] -ge 230 -and [int]$Matches[1] -le 1200) { $w.Width = [double]$Matches[1] }
+    $w.SizeToContent = [System.Windows.SizeToContent]::Height
+    $t = $Script:Temas[$Script:Tema]
+    if (-not $t) { $t = $Script:Temas['Oscuro'] }
+    foreach ($k in $t.Keys) { $w.Resources[$k] = Pincel $t[$k] }
+    Poner-EstiloAyuda $w
+    $raiz = [System.Windows.Controls.Border]::new()
+    $raiz.CornerRadius = [System.Windows.CornerRadius]::new(10)
+    $raiz.BorderThickness = [System.Windows.Thickness]::new(1)
+    $raiz.Padding = [System.Windows.Thickness]::new(12, 8, 10, 12)
+    $raiz.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, 'BrPanel')
+    $raiz.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, 'BrBorde')
+    # El contenido tiene un ancho fijo de diseño y se escala según el ancho de la ventana (más ancha = letras más grandes).
+    $sp = [System.Windows.Controls.StackPanel]::new()
+    $sp.Width = 286
+    $esc = [System.Windows.Media.ScaleTransform]::new(1, 1)
+    $sp.LayoutTransform = $esc
+    $cab = [System.Windows.Controls.DockPanel]::new()
+    $cab.Margin = [System.Windows.Thickness]::new(0, 0, 0, 6)
+    $x = Nuevo-BotonMini -Glifo 0xE8BB -Plano -Ayuda 'Cerrar la ventana'
+    $x.FontSize = 10
+    $x.Padding = [System.Windows.Thickness]::new(8, 6, 8, 6)
+    $x.Add_Click({ param($s, $e) try { [System.Windows.Window]::GetWindow($s).Close() } catch { } })
+    [System.Windows.Controls.DockPanel]::SetDock($x, [System.Windows.Controls.Dock]::Right)
+    [void]$cab.Children.Add($x)
+    $tit = [System.Windows.Controls.TextBlock]::new()
+    $tit.Text = $Titulo
+    $tit.FontSize = 14
+    $tit.FontWeight = [System.Windows.FontWeights]::SemiBold
+    $tit.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+    $tit.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
+    [System.Windows.Controls.DockPanel]::SetDock($tit, [System.Windows.Controls.Dock]::Left)
+    [void]$cab.Children.Add($tit)
+    $extra = [System.Windows.Controls.StackPanel]::new()
+    $extra.Orientation = [System.Windows.Controls.Orientation]::Horizontal
+    $extra.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Right
+    [void]$cab.Children.Add($extra)
+    [void]$sp.Children.Add($cab)
+    $raiz.Child = $sp
+    $w.Content = $raiz
+    $raiz.Add_MouseLeftButtonDown({ param($s, $e) if (-not (En-Boton $e.OriginalSource)) { try { [System.Windows.Window]::GetWindow($s).DragMove() } catch { } } })
+    $w.Add_KeyDown({ param($s, $e) if ($e.Key -eq [System.Windows.Input.Key]::Escape) { $s.Close() } })
+    $w.Tag = @{ Clave = $Clave; Arriba = 0.0; Esc = $esc }
+    $w.Add_SizeChanged({
+        param($s, $e)
+        # 24 = bordes y márgenes de la ventanita
+        try { $f = [math]::Max(0.7, ($s.ActualWidth - 24) / 286); $s.Tag.Esc.ScaleX = $f; $s.Tag.Esc.ScaleY = $f } catch { }
+        if ($s.SizeToContent -ne [System.Windows.SizeToContent]::Height) {
+            $ww = $s
+            [void]$s.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [Action]{ try { $ww.SizeToContent = [System.Windows.SizeToContent]::Height } catch { } }.GetNewClosure())
+        }
+        # Si crece o se achica de alto (aparece una fila), el borde de abajo queda en su lugar: no se mete debajo de la barra de tareas
+        if ($e.HeightChanged -and $e.PreviousSize.Height -gt 0 -and [System.Windows.SystemParameters]::WorkArea.Top -le 0) {
+            $s.Top = $s.Top - ($e.NewSize.Height - $e.PreviousSize.Height)
+        }
+    })
+    $w.Add_SourceInitialized({
+        param($s, $e)
+        # Junto al reloj
+        $wa = [System.Windows.SystemParameters]::WorkArea
+        $s.Left = $(if ($wa.Left -gt 0) { $wa.Left + 12 } else { $wa.Right - $s.Width - 12 })
+        $alto = $(if ([double]::IsNaN($s.Height)) { 260 } else { $s.Height })
+        $s.Top = $(if ($wa.Top -gt 0) { $wa.Top + 12 + $s.Tag.Arriba } else { $wa.Bottom - $alto - 12 - $s.Tag.Arriba })
+    })
+    $w.Add_ContentRendered({
+        param($s, $e)
+        $wa = [System.Windows.SystemParameters]::WorkArea
+        if ($wa.Top -le 0) { $s.Top = [math]::Max($wa.Top, $wa.Bottom - $s.ActualHeight - 12 - $s.Tag.Arriba) }
+    })
+    $w.Add_Closing({
+        param($s, $e)
+        # Recuerda el tamaño si la agrandaron o achicaron
+        try {
+            $a = [string][int]$s.ActualWidth
+            if ($a -ne '310' -or (Get-Variable -Name $s.Tag.Clave -Scope Script -ValueOnly -ErrorAction SilentlyContinue)) {
+                if ($a -ne [string](Get-Variable -Name $s.Tag.Clave -Scope Script -ValueOnly -ErrorAction SilentlyContinue)) {
+                    Set-Variable -Name $s.Tag.Clave -Scope Script -Value $a
+                    Guardar-Config
+                }
+            }
+        } catch { }
+    })
+    return @{ W = $w; Sp = $sp; Cab = $cab; Extra = $extra; Tit = $tit }
+}
+
+function Abrir-MiniMonitor {
+    if ($Script:MiniMon) { try { [void]$Script:MiniMon.W.Activate() } catch { }; return }
+    Cancelar-HoverBandeja
+    Cargar-Wpf
+    try { Asegurar-Recursos } catch { }
+    $M = @{ Gpu = (Iniciar-GpuMini); Tick = 0; TempCpu = $null; HayLhm = $true }
+    $V = Nueva-Ventanita -Titulo 'Monitor de recursos' -Clave 'MiniMonTam'
+    $w = $V.W; $sp = $V.Sp
+    $M.W = $w
+    $mus = Nuevo-BotonMini -Glifo 0xE8D6 -Plano -Ayuda 'Reproductor: pausar, cambiar de canción y volumen (Spotify, YouTube Music y otros)'
+    $mus.FontSize = 12
+    $mus.Padding = [System.Windows.Thickness]::new(8, 5, 8, 5)
+    $mus.Add_Click({ try { Abrir-Reproductor } catch { } })
+    [void]$V.Extra.Children.Add($mus)
+    # Filas: nombre a la izquierda, valor a la derecha
+    $M.V = @{}
+    $filas = [System.Collections.ArrayList]::new()
+    [void]$filas.Add(@('Cpu', 'Procesador'))
+    [void]$filas.Add(@('TempCpu', 'Temperatura del procesador'))
+    [void]$filas.Add(@('Ram', 'Memoria RAM'))
+    [void]$filas.Add(@('TempDisco', 'Temperatura del disco'))
+    if ($M.Gpu) {
+        $ng = ([string][Nativo.MiniGpu]::Nombre -replace '^NVIDIA\s+', '' -replace '^GeForce\s+', '').Trim()
+        [void]$filas.Add(@('Gpu', $(if ($ng) { 'Placa de video (' + $ng + ')' } else { 'Placa de video' })))
+        [void]$filas.Add(@('TempGpu', 'Temperatura de la placa'))
+        [void]$filas.Add(@('Vram', 'Memoria de video'))
+    }
+    foreach ($f in $filas) {
+        $g = [System.Windows.Controls.Grid]::new()
+        $g.Margin = [System.Windows.Thickness]::new(0, 3, 4, 3)
+        $c1 = [System.Windows.Controls.ColumnDefinition]::new(); $c1.Width = [System.Windows.GridLength]::new(1, [System.Windows.GridUnitType]::Star)
+        $c2 = [System.Windows.Controls.ColumnDefinition]::new(); $c2.Width = [System.Windows.GridLength]::Auto
+        $g.ColumnDefinitions.Add($c1); $g.ColumnDefinitions.Add($c2)
+        $n = [System.Windows.Controls.TextBlock]::new()
+        $n.Text = $f[1]
+        $n.FontSize = 12
+        $n.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
+        $n.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+        $v = [System.Windows.Controls.TextBlock]::new()
+        $v.Text = '...'
+        $v.FontSize = 12.5
+        $v.FontWeight = [System.Windows.FontWeights]::SemiBold
+        $v.Margin = [System.Windows.Thickness]::new(10, 0, 0, 0)
+        $v.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
+        [System.Windows.Controls.Grid]::SetColumn($v, 1)
+        [void]$g.Children.Add($n); [void]$g.Children.Add($v)
+        [void]$sp.Children.Add($g)
+        $M.V[$f[0]] = $v
+        # Estas dos filas aparecen solo si Windows da el dato (se ocultan hasta tenerlo)
+        if ($f[0] -eq 'TempCpu') { $M.FilaTempCpu = $g; $g.Visibility = [System.Windows.Visibility]::Collapsed }
+        if ($f[0] -eq 'TempDisco') { $M.FilaDisco = $g; $g.Visibility = [System.Windows.Visibility]::Collapsed }
+    }
+    # Limpieza rápida, como en CCleaner
+    $bot = [System.Windows.Controls.Grid]::new()
+    $bot.Margin = [System.Windows.Thickness]::new(0, 10, 4, 0)
+    $b1 = [System.Windows.Controls.ColumnDefinition]::new(); $b1.Width = [System.Windows.GridLength]::new(1, [System.Windows.GridUnitType]::Star)
+    $b2 = [System.Windows.Controls.ColumnDefinition]::new(); $b2.Width = [System.Windows.GridLength]::new(1, [System.Windows.GridUnitType]::Star)
+    $bot.ColumnDefinitions.Add($b1); $bot.ColumnDefinitions.Add($b2)
+    $bRam = Nuevo-BotonMini -Texto 'Liberar RAM' -Principal -Ayuda 'Libera la memoria en espera que Windows guarda de más.'
+    $bRam.Margin = [System.Windows.Thickness]::new(0, 0, 4, 0)
+    $bTmp = Nuevo-BotonMini -Texto 'Borrar temporales' -Ayuda 'Borra los archivos temporales de Windows y de tu usuario. Los de los últimos 2 días y los que están en uso se dejan.'
+    $bTmp.Margin = [System.Windows.Thickness]::new(4, 0, 0, 0)
+    [System.Windows.Controls.Grid]::SetColumn($bTmp, 1)
+    [void]$bot.Children.Add($bRam); [void]$bot.Children.Add($bTmp)
+    [void]$sp.Children.Add($bot)
+    $M.BtnRam = $bRam; $M.BtnTmp = $bTmp
+    $res = [System.Windows.Controls.TextBlock]::new()
+    $res.FontSize = 11
+    $res.TextWrapping = [System.Windows.TextWrapping]::Wrap
+    $res.Margin = [System.Windows.Thickness]::new(0, 6, 4, 0)
+    $res.Visibility = [System.Windows.Visibility]::Collapsed
+    $res.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrOk')
+    [void]$sp.Children.Add($res)
+    $M.Res = $res
+    $bRam.Add_Click({ Rapida-EnMonitor 'Ram' })
+    $bTmp.Add_Click({ Rapida-EnMonitor 'Temp' })
+    $nota = [System.Windows.Controls.TextBlock]::new()
+    $nota.FontSize = 10.5
+    $nota.TextWrapping = [System.Windows.TextWrapping]::Wrap
+    $nota.Margin = [System.Windows.Thickness]::new(0, 8, 4, 0)
+    $nota.Text = $(if ($M.Gpu) { 'Arrastrá los bordes para agrandarla. Se cierra con la X; cerrada no consume nada.' } else { 'Arrastrá los bordes para agrandarla. Se cierra con la X; cerrada no consume nada. Los datos de la placa de video están disponibles para placas NVIDIA.' })
+    $nota.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+    [void]$sp.Children.Add($nota)
+    $M.Nota = $nota
+    $tm = New-Object System.Windows.Threading.DispatcherTimer
+    $tm.Interval = [TimeSpan]::FromSeconds(1)
+    $tm.Add_Tick({ try { Tick-MiniMonitor } catch { } })
+    $M.Timer = $tm
+    $w.Add_Closed({
+        try { if ($Script:MiniMon -and $Script:MiniMon.Timer) { $Script:MiniMon.Timer.Stop() } } catch { }
+        $Script:MiniMon = $null
+        # Junto al reloj: se devuelve la memoria que usó la ventanita
+        if (-not $Script:Ventana.IsVisible) { Programar-Compactar }
+    })
+    $Script:MiniMon = $M
+    # Primero se muestra la ventana y recién después se leen los datos, así aparece al instante
+    $w.Show()
+    [void]$w.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [Action]{ try { Tick-MiniMonitor } catch { }; try { $Script:MiniMon.Timer.Start() } catch { } })
+}
+
+# Botones de limpieza rápida del monitor chico: muestran "..." y hacen el trabajo apenas se dibuja.
+function Rapida-EnMonitor {
+    param([string]$Que)
+    $M = $Script:MiniMon
+    if (-not $M) { return }
+    if ($Script:Ocupado) { $M.Res.Text = 'Chauri Tune está haciendo otra tarea: probá en un rato.'; $M.Res.Visibility = [System.Windows.Visibility]::Visible; return }
+    $M.BtnRam.IsEnabled = $false; $M.BtnTmp.IsEnabled = $false
+    $M.Res.Text = $(if ($Que -eq 'Ram') { 'Liberando la memoria...' } else { 'Borrando los temporales...' })
+    $M.Res.Visibility = [System.Windows.Visibility]::Visible
+    $Script:RapidaQue = $Que
+    [void]$M.W.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [Action]{
+        $M = $Script:MiniMon
+        $Script:Ocupado = $true
+        $txt = ''
+        try {
+            $txt = $(if ($Script:RapidaQue -eq 'Ram') { Rapida-LiberarRam } else { Rapida-BorrarTemp })
+        } catch { $txt = 'No se pudo: ' + $_.Exception.Message } finally { $Script:Ocupado = $false }
+        if ($M) {
+            $M.Res.Text = $txt
+            $M.BtnRam.IsEnabled = $true; $M.BtnTmp.IsEnabled = $true
+        }
+    })
+}
+
+# --- Reproductor: lo que suena en Spotify, YouTube Music, el navegador u otro reproductor (controles multimedia de Windows) ---
+function Esperar-WinRT {
+    param($Op, [Type]$Tipo, [int]$Ms = 1500)
+    $tk = $Script:MedAsTask.MakeGenericMethod($Tipo).Invoke($null, @($Op))
+    if (-not $tk.Wait($Ms)) { return $null }
+    return $tk.Result
+}
+
+function Iniciar-Medios {
+    if ($null -ne $Script:MedOk) { return $Script:MedOk }
+    $Script:MedOk = $false
+    try {
+        Add-Type -AssemblyName System.Runtime.WindowsRuntime
+        $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
+        $null = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
+        $Script:MedAsTask = @([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+        $Script:MedMgr = Esperar-WinRT ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]) 3000
+        $Script:MedOk = [bool]$Script:MedMgr
+    } catch { $Script:MedOk = $false }
+    return $Script:MedOk
+}
+
+function Sesion-Medios {
+    if (-not $Script:MedOk -or -not $Script:MedMgr) { return $null }
+    $s = $null
+    try { $s = $Script:MedMgr.GetCurrentSession() } catch { }
+    if (-not $s) { try { $s = @($Script:MedMgr.GetSessions())[0] } catch { } }
+    return $s
+}
+
+function Nombre-AppMedios {
+    param([string]$Id)
+    $a = $Id.ToLowerInvariant()
+    if ($a -match 'spotify') { return 'Spotify' }
+    if ($a -match 'youtube') { return 'YouTube Music' }
+    if ($a -match 'deezer') { return 'Deezer' }
+    if ($a -match 'tidal') { return 'Tidal' }
+    if ($a -match 'applemusic|itunes') { return 'Apple Music' }
+    if ($a -match 'vlc') { return 'VLC' }
+    if ($a -match 'zunemusic|zunevideo|mediaplayer') { return 'Reproductor multimedia de Windows' }
+    if ($a -match 'msedge') { return 'Edge' }
+    if ($a -match 'chrome') { return 'Chrome' }
+    if ($a -match 'firefox') { return 'Firefox' }
+    if ($a -match 'opera') { return 'Opera' }
+    if ($a -match 'brave') { return 'Brave' }
+    $n = ($Id -split '[!\\]')[-1] -replace '\.exe$', ''
+    return $n
+}
+
+function Tapa-Medios {
+    param($Ref)
+    try {
+        $ras = Esperar-WinRT ($Ref.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType]) 1500
+        if (-not $ras) { return $null }
+        $st = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($ras)
+        $ms = [IO.MemoryStream]::new()
+        $st.CopyTo($ms); $st.Dispose()
+        $ms.Position = 0
+        $bi = [System.Windows.Media.Imaging.BitmapImage]::new()
+        $bi.BeginInit()
+        $bi.CacheOption = [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+        $bi.DecodePixelWidth = 160
+        $bi.StreamSource = $ms
+        $bi.EndInit()
+        $bi.Freeze()
+        return $bi
+    } catch { return $null }
+}
+
+function Accion-Medios {
+    param([string]$Que)
+    if (-not ('Nativo.Medios' -as [type])) { try { Cargar-CodigoNativo } catch { } }
+    $s = Sesion-Medios
+    try {
+        switch ($Que) {
+            'Play'      { if ($s) { [void]$s.TryTogglePlayPauseAsync() } else { [Nativo.Medios]::Tecla(0xB3) } }
+            'Siguiente' { if ($s) { [void]$s.TrySkipNextAsync() } else { [Nativo.Medios]::Tecla(0xB0) } }
+            'Anterior'  { if ($s) { [void]$s.TrySkipPreviousAsync() } else { [Nativo.Medios]::Tecla(0xB1) } }
+            'VolMas'    { [Nativo.Medios]::Tecla(0xAF) }
+            'VolMenos'  { [Nativo.Medios]::Tecla(0xAE) }
+            'Mudo'      { [Nativo.Medios]::Tecla(0xAD) }
+        }
     } catch { }
+    # Se actualiza enseguida (play/pausa, canción nueva) sin esperar al próximo segundo
+    try {
+        $R = $Script:Repro
+        if ($R) { $R.Pronto.Stop(); $R.Pronto.Start() }
+    } catch { }
+}
+
+# Busca en la app que está sonando: Spotify si es Spotify (o si está instalado y no suena nada); si no, YouTube Music.
+# Se abre a través del Explorador para que la app o el navegador no arranquen como administrador.
+function Buscar-Musica {
+    param([string]$Texto)
+    $q = ([string]$Texto).Trim()
+    if (-not $q) { return }
+    $app = ''
+    try { $s = Sesion-Medios; if ($s) { $app = Nombre-AppMedios ([string]$s.SourceAppUserModelId) } } catch { }
+    $haySpotify = $false
+    try { $haySpotify = Test-Path -LiteralPath 'Registry::HKEY_CLASSES_ROOT\spotify' } catch { }
+    $enc = [Uri]::EscapeDataString($q)
+    $url = $(if ($app -eq 'Spotify' -or (-not $app -and $haySpotify)) { 'spotify:search:' + $enc } else { 'https://music.youtube.com/search?q=' + $enc })
+    try { Start-Process -FilePath (Join-Path $env:windir 'explorer.exe') -ArgumentList ('"{0}"' -f $url) } catch { }
+    try { $Script:Repro.Busca.Text = '' } catch { }
+}
+
+function Abrir-Reproductor {
+    if ($Script:Repro) { try { [void]$Script:Repro.W.Activate() } catch { }; return }
+    Cancelar-HoverBandeja
+    Cargar-Wpf
+    if (-not ('Nativo.Medios' -as [type])) { try { Cargar-CodigoNativo } catch { } }
+    [void](Iniciar-Medios)
+    $V = Nueva-Ventanita -Titulo 'Reproductor de música' -Clave 'ReproTam'
+    $w = $V.W; $sp = $V.Sp
+    $R = @{ W = $w; Clave = '' }
+    $app = [System.Windows.Controls.TextBlock]::new()
+    $app.FontSize = 11.5
+    $app.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+    $app.Margin = [System.Windows.Thickness]::new(8, 1, 0, 0)
+    $app.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+    [System.Windows.Controls.DockPanel]::SetDock($app, [System.Windows.Controls.Dock]::Left)
+    $V.Cab.Children.Insert(2, $app)
+    $R.App = $app
+    # Tapa del disco y nombre de la canción
+    $g = [System.Windows.Controls.Grid]::new()
+    $g.Margin = [System.Windows.Thickness]::new(0, 2, 4, 0)
+    $c1 = [System.Windows.Controls.ColumnDefinition]::new(); $c1.Width = [System.Windows.GridLength]::Auto
+    $c2 = [System.Windows.Controls.ColumnDefinition]::new(); $c2.Width = [System.Windows.GridLength]::new(1, [System.Windows.GridUnitType]::Star)
+    $g.ColumnDefinitions.Add($c1); $g.ColumnDefinitions.Add($c2)
+    $tapa = [System.Windows.Controls.Border]::new()
+    $tapa.Width = 64; $tapa.Height = 64
+    $tapa.CornerRadius = [System.Windows.CornerRadius]::new(8)
+    $tapa.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, 'BrBotonGris')
+    $tg = [System.Windows.Controls.Grid]::new()
+    $nota0 = [System.Windows.Controls.TextBlock]::new()
+    $nota0.Text = [string][char]0xE8D6
+    $nota0.FontFamily = [System.Windows.Media.FontFamily]::new('Segoe Fluent Icons, Segoe MDL2 Assets')
+    $nota0.FontSize = 24
+    $nota0.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Center
+    $nota0.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+    $nota0.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+    $img = [System.Windows.Controls.Image]::new()
+    $img.Stretch = [System.Windows.Media.Stretch]::UniformToFill
+    $img.Clip = [System.Windows.Media.RectangleGeometry]::new([System.Windows.Rect]::new(0, 0, 64, 64), 8, 8)
+    [void]$tg.Children.Add($nota0); [void]$tg.Children.Add($img)
+    $tapa.Child = $tg
+    $txt = [System.Windows.Controls.StackPanel]::new()
+    $txt.Margin = [System.Windows.Thickness]::new(12, 0, 0, 0)
+    $txt.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+    [System.Windows.Controls.Grid]::SetColumn($txt, 1)
+    $titu = [System.Windows.Controls.TextBlock]::new()
+    $titu.FontSize = 14
+    $titu.FontWeight = [System.Windows.FontWeights]::SemiBold
+    $titu.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
+    $titu.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
+    $arti = [System.Windows.Controls.TextBlock]::new()
+    $arti.FontSize = 12
+    $arti.Margin = [System.Windows.Thickness]::new(0, 2, 0, 0)
+    $arti.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
+    $arti.TextWrapping = [System.Windows.TextWrapping]::NoWrap
+    $arti.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+    [void]$txt.Children.Add($titu); [void]$txt.Children.Add($arti)
+    [void]$g.Children.Add($tapa); [void]$g.Children.Add($txt)
+    [void]$sp.Children.Add($g)
+    $R.Img = $img; $R.Titulo = $titu; $R.Artista = $arti
+    # Controles: anterior, play/pausa, siguiente | volumen
+    $ctl = [System.Windows.Controls.Grid]::new()
+    $ctl.Margin = [System.Windows.Thickness]::new(0, 12, 4, 0)
+    $k1 = [System.Windows.Controls.ColumnDefinition]::new(); $k1.Width = [System.Windows.GridLength]::new(1, [System.Windows.GridUnitType]::Star)
+    $k2 = [System.Windows.Controls.ColumnDefinition]::new(); $k2.Width = [System.Windows.GridLength]::Auto
+    $ctl.ColumnDefinitions.Add($k1); $ctl.ColumnDefinitions.Add($k2)
+    $izq = [System.Windows.Controls.StackPanel]::new(); $izq.Orientation = [System.Windows.Controls.Orientation]::Horizontal
+    $ant = Nuevo-BotonMini -Glifo 0xE892 -Ayuda 'Canción anterior'
+    $ply = Nuevo-BotonMini -Glifo 0xE768 -Principal -Ayuda 'Reproducir o pausar la canción'
+    $sig = Nuevo-BotonMini -Glifo 0xE893 -Ayuda 'Canción siguiente'
+    foreach ($b in $ant, $ply, $sig) { $b.FontSize = 14; $b.Padding = [System.Windows.Thickness]::new(12, 8, 12, 8); $b.Margin = [System.Windows.Thickness]::new(0, 0, 6, 0) }
+    $ply.Padding = [System.Windows.Thickness]::new(16, 8, 16, 8)
+    $ant.Add_Click({ Accion-Medios 'Anterior' })
+    $ply.Add_Click({ Accion-Medios 'Play' })
+    $sig.Add_Click({ Accion-Medios 'Siguiente' })
+    [void]$izq.Children.Add($ant); [void]$izq.Children.Add($ply); [void]$izq.Children.Add($sig)
+    $der = [System.Windows.Controls.StackPanel]::new(); $der.Orientation = [System.Windows.Controls.Orientation]::Horizontal
+    [System.Windows.Controls.Grid]::SetColumn($der, 1)
+    $vm = Nuevo-BotonMini -Texto ([string][char]0x2212) -Ayuda 'Bajar el volumen'
+    $mu = Nuevo-BotonMini -Glifo 0xE767 -Ayuda 'Silenciar o volver a activar el sonido'
+    $vp = Nuevo-BotonMini -Texto '+' -Ayuda 'Subir el volumen'
+    foreach ($b in $vm, $mu, $vp) { $b.FontSize = 14; $b.Padding = [System.Windows.Thickness]::new(10, 6, 10, 7); $b.Margin = [System.Windows.Thickness]::new(4, 0, 0, 0) }
+    $mu.FontSize = 13
+    $vm.Add_Click({ Accion-Medios 'VolMenos' })
+    $mu.Add_Click({ Accion-Medios 'Mudo' })
+    $vp.Add_Click({ Accion-Medios 'VolMas' })
+    [void]$der.Children.Add($vm); [void]$der.Children.Add($mu); [void]$der.Children.Add($vp)
+    [void]$ctl.Children.Add($izq); [void]$ctl.Children.Add($der)
+    [void]$sp.Children.Add($ctl)
+    $R.Play = $ply; $R.Sig = $sig; $R.Ant = $ant
+    # Buscador: abre la búsqueda en Spotify o en YouTube Music (después tocás play ahí)
+    $gb = [System.Windows.Controls.Grid]::new()
+    $gb.Margin = [System.Windows.Thickness]::new(0, 10, 4, 0)
+    $tb = [System.Windows.Controls.TextBox]::new()
+    $tb.FontSize = 12.5
+    $tb.Padding = [System.Windows.Thickness]::new(8, 5, 8, 5)
+    $tb.BorderThickness = [System.Windows.Thickness]::new(1)
+    $tb.SetResourceReference([System.Windows.Controls.Control]::BackgroundProperty, 'BrFondo')
+    $tb.SetResourceReference([System.Windows.Controls.Control]::ForegroundProperty, 'BrTexto')
+    $tb.SetResourceReference([System.Windows.Controls.Control]::BorderBrushProperty, 'BrBorde')
+    $tb.SetResourceReference([System.Windows.Controls.TextBox]::CaretBrushProperty, 'BrTexto')
+    $phb = [System.Windows.Controls.TextBlock]::new()
+    $phb.Text = 'Buscá una canción o artista y tocá Enter'
+    $phb.FontSize = 12
+    $phb.Margin = [System.Windows.Thickness]::new(10, 0, 0, 0)
+    $phb.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+    $phb.IsHitTestVisible = $false
+    $phb.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+    [void]$gb.Children.Add($tb); [void]$gb.Children.Add($phb)
+    [void]$sp.Children.Add($gb)
+    $R.Busca = $tb; $R.PhBusca = $phb
+    $tb.Add_TextChanged({ param($s, $e) $Script:Repro.PhBusca.Visibility = $(if ($s.Text) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }) })
+    $tb.Add_KeyDown({
+        param($s, $e)
+        if ($e.Key -eq [System.Windows.Input.Key]::Enter) { $e.Handled = $true; Buscar-Musica $s.Text }
+    })
+    # Para escribir hace falta que la ventanita tome el foco (se abre sin robarlo)
+    $tb.Add_PreviewMouseLeftButtonDown({ param($s, $e) try { [void][System.Windows.Window]::GetWindow($s).Activate() } catch { } })
+    $nota = [System.Windows.Controls.TextBlock]::new()
+    $nota.FontSize = 10.5
+    $nota.TextWrapping = [System.Windows.TextWrapping]::Wrap
+    $nota.Margin = [System.Windows.Thickness]::new(0, 10, 4, 0)
+    $nota.Text = 'Funciona con Spotify, YouTube Music, el navegador y cualquier reproductor que use los controles multimedia de Windows. El buscador abre los resultados en Spotify o YouTube Music. Arrastrá los bordes para agrandarla.'
+    $nota.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+    [void]$sp.Children.Add($nota)
+    # Arriba del monitor si está abierto
+    if ($Script:MiniMon) { try { $w.Tag.Arriba = [double]$Script:MiniMon.W.ActualHeight + 8 } catch { } }
+    $tm = New-Object System.Windows.Threading.DispatcherTimer
+    $tm.Interval = [TimeSpan]::FromSeconds(1)
+    $tm.Add_Tick({ try { Tick-Reproductor } catch { } })
+    $R.Timer = $tm
+    $pr = New-Object System.Windows.Threading.DispatcherTimer
+    $pr.Interval = [TimeSpan]::FromMilliseconds(350)
+    $pr.Add_Tick({ param($s, $e) $s.Stop(); try { Tick-Reproductor } catch { } })
+    $R.Pronto = $pr
+    $w.Add_Closed({
+        try { if ($Script:Repro) { $Script:Repro.Timer.Stop(); $Script:Repro.Pronto.Stop() } } catch { }
+        $Script:Repro = $null
+        if (-not $Script:Ventana.IsVisible) { Programar-Compactar }
+    })
+    $Script:Repro = $R
+    try { Tick-Reproductor } catch { }
+    $w.Show()
+    $tm.Start()
+}
+
+function Tick-Reproductor {
+    $R = $Script:Repro
+    if (-not $R) { return }
+    $s = Sesion-Medios
+    if (-not $s) {
+        $R.Titulo.Text = 'No hay nada sonando'
+        $R.Artista.Text = $(if ($Script:MedOk) { 'Dale play en Spotify, YouTube Music o el reproductor que uses.' } else { 'Los botones usan las teclas multimedia de Windows.' })
+        $R.App.Text = ''
+        $R.Img.Source = $null
+        $R.Clave = ''
+        $R.Play.Content = [string][char]0xE768
+        return
+    }
+    $info = $s.GetPlaybackInfo()
+    $son = ([string]$info.PlaybackStatus -eq 'Playing')
+    $R.Play.Content = [string][char]$(if ($son) { 0xE769 } else { 0xE768 })
+    try { $R.Sig.IsEnabled = [bool]$info.Controls.IsNextEnabled; $R.Ant.IsEnabled = [bool]$info.Controls.IsPreviousEnabled } catch { }
+    $R.App.Text = Nombre-AppMedios ([string]$s.SourceAppUserModelId)
+    $p = Esperar-WinRT ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties]) 800
+    if ($p) {
+        $clave = [string]$s.SourceAppUserModelId + '|' + [string]$p.Title + '|' + [string]$p.Artist
+        if ($clave -ne $R.Clave) {
+            $R.Clave = $clave
+            $R.Titulo.Text = $(if ($p.Title) { [string]$p.Title } else { 'Sin título' })
+            $R.Artista.Text = $(if ($p.Artist) { [string]$p.Artist } elseif ($p.AlbumArtist) { [string]$p.AlbumArtist } else { '' })
+            $R.Img.Source = $(if ($p.Thumbnail) { Tapa-Medios $p.Thumbnail } else { $null })
+        }
+    }
+}
+
+function Tick-MiniMonitor {
+    $M = $Script:MiniMon
+    if (-not $M) { return }
+    $M.Tick++
+    try { $M.V.Cpu.Text = ('{0:N0} %' -f [Nativo.Recursos]::Procesador()) } catch { $M.V.Cpu.Text = '-' }
+    try {
+        $mem = [Nativo.Recursos]::Memoria()
+        $tot = [double]$mem[0]; $uso = $tot - [double]$mem[1]
+        $M.V.Ram.Text = ('{0} de {1} ({2:N0} %)' -f (Texto-Bytes $uso), (Texto-Bytes $tot), (100 * $uso / [math]::Max([double]1, $tot)))
+    } catch { $M.V.Ram.Text = '-' }
+    # Temperatura del procesador: Windows no la da por sí solo. Se muestra si hay un sensor del sistema que la informe
+    # (zona térmica de la placa) o Libre Hardware Monitor abierto; si no, la fila no aparece. Se vuelve a probar cada 30 segundos.
+    if ($M.FilaTempCpu) {
+        if ($M.Tick -eq 3 -or ($M.HayLhm -and $M.Tick -gt 3 -and ($M.Tick % 2) -eq 1) -or (-not $M.HayLhm -and ($M.Tick % 30) -eq 0)) {
+            $tc = Leer-TempCpuMini
+            $M.HayLhm = ($null -ne $tc)
+            $M.TempCpu = $tc
+        }
+        if ($M.HayLhm -and $null -ne $M.TempCpu) {
+            $M.V.TempCpu.Text = ('{0:N0} °C' -f $M.TempCpu)
+            $M.FilaTempCpu.Visibility = [System.Windows.Visibility]::Visible
+        } else { $M.FilaTempCpu.Visibility = [System.Windows.Visibility]::Collapsed }
+    }
+    # Temperatura del disco (SSD o NVMe): Windows sí la informa. Cada 15 segundos (la consulta tarda un poco).
+    if ($M.FilaDisco -and ($M.Tick -eq 2 -or ($M.Tick % 15) -eq 0)) {
+        $td = Leer-TempDiscoMini
+        if ($null -ne $td) {
+            $M.V.TempDisco.Text = ('{0:N0} °C' -f $td.V)
+            $M.V.TempDisco.ToolTip = $td.N
+            $M.FilaDisco.Visibility = [System.Windows.Visibility]::Visible
+        } elseif ($M.Tick -eq 2) { $M.FilaDisco.Visibility = [System.Windows.Visibility]::Collapsed }
+    }
+    if ($M.Gpu) {
+        $g = [Nativo.MiniGpu]::Leer()
+        $M.V.Gpu.Text = $(if ([double]::IsNaN($g[0])) { '-' } else { ('{0:N0} % · {1:N0} MHz' -f $g[0], $g[1]) })
+        $M.V.TempGpu.Text = $(if ([double]::IsNaN($g[2])) { '-' } else { ('{0:N0} °C · {1:N0} W' -f $g[2], $g[3]) })
+        $M.V.Vram.Text = $(if ([double]::IsNaN($g[4])) { '-' } else { ('{0} de {1}' -f (Texto-Bytes $g[4]), (Texto-Bytes $g[5])) })
+    }
+}
+
+# Limpieza rápida (como en CCleaner): liberar RAM y borrar temporales con un clic, desde el monitor.
+function Rapida-LiberarRam {
+    # Lo mismo que la tarea programada "Liberar memoria": vacía la memoria en espera (la caché que Windows guarda
+    # de programas ya cerrados) y dice cuánto se vació. No toca la memoria que usan los programas abiertos.
+    if ($Script:Simulacion) { return 'Modo simulación: no se liberó nada.' }
+    Asegurar-Recursos
+    $antes = [Nativo.Recursos]::Memoria()
+    $r = [Nativo.Recursos]::Vaciar(4)
+    Start-Sleep -Milliseconds 350
+    $despues = [Nativo.Recursos]::Memoria()
+    if ($r -ne 0) { Registrar ('Vaciar memoria en espera: Windows no lo permitió (código {0:X}).' -f $r) 'ERROR'; return ('Windows no dejó vaciar la memoria en espera (código {0:X}).' -f $r) }
+    $lib = [math]::Max([double]0, [double]$antes[4] - [double]$despues[4])
+    # Si el detalle de las listas no está disponible, se estima con lo que subió la memoria libre
+    if ($antes[5] -ne 1) { $lib = [math]::Max([double]0, [double]$despues[2] - [double]$antes[2]) }
+    $Script:UltimaRamLiberada = $lib
+    try { Sumar-Estad 'Mem' ($lib / 1MB) } catch { }
+    $txt = ('Se vaciaron {0} de memoria en espera. Memoria libre: {1}.' -f (Texto-Bytes $lib), (Texto-Bytes ([double]$despues[2])))
+    Registrar $txt 'OK'
+    return $txt
+}
+
+function Rapida-BorrarTemp {
+    $Script:TempLiberado = 0.0
+    $Script:TempBorrados = 0
+    Limpiar-Temporales -Dias 2
+    try { Limpiar-CacheNavegadores } catch { }
+    if ($Script:Simulacion) { return 'Modo simulación: no se borró nada (en el registro dice cuánto se borraría).' }
+    $sal = $(if (@($Script:NavSalteados).Count -gt 0) { ' Para limpiar la caché de {0}, cerralo y volvé a tocar.' -f (@($Script:NavSalteados) -join ', ') } else { '' })
+    if ($Script:TempBorrados -eq 0) { return ('No había temporales para borrar (los de los últimos 2 días y los que están en uso se dejan).' + $sal) }
+    return ('Listo: se borraron {0} archivos temporales y de caché de los navegadores ({1}). Los de los últimos 2 días y los que están en uso se dejaron.' -f $Script:TempBorrados, (Texto-Bytes ([double]$Script:TempLiberado))) + $sal
+}
+
+function Bandeja-LiberarMemoria {
+    $txt = $(try { Rapida-LiberarRam } catch { 'No se pudo liberar la memoria.' })
+    try { $Script:AccionGlobo = $null; if (Globo-Permitido) { $Script:Bandeja.ShowBalloonTip(4000, 'Liberar memoria', $txt, [System.Windows.Forms.ToolTipIcon]::Info) } } catch { }
+    return $txt
 }
 
 function Bandeja-Brillo {
@@ -14264,16 +16100,24 @@ function Bandeja-Brillo {
             $n++
         }
     } catch { }
-    if ($n -eq 0) { $Script:AccionGlobo = $null; $Script:Bandeja.ShowBalloonTip(5000, 'Brillo de los monitores', 'Ningún monitor permite cambiar el brillo desde Windows (en los externos hay que activar DDC/CI en su menú).', [System.Windows.Forms.ToolTipIcon]::Info) }
+    if ($n -eq 0) { $Script:AccionGlobo = $null; if (Globo-Permitido) { $Script:Bandeja.ShowBalloonTip(5000, 'Brillo de los monitores', 'Ningún monitor permite cambiar el brillo desde Windows (en los externos hay que activar DDC/CI en su menú).', [System.Windows.Forms.ToolTipIcon]::Info) } }
 }
 
 function Bandeja-Partida {
+    # Un clic: si hay una partida en curso la termina; si no, la empieza (cerrando lo marcado en la pestaña Juegos).
+    if ($Script:Sesion) {
+        $txt = Terminar-Sesion
+        $Script:PartidaCerrados = @()
+        $Script:AccionGlobo = $null; try { if (Globo-Permitido) { $Script:Bandeja.ShowBalloonTip(5000, 'Modo partida', ('Partida terminada: volvió todo a como estaba ({0}).' -f $txt), [System.Windows.Forms.ToolTipIcon]::Info) } } catch { }
+        return
+    }
     $lista = @($Script:PartidaMarcados)
-    if ($lista.Count -eq 0) { Mostrar-Ventana; return }
-    if ((Dialogo ("Se van a cerrar: {0}.`n`nGuardá lo que tengas abierto en esos programas antes de seguir. ¿Continuar?" -f ($lista -join ', ')) 'Modo partida' 'Pregunta' @('Sí', 'No') -Cancelar 1) -ne 0) { return }
-    Iniciar-ModoPartida -Lista $lista -Confirmado
-    $n = @($Script:PartidaCerrados).Count
-    $Script:AccionGlobo = $null; $Script:Bandeja.ShowBalloonTip(5000, 'Modo partida', $(if ($Script:Simulacion) { 'Modo simulación: no se cerró nada.' } else { ('Se cerraron {0} programas. Para reabrirlos: clic derecho en este ícono > Volver a abrir lo que cerré.' -f $n) }), [System.Windows.Forms.ToolTipIcon]::Info)
+    if ($lista.Count -gt 0 -and -not $Script:Simulacion) {
+        if ((Dialogo ("Se van a cerrar: {0}.`n`nGuardá lo que tengas abierto en esos programas antes de seguir. ¿Continuar?" -f ((Nombres-Partida $lista) -join ', ')) 'Modo partida' 'Pregunta' @('Sí', 'No') -Cancelar 1) -ne 0) { return }
+    }
+    Iniciar-ModoPartida -Lista $(if ($lista.Count) { $lista } else { @('') }) -Confirmado
+    $msg = $(if ($Script:Simulacion) { 'Modo simulación: no se cambió nada (en el registro dice qué se haría).' } elseif ($Script:Sesion -and @($Script:PartidaCerrados).Count -eq 0) { 'Partida en marcha. Para terminarla y volver todo a como estaba, tocá Modo partida en el panel rápido.' } elseif ($Script:Sesion) { ((Cant @($Script:PartidaCerrados).Count 'Partida en marcha. Se cerró 1 programa. Para terminarla y volver todo a como estaba, tocá Modo partida en el panel rápido.' 'Partida en marcha. Se cerraron {0} programas. Para terminarla y volver todo a como estaba, tocá Modo partida en el panel rápido.') -f @($Script:PartidaCerrados).Count) } else { 'No se pudo empezar la partida (mirá el registro).' })
+    $Script:AccionGlobo = $null; try { if (Globo-Permitido) { $Script:Bandeja.ShowBalloonTip(5000, 'Modo partida', $msg, [System.Windows.Forms.ToolTipIcon]::Info) } } catch { }
 }
 
 # =====================================================================
@@ -14382,7 +16226,7 @@ function Avisar-App {
         if (-not $ni) {
             if (-not $Script:Notificador) {
                 $n = New-Object System.Windows.Forms.NotifyIcon
-                try { $n.Icon = [System.Drawing.Icon]::new((Crear-IconoPropio), [System.Windows.Forms.SystemInformation]::SmallIconSize) } catch { $n.Icon = [System.Drawing.SystemIcons]::Information }
+                try { $n.Icon = [System.Drawing.Icon]::new((Ruta-IconoTema), [System.Windows.Forms.SystemInformation]::SmallIconSize) } catch { $n.Icon = [System.Drawing.SystemIcons]::Information }
                 $n.Text = 'Chauri Tune'
                 $n.Add_BalloonTipClicked({ Ejecutar-AccionGlobo })
                 $n.Add_Click({ Ejecutar-AccionGlobo })
@@ -14395,7 +16239,7 @@ function Avisar-App {
             $t.Add_Tick({ param($s, $e) $s.Stop(); try { if ($Script:Notificador) { $Script:Notificador.Visible = $false } } catch { } })
             $t.Start()
         }
-        $ni.ShowBalloonTip(10000, $Titulo, $Texto, [System.Windows.Forms.ToolTipIcon]::Info)
+        if (Globo-Permitido) { $ni.ShowBalloonTip(10000, $Titulo, $Texto, [System.Windows.Forms.ToolTipIcon]::Info) }
     } catch { }
 }
 function Ejecutar-AccionGlobo {
@@ -14599,10 +16443,18 @@ function Bandeja-Arreglo {
     try { & $f.Accion } catch { Registrar ('{0}: {1}' -f $f.N, $_.Exception.Message) 'ERROR' }
     if (-not $Script:Simulacion -and $Script:ErroresLog -eq $err0) { Sumar-Estad 'Arreglos' }
     $msj = $(if ($Script:Simulacion) { 'Modo simulación: no se cambió nada (mirá en el registro qué se haría).' } elseif ($Script:ErroresLog -gt $err0) { 'No se pudo completar. El detalle está en el registro de Chauri Tune.' } elseif ($Id -eq 'internet') { 'Listo. Reiniciá la PC para terminar de restablecer la red.' } else { 'Listo. Probá de nuevo.' })
-    try { $Script:AccionGlobo = $null; $Script:Bandeja.ShowBalloonTip(5000, [string]$f.N, $msj, [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
+    try { $Script:AccionGlobo = $null; if (Globo-Permitido) { $Script:Bandeja.ShowBalloonTip(5000, [string]$f.N, $msj, [System.Windows.Forms.ToolTipIcon]::Info) } } catch { }
 }
 
 # --- Frecuencia de pantalla (Hz) ---
+# ¿Tiene batería? (notebooks): se consulta una vez y se recuerda
+function Hay-Bateria {
+    if ($null -eq $Script:HayBateria) {
+        $Script:HayBateria = $false
+        try { $Script:HayBateria = [bool](@(Get-CimInstance -ClassName Win32_Battery -ErrorAction Stop).Count) } catch { }
+    }
+    return $Script:HayBateria
+}
 function Cambiar-HzPantalla {
     param([string]$Disp, [int]$Hz, [string]$Nombre)
     if ($Script:Simulacion) { Registrar ('Pantalla {0}: se cambiaría a {1} Hz (modo simulación: no se cambia).' -f $Nombre, $Hz) 'SIM'; return $false }
@@ -14689,7 +16541,7 @@ function Tick-AutoHz {
     if (-not $pa) { return }
     if ($bat -and -not $Script:HzAntesBateria -and $pa.Hz -gt 60 -and ($pa.Lista -contains 60)) {
         $Script:HzAntesBateria = $pa.Hz
-        if (Cambiar-HzPantalla $pa.Disp 60 $pa.Nom) { try { $Script:AccionGlobo = $null; $Script:Bandeja.ShowBalloonTip(3000, 'Chauri Tune', ('Sin cargador: pantalla a 60 Hz para que dure más la batería (estaba a {0} Hz).' -f $Script:HzAntesBateria), [System.Windows.Forms.ToolTipIcon]::Info) } catch { } }
+        if (Cambiar-HzPantalla $pa.Disp 60 $pa.Nom) { try { $Script:AccionGlobo = $null; if (Globo-Permitido) { $Script:Bandeja.ShowBalloonTip(3000, 'Chauri Tune', ('Sin cargador: pantalla a 60 Hz para que dure más la batería (estaba a {0} Hz).' -f $Script:HzAntesBateria), [System.Windows.Forms.ToolTipIcon]::Info) } } catch { } }
     } elseif (-not $bat -and $Script:HzAntesBateria) {
         $volver = $Script:HzAntesBateria
         $Script:HzAntesBateria = $null
@@ -14731,15 +16583,43 @@ function Alternar-ModoPresentacion {
 $Script:FlyoutBandeja = $null
 $Script:PanelR = @{}
 $Script:PanelCerradoEn = [datetime]::MinValue
-function Boton-Panel {
-    param([string]$Texto, [string]$Estilo, [string]$Tip)
-    $b = [System.Windows.Controls.Button]::new()
-    try { $b.Style = $Script:Ventana.FindResource($Estilo) } catch { }
-    $b.Content = $Texto
-    $b.Margin = [System.Windows.Thickness]::new(3)
-    $b.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Stretch
-    if ($Tip) { $b.ToolTip = $Tip }
-    return $b
+$Script:DobleClicBandeja = [datetime]::MinValue
+# Las explicaciones que aparecen al pasar el mouse, con los colores del tema (para las ventanitas que no son la principal)
+function Poner-EstiloAyuda {
+    param($Ventana)
+    try {
+        if (-not $Script:EstiloAyuda) {
+            $x = @'
+<Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="ToolTip">
+  <Setter Property="Foreground" Value="{DynamicResource BrTexto}"/>
+  <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" LineHeight="18"/></DataTemplate></Setter.Value></Setter>
+  <Setter Property="Template">
+    <Setter.Value>
+      <ControlTemplate TargetType="ToolTip">
+        <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrAcento}" BorderThickness="1" CornerRadius="4" Padding="10,7" MaxWidth="420">
+          <ContentPresenter TextElement.Foreground="{DynamicResource BrTexto}"/>
+        </Border>
+      </ControlTemplate>
+    </Setter.Value>
+  </Setter>
+</Style>
+'@
+            $Script:EstiloAyuda = [System.Windows.Markup.XamlReader]::Parse($x)
+        }
+        $Ventana.Resources[[System.Windows.Controls.ToolTip]] = $Script:EstiloAyuda
+    } catch { }
+}
+# Listas desplegables del panel rápido: el texto va centrado (en el cuadro y en la lista que se abre)
+function Centrar-Combo {
+    param($Combo)
+    try {
+        $Combo.HorizontalContentAlignment = [System.Windows.HorizontalAlignment]::Center
+        $base = $null
+        try { $base = $Script:Ventana.TryFindResource([System.Windows.Controls.ComboBoxItem]) } catch { }
+        $st = $(if ($base) { [System.Windows.Style]::new([System.Windows.Controls.ComboBoxItem], $base) } else { [System.Windows.Style]::new([System.Windows.Controls.ComboBoxItem]) })
+        $st.Setters.Add([System.Windows.Setter]::new([System.Windows.Controls.Control]::HorizontalContentAlignmentProperty, [System.Windows.HorizontalAlignment]::Center))
+        $Combo.ItemContainerStyle = $st
+    } catch { }
 }
 function Acciones-RapidasPanel {
     $l = @(
@@ -14752,49 +16632,158 @@ function Acciones-RapidasPanel {
     foreach ($pa in @(Leer-Pantallas)) { foreach ($h in $pa.Lista) { $l += @{ T = ('Pantalla {0} a {1} Hz' -f $pa.Nom, $h); Busca = ('{0} hz frecuencia pantalla monitor' -f $h); Run = [scriptblock]::Create(('[void](Cambiar-HzPantalla ''{0}'' {1} ''{2}'')' -f $pa.Disp, $h, ($pa.Nom -replace "'", "''"))) } } }
     return $l
 }
+# --- Uso diario: mantener despierta, plan de energía y apagado programado ---
+function Alternar-Despierta {
+    if (-not ('Nativo.Medios' -as [type])) { try { Cargar-CodigoNativo } catch { } }
+    $Script:Despierta = -not $Script:Despierta
+    try { [Nativo.Medios]::Despierta([bool]$Script:Despierta) } catch { }
+    Mostrar-Globo 'Chauri Tune' $(if ($Script:Despierta) { 'Mantener despierta: activado. La PC no se va a suspender ni apagar la pantalla hasta que lo desactives o salgas de Chauri Tune.' } else { 'Mantener despierta: desactivado. La PC vuelve a suspenderse como siempre.' })
+}
+
+function Leer-PlanesEnergia {
+    $l = [System.Collections.ArrayList]::new()
+    try {
+        foreach ($ln in @(& powercfg /list)) {
+            $m = [regex]::Match([string]$ln, '([0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})\s+\((.+)\)\s*(\*)?\s*$')
+            if ($m.Success) { [void]$l.Add(@{ Guid = $m.Groups[1].Value; Nom = $m.Groups[3].Value.Trim(); Activo = $m.Groups[4].Success }) }
+        }
+    } catch { }
+    return @($l)
+}
+function Poner-PlanEnergia {
+    param([string]$Guid, [string]$Nombre, [switch]$Modo)
+    if ($Modo) {
+        # Equipos con espera moderna: se cambia el Modo de energía de Windows (el plan sigue siendo Equilibrado).
+        if ($Script:Simulacion) { Registrar ('Modo de energía: se pondría en "{0}" (modo simulación: no se cambia).' -f $Nombre) 'SIM'; return }
+        try { & powercfg /overlaysetactive $Guid; Registrar ('Modo de energía de Windows: ahora "{0}".' -f $Nombre) 'OK' } catch { Registrar ('No se pudo cambiar el modo de energía: {0}' -f $_.Exception.Message) 'ERROR' }
+        return
+    }
+    if ($Script:Simulacion) { Registrar ('Plan de energía: se activaría "{0}" (modo simulación: no se cambia).' -f $Nombre) 'SIM'; return }
+    try { & powercfg /setactive $Guid; Registrar ('Plan de energía: ahora "{0}".' -f $Nombre) 'OK' } catch { Registrar ('No se pudo cambiar el plan de energía: {0}' -f $_.Exception.Message) 'ERROR' }
+}
+# Lo que ofrece el mosaico Energía: en equipos con espera moderna (Modern Standby) y el plan Equilibrado activo,
+# los tres modos de energía de Windows; en el resto, los planes de energía.
+function Opciones-Energia {
+    $planes = @(Leer-PlanesEnergia)
+    $act = @($planes | Where-Object { $_.Activo })[0]
+    if ((Es-S0) -and $act -and ([string]$act.Guid).ToLower() -eq $Script:GuidEquilibrado) {
+        $ov = Leer-OverlayEnergia
+        # Windows 10 llama "Mejor rendimiento" al modo del medio: si está puesto ese, se muestra como Equilibrado.
+        if ($ov -eq '3af9b8d9-7c97-431d-ad78-34a8bfea439f') { $ov = '00000000-0000-0000-0000-000000000000' }
+        return @{ Modo = $true; Lista = @(foreach ($m in (Modos-Energia)) { @{ Guid = $m.Guid; Nom = $m.Nom; Activo = ($m.Guid -eq $ov) } }) }
+    }
+    return @{ Modo = $false; Lista = $planes }
+}
+
+function Programar-Apagado {
+    param([string]$Tipo, [int]$Minutos)
+    $exe = Join-Path $env:windir 'System32\shutdown.exe'
+    if ($Tipo -eq 'a') {
+        if (-not $Script:Simulacion) { try { & $exe /a 2>$null | Out-Null } catch { } }
+        $Script:ApagadoHora = $null
+        Registrar 'Se canceló el apagado o reinicio programado.' 'OK'
+        return 'Apagar o reiniciar más tarde'
+    }
+    $hora = (Get-Date).AddMinutes($Minutos)
+    $rei = ($Tipo -eq 'r')
+    if ($Script:Simulacion) { Registrar ($(if ($rei) { 'La PC se reiniciaría a las {0:HH:mm} (modo simulación: no se programa).' } else { 'La PC se apagaría a las {0:HH:mm} (modo simulación: no se programa).' }) -f $hora) 'SIM'; return 'Modo simulación: no se programó nada' }
+    try {
+        # Si ya había uno programado, se reemplaza (si no había ninguno, shutdown se queja por la salida de errores:
+        # con 'Stop' eso cortaba todo y el apagado nunca se programaba).
+        try { & $exe /a 2>$null | Out-Null } catch { }
+        & $exe $(if ($Tipo -eq 'r') { '/r' } else { '/s' }) /t ([string]($Minutos * 60)) /c ($(if ($rei) { 'Chauri Tune: la PC se reinicia a las {0:HH:mm}. Para cancelar, abrí el panel rápido.' } else { 'Chauri Tune: la PC se apaga a las {0:HH:mm}. Para cancelar, abrí el panel rápido.' }) -f $hora) | Out-Null
+        $Script:ApagadoHora = $hora
+        $Script:ApagadoTipo = $Tipo
+        Registrar ($(if ($rei) { 'La PC se reinicia a las {0:HH:mm}.' } else { 'La PC se apaga a las {0:HH:mm}.' }) -f $hora) 'OK'
+        return $(if ($Tipo -eq 'r') { 'Reinicio programado para las {0:HH:mm}' -f $hora } else { 'Apagado programado para las {0:HH:mm}' -f $hora })
+    } catch {
+        Registrar ('No se pudo programar: {0}' -f $_.Exception.Message) 'ERROR'
+        return 'No se pudo programar'
+    }
+}
+
 function Abrir-PanelBandeja {
     if ($Script:FlyoutBandeja) { try { $Script:FlyoutBandeja.Close() } catch { }; return }
     # El clic que cerró el panel (al perder el foco) no lo vuelve a abrir enseguida.
     if (((Get-Date) - $Script:PanelCerradoEn).TotalMilliseconds -lt 400) { return }
     Asegurar-Recursos
-    $P = @{}
+    $P = @{ Abierto = $null }
     $Script:PanelR = $P
     $w = New-Object System.Windows.Window
     $w.WindowStyle = [System.Windows.WindowStyle]::None
     $w.AllowsTransparency = $true
     $w.Background = [System.Windows.Media.Brushes]::Transparent
-    $w.ResizeMode = [System.Windows.ResizeMode]::NoResize
+    $w.ResizeMode = [System.Windows.ResizeMode]::CanResize
     $w.ShowInTaskbar = $false
     $w.Topmost = $true
-    $w.Width = 380
+    # Responsive: se agranda o achica desde el borde y los mosaicos se reacomodan (más ancho = más por fila; se recuerda el ancho)
+    $ch = New-Object System.Windows.Shell.WindowChrome
+    $ch.CaptionHeight = 0
+    $ch.ResizeBorderThickness = [System.Windows.Thickness]::new(6)
+    $ch.GlassFrameThickness = [System.Windows.Thickness]::new(0)
+    $ch.CornerRadius = [System.Windows.CornerRadius]::new(0)
+    $ch.UseAeroCaptionButtons = $false
+    [System.Windows.Shell.WindowChrome]::SetWindowChrome($w, $ch)
+    $w.MinWidth = 290
+    $w.MaxWidth = 900
+    $ancho = 420
+    if ([string]$Script:PanelAncho -match '^\d+$' -and [int]$Script:PanelAncho -ge 290 -and [int]$Script:PanelAncho -le 900) { $ancho = [int]$Script:PanelAncho }
+    # No puede ser más ancho que la pantalla
+    $ancho = [math]::Min($ancho, [int]([System.Windows.SystemParameters]::WorkArea.Width - 24))
+    $w.Width = $ancho
     $w.SizeToContent = [System.Windows.SizeToContent]::Height
     $w.FontFamily = [System.Windows.Media.FontFamily]::new('Segoe UI')
     $t = $Script:Temas[$Script:Tema]
     foreach ($k in $t.Keys) { $w.Resources[$k] = Pincel $t[$k] }
+    Poner-EstiloAyuda $w
     $P.W = $w
     $raiz = [System.Windows.Controls.Border]::new()
-    $raiz.CornerRadius = [System.Windows.CornerRadius]::new(10)
+    $raiz.CornerRadius = [System.Windows.CornerRadius]::new(12)
     $raiz.BorderThickness = [System.Windows.Thickness]::new(1)
-    $raiz.Padding = [System.Windows.Thickness]::new(14, 12, 14, 12)
+    $raiz.Padding = [System.Windows.Thickness]::new(12, 10, 12, 12)
     $raiz.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, 'BrPanel')
     $raiz.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, 'BrBorde')
     $sp = [System.Windows.Controls.StackPanel]::new()
-    # Encabezado con la memoria disponible
+    $P.Cols = Columnas-Panel $ancho
+    # Encabezado: logo, nombre, memoria en uso y un botón para abrir la ventana principal
     $cab = [System.Windows.Controls.DockPanel]::new()
     $cab.Margin = [System.Windows.Thickness]::new(0, 0, 0, 8)
+    $bAbr = Nuevo-BotonMini -Glifo 0xE8A7 -Plano -Ayuda 'Abrir Chauri Tune'
+    $bAbr.Padding = [System.Windows.Thickness]::new(8, 6, 8, 6)
+    $bAbr.Margin = [System.Windows.Thickness]::new(6, 0, 0, 0)
+    $bAbr.Add_Click({ try { $Script:PanelR.W.Close() } catch { }; Mostrar-Ventana })
+    [System.Windows.Controls.DockPanel]::SetDock($bAbr, [System.Windows.Controls.Dock]::Right)
+    [void]$cab.Children.Add($bAbr)
+    # Armar tu panel: elegir qué mosaicos se muestran
+    $bCfg = Nuevo-BotonMini -Glifo 0xE713 -Plano -Ayuda 'Elegir qué mosaicos mostrar y en qué orden (también podés arrastrarlos directo en el panel)'
+    $bCfg.Padding = [System.Windows.Thickness]::new(8, 6, 8, 6)
+    $bCfg.Margin = [System.Windows.Thickness]::new(6, 0, 0, 0)
+    $bCfg.Add_Click({ Editar-Panel })
+    [System.Windows.Controls.DockPanel]::SetDock($bCfg, [System.Windows.Controls.Dock]::Right)
+    [void]$cab.Children.Add($bCfg)
     $est = [System.Windows.Controls.TextBlock]::new()
     $est.FontSize = 11.5
     $est.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
     $est.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
     [System.Windows.Controls.DockPanel]::SetDock($est, [System.Windows.Controls.Dock]::Right)
-    try { $est.Text = ('Memoria disponible: {0}' -f (Texto-Bytes ([Nativo.Recursos]::Memoria())[1])) } catch { }
     $P.Estado = $est
+    Poner-EstadoPanel
+    [void]$cab.Children.Add($est)
+    if ($Script:LogoApp) {
+        $lg = [System.Windows.Controls.Image]::new()
+        $lg.Source = $Script:LogoApp; $lg.Width = 20; $lg.Height = 20
+        $lg.Margin = [System.Windows.Thickness]::new(0, 0, 8, 0)
+        [System.Windows.Media.RenderOptions]::SetBitmapScalingMode($lg, [System.Windows.Media.BitmapScalingMode]::HighQuality)
+        [System.Windows.Controls.DockPanel]::SetDock($lg, [System.Windows.Controls.Dock]::Left)
+        [void]$cab.Children.Add($lg)
+    }
     $tit = [System.Windows.Controls.TextBlock]::new()
     $tit.Text = 'Chauri Tune'
     $tit.FontSize = 14
     $tit.FontWeight = [System.Windows.FontWeights]::SemiBold
+    $tit.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
     $tit.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
-    [void]$cab.Children.Add($est); [void]$cab.Children.Add($tit)
+    [void]$cab.Children.Add($tit)
     [void]$sp.Children.Add($cab)
     # Buscador
     $grd = [System.Windows.Controls.Grid]::new()
@@ -14825,81 +16814,37 @@ function Abrir-PanelBandeja {
     $lst.SetResourceReference([System.Windows.Controls.Control]::BorderBrushProperty, 'BrBorde')
     [void]$sp.Children.Add($lst)
     $P.Lista = $lst
-    # Cuatro botones de uso diario
-    $ug = [System.Windows.Controls.Primitives.UniformGrid]::new()
-    $ug.Columns = 2
-    $ug.Margin = [System.Windows.Thickness]::new(-3, 8, -3, 2)
-    $bMem = Boton-Panel 'Liberar memoria' 'BotonGris' 'Vacía la memoria en espera (lo que usan programas ya cerrados)'
-    $bMem.Add_Click({ Bandeja-LiberarMemoria; try { $Script:PanelR.Estado.Text = ('Memoria disponible: {0}' -f (Texto-Bytes ([Nativo.Recursos]::Memoria())[1])) } catch { } })
-    $enPres = Estado-ModoPresentacion
-    $bPres = Boton-Panel $(if ($enPres) { 'Salir de presentación' } else { 'Modo presentación' }) $(if ($enPres) { 'Boton' } else { 'BotonGris' }) 'Oculta los íconos del escritorio y silencia las notificaciones emergentes: ideal para compartir pantalla, grabar o transmitir'
-    $bPres.Add_Click({ Alternar-ModoPresentacion; try { $Script:PanelR.W.Close() } catch { } })
-    $hay = (@($Script:PartidaCerrados).Count -gt 0)
-    $bPart = Boton-Panel $(if ($hay) { 'Reabrir lo que cerré' } else { 'Modo partida' }) $(if ($hay) { 'Boton' } else { 'BotonGris' }) 'Cierra los programas que elegiste en la pestaña Juegos, para jugar con más memoria libre'
-    $bPart.Add_Click({
-        try { $Script:PanelR.W.Close() } catch { }
-        if (@($Script:PartidaCerrados).Count -gt 0) { Volver-ModoPartida } else { Bandeja-Partida }
-    })
-    $pa = @(Leer-Pantallas)[0]
-    $P.Pant = $pa
-    $bHz = Boton-Panel $(if ($pa) { ('Pantalla: {0} Hz' -f $pa.Hz) } else { 'Pantalla (Hz)' }) 'BotonGris' 'Alterna la pantalla principal entre 60 Hz (gasta menos batería) y el máximo que admite'
-    $bHz.IsEnabled = [bool]($pa -and $pa.Lista.Count -gt 1)
-    $P.BtnHz = $bHz
-    $bHz.Add_Click({
-        $pp = @(Leer-Pantallas)[0]
-        if (-not $pp) { return }
-        $max = ($pp.Lista | Measure-Object -Maximum).Maximum
-        $nuevo = $(if ($pp.Hz -gt 60 -and ($pp.Lista -contains 60)) { 60 } else { $max })
-        if (Cambiar-HzPantalla $pp.Disp $nuevo $pp.Nom) { $Script:PanelR.BtnHz.Content = ('Pantalla: {0} Hz' -f $nuevo) }
-    })
-    foreach ($b in $bMem, $bPres, $bPart, $bHz) { [void]$ug.Children.Add($b) }
-    [void]$sp.Children.Add($ug)
-    # Salida de audio: con dos, un botón que alterna; con más, una lista para elegir
-    try {
-        $sal = @(Leer-SalidasAudio)
-        $act = @($sal | Where-Object { $_.Activa })[0]
-        if ($sal.Count -eq 2) {
-            $otra = @($sal | Where-Object { -not $_.Activa })[0]
-            if (-not $otra) { $otra = $sal[1] }
-            $bAud = Boton-Panel ('Sonido: {0}' -f $(if ($act) { $act.Nom } else { '?' })) 'BotonGris' ('Tocá para que suene por {0}' -f $otra.Nom)
-            $bAud.Margin = [System.Windows.Thickness]::new(0, 4, 0, 2)
-            $bAud.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Stretch
-            $P.BtnAudio = $bAud
-            $bAud.Add_Click({
-                $nueva = Siguiente-SalidaAudio
-                if ($nueva) {
-                    $Script:PanelR.BtnAudio.Content = ('Sonido: {0}' -f $nueva.Nom)
-                    $o = @(Leer-SalidasAudio | Where-Object { -not $_.Activa })[0]
-                    if ($o) { $Script:PanelR.BtnAudio.ToolTip = ('Tocá para que suene por {0}' -f $o.Nom) }
-                }
-            })
-            [void]$sp.Children.Add($bAud)
-        } elseif ($sal.Count -gt 2) {
-            $la = [System.Windows.Controls.TextBlock]::new()
-            $la.Text = 'Sonido por'
-            $la.FontSize = 12
-            $la.Margin = [System.Windows.Thickness]::new(2, 8, 0, 2)
-            $la.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
-            [void]$sp.Children.Add($la)
-            $ca = [System.Windows.Controls.ComboBox]::new()
-            try { $ca.Style = $Script:Ventana.FindResource([System.Windows.Controls.ComboBox]) } catch { }
-            foreach ($d in $sal) {
-                $ci = [System.Windows.Controls.ComboBoxItem]::new(); $ci.Content = $d.Nom; $ci.Tag = $d.Id
-                [void]$ca.Items.Add($ci)
-                if ($d.Activa) { $ca.SelectedItem = $ci }
-            }
-            $ca.Add_SelectionChanged({
-                param($s, $e)
-                $it = $s.SelectedItem
-                # La selección inicial se pone antes de enganchar este evento: acá solo llegan los cambios del usuario
-                if ($it -is [System.Windows.Controls.ComboBoxItem] -and $e.RemovedItems.Count -gt 0) {
-                    [void](Cambiar-SalidaAudio ([string]$it.Tag) ([string]$it.Content))
-                }
-            })
-            [void]$sp.Children.Add($ca)
-        }
-    } catch { }
-    # Brillo: pantalla de notebook o primer monitor externo con DDC/CI
+    # Resultado de la última acción (cuánto se liberó o borró, etc.)
+    $res = [System.Windows.Controls.TextBlock]::new()
+    $res.FontSize = 12
+    $res.TextWrapping = [System.Windows.TextWrapping]::Wrap
+    $res.Margin = [System.Windows.Thickness]::new(2, 8, 2, 0)
+    $res.Visibility = [System.Windows.Visibility]::Collapsed
+    $res.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
+    [void]$sp.Children.Add($res)
+    $P.Res = $res
+    # Mosaicos: todo con ícono, 3 por fila. Los que están activos se pintan con el color del tema;
+    # los que tienen opciones las despliegan justo debajo de su fila.
+    $filas = [System.Windows.Controls.StackPanel]::new()
+    $filas.Margin = [System.Windows.Thickness]::new(-3, 8, -3, 0)
+    [void]$sp.Children.Add($filas)
+    $P.Filas = $filas
+    $det = [System.Windows.Controls.Border]::new()
+    $det.CornerRadius = [System.Windows.CornerRadius]::new(8)
+    $det.Margin = [System.Windows.Thickness]::new(3, 2, 3, 4)
+    $det.Padding = [System.Windows.Thickness]::new(6, 6, 6, 6)
+    $det.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, 'BrFondo')
+    $detSp = [System.Windows.Controls.StackPanel]::new()
+    $det.Child = $detSp
+    $P.Det = $det; $P.DetSp = $detSp
+
+    # Datos que muestran los mosaicos (lo mismo que leía el panel anterior)
+    $mem = $null; try { $mem = [Nativo.Recursos]::Memoria() } catch { }
+    $P.Pant = $null; try { $P.Pant = @(Leer-Pantallas)[0] } catch { }
+    $P.Planes = @(); $P.EnModos = $false; try { $oe = Opciones-Energia; $P.Planes = @($oe.Lista); $P.EnModos = [bool]$oe.Modo } catch { }
+    $P.Salidas = @(); try { $P.Salidas = @(Leer-SalidasAudio) } catch { }
+    $P.Entradas = @(); try { $P.Entradas = @(Leer-EntradasAudio) } catch { }
+    $P.Brillo = $null
     try {
         # La consulta de la pantalla interna tarda en las PC de escritorio (no la tienen): se recuerda que no está
         $int = $null
@@ -14908,70 +16853,261 @@ function Abrir-PanelBandeja {
             if (-not $int) { $Script:SinBrilloInterno = $true }
         }
         $ext = $(if ($int) { @() } else { @([Nativo.Brillo]::Detectar() | Where-Object { ($_ -split '\|')[3] -ne '-1' }) })
-        if ($int -or $ext.Count -gt 0) {
-            $P.BrilloInt = [bool]$int
-            $cur = $(if ($int) { [int]$int.CurrentBrightness } else { [int](($ext[0] -split '\|')[2]) })
-            $max = $(if ($int) { 100 } else { [math]::Max(1, [int](($ext[0] -split '\|')[3])) })
-            $lb = [System.Windows.Controls.TextBlock]::new()
-            $lb.Text = ('Brillo: {0} %' -f [int][math]::Round($cur * 100 / $max))
-            $lb.FontSize = 12
-            $lb.Margin = [System.Windows.Thickness]::new(2, 8, 0, 2)
-            $lb.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+        if ($int) { $P.Brillo = @{ Int = $true; Cur = [int]$int.CurrentBrightness; Max = 100 } }
+        elseif ($ext.Count -gt 0) { $P.Brillo = @{ Int = $false; Cur = [int](($ext[0] -split '\|')[2]); Max = [math]::Max(1, [int](($ext[0] -split '\|')[3])) } }
+    } catch { }
+    $hay = [bool]$Script:Sesion
+    $prog = ($Script:ApagadoHora -and $Script:ApagadoHora -gt (Get-Date))
+    $salAct = @($P.Salidas | Where-Object { $_.Activa })[0]
+    $entAct = @($P.Entradas | Where-Object { $_.Activa })[0]
+    $plAct = @($P.Planes | Where-Object { $_.Activo })[0]
+
+    $T = @{}
+    $T.Ram = Mosaico-Panel 0xE95E 'Liberar RAM' $(if ($mem -and $mem[5] -eq 1) { 'en espera: {0}' -f (Texto-Bytes ([double]$mem[4])) } else { '' }) $false 'Vacía la memoria en espera (la caché de programas ya cerrados), como la tarea programada. No toca lo que usan los programas abiertos.' {
+        param($s)
+        $txt = $(try { Rapida-LiberarRam } catch { 'No se pudo liberar la memoria.' })
+        Mostrar-ResPanel $txt
+        Poner-EstadoPanel
+        try { $m = [Nativo.Recursos]::Memoria(); if ($m[5] -eq 1) { Poner-SubMosaico $s ('en espera: {0}' -f (Texto-Bytes ([double]$m[4]))) } } catch { }
+    }
+    $T.Tmp = Mosaico-Panel 0xE74D 'Borrar temporales' 'Windows y navegadores' $false 'Borra los archivos temporales de Windows, de tu usuario y la caché de los navegadores. Los de los últimos 2 días y los que están en uso se dejan.' {
+        param($s)
+        if ($Script:Ocupado) { return }
+        $Script:Ocupado = $true
+        $s.IsEnabled = $false
+        Mostrar-ResPanel 'Borrando los temporales...'
+        try { Actualizar-UI } catch { }
+        try { $txt = Rapida-BorrarTemp } catch { $txt = 'No se pudieron borrar los temporales.' } finally { $Script:Ocupado = $false; $s.IsEnabled = $true }
+        Mostrar-ResPanel $txt
+        if (-not $Script:Simulacion -and [double]$Script:TempLiberado -gt 0) { Poner-SubMosaico $s ('se borraron {0}' -f (Texto-Bytes ([double]$Script:TempLiberado))) }
+        Poner-EstadoPanel
+    }
+    $T.Part = Mosaico-Panel 0xE7FC 'Modo partida' $(if ($Script:Sesion) { 'partida en curso' } elseif ($Script:AutoTimer) { 'automático' } else { '' }) ([bool]$Script:Sesion -or [bool]$Script:AutoTimer) 'Dos formas: empezar la partida ahora (cierra lo que elegiste en la pestaña Juegos y, según lo que marcaste ahí, prepara energía, Hz y notificaciones; al terminarla vuelve todo a como estaba) o el modo juego automático, que lo hace solo al abrir uno de tus juegos.' {
+        param($s)
+        Alternar-DetallePanel $s {
+            $ops = @(
+                @{ T = $(if ($Script:Sesion) { 'Terminar la partida (volver todo a como estaba)' } else { 'Empezar la partida ahora' }); D = 'manual'; Sel = [bool]$Script:Sesion },
+                @{ T = 'Automático: al abrir uno de tus juegos'; D = 'auto'; Sel = [bool]$Script:AutoTimer }
+            )
+            Opciones-Panel $ops {
+                param($d, $txt)
+                $pr = $Script:PanelR
+                if ($d -eq 'manual') {
+                    try { $pr.W.Close() } catch { }
+                    Bandeja-Partida
+                    return
+                }
+                # El modo juego automático se prende o se apaga (lo mismo que la casilla de la pestaña Juegos).
+                $on = -not [bool]$Script:AutoTimer
+                try { $Script:Ctl.ChkAuto.IsChecked = $on } catch { if ($on) { Iniciar-Auto } else { Detener-Auto } }
+                Cerrar-DetallePanel
+                Pintar-Mosaico $pr.T.Part ([bool]$Script:Sesion -or [bool]$Script:AutoTimer)
+                Poner-SubMosaico $pr.T.Part $(if ($Script:Sesion) { 'partida en curso' } elseif ($Script:AutoTimer) { 'automático' } else { '' })
+                Mostrar-ResPanel $(if ($Script:AutoTimer) { ('Modo juego automático activado: cuando abras uno de tus juegos ({0}) se prepara la PC y al cerrarlo vuelve todo a como estaba.' -f @(Lista-ExesJuegos).Count) } else { 'Modo juego automático desactivado.' })
+            }
+        }
+    }
+    $T.Pres = Mosaico-Panel 0xE714 'Presentación' '' (Estado-ModoPresentacion) 'Oculta los íconos del escritorio y silencia las notificaciones emergentes: ideal para compartir pantalla, grabar o transmitir' {
+        Alternar-ModoPresentacion; try { $Script:PanelR.W.Close() } catch { }
+    }
+    $T.Desp = Mosaico-Panel 0xE708 'Mantener despierta' '' ([bool]$Script:Despierta) 'La PC no se suspende ni apaga la pantalla, por ejemplo mientras baja un juego. Se desactiva al tocarlo de nuevo o al salir de Chauri Tune.' {
+        param($s)
+        Alternar-Despierta
+        Pintar-Mosaico $s ([bool]$Script:Despierta)
+    }
+    $T.Apag = Mosaico-Panel 0xE7E8 'Apagar más tarde' (Texto-ApagadoPanel) $prog 'Apagar o reiniciar la PC más tarde. Lo maneja Windows: guardá lo que estés haciendo, porque a esa hora cierra los programas abiertos.' {
+        param($s)
+        Alternar-DetallePanel $s {
+            $ops = [System.Collections.ArrayList]::new()
+            foreach ($op in @(@('Apagar en 15 minutos', 's', 15), @('Apagar en 30 minutos', 's', 30), @('Apagar en 1 hora', 's', 60), @('Apagar en 2 horas', 's', 120), @('Apagar en 3 horas', 's', 180), @('Reiniciar en 5 minutos', 'r', 5), @('Reiniciar en 30 minutos', 'r', 30))) {
+                [void]$ops.Add(@{ T = $op[0]; D = @{ T = $op[1]; M = [int]$op[2] }; Sel = $false })
+            }
+            if ($Script:ApagadoHora -and $Script:ApagadoHora -gt (Get-Date)) { [void]$ops.Add(@{ T = 'Cancelar lo programado'; D = @{ T = 'a'; M = 0 }; Sel = $false }) }
+            Opciones-Panel $ops {
+                param($d, $txt)
+                $r = Programar-Apagado ([string]$d.T) ([int]$d.M)
+                $pr = $Script:PanelR
+                Poner-SubMosaico $pr.T.Apag (Texto-ApagadoPanel)
+                Pintar-Mosaico $pr.T.Apag ([bool]($Script:ApagadoHora -and $Script:ApagadoHora -gt (Get-Date)))
+                Mostrar-ResPanel $r
+                Cerrar-DetallePanel
+            }
+        }
+    }
+    $T.Hz = Mosaico-Panel 0xE7F4 'Pantalla' $(if ($P.Pant) { '{0} Hz' -f $P.Pant.Hz } else { '' }) $false 'Frecuencia de la pantalla principal (Hz)' {
+        param($s)
+        $pa = $Script:PanelR.Pant
+        # Con dos frecuencias, un clic pasa a la otra; con tres o más, se despliega la lista
+        if (@($pa.Lista).Count -eq 2) {
+            Cerrar-DetallePanel
+            $otra = [int](@($pa.Lista | Where-Object { [int]$_ -ne [int]$pa.Hz })[0])
+            if (-not $otra) { return }
+            if (Cambiar-HzPantalla $pa.Disp $otra $pa.Nom) { $pa.Hz = $otra; Poner-SubMosaico $s ('{0} Hz' -f $otra); Mostrar-ResPanel ('La pantalla quedó en {0} Hz.' -f $otra) }
+            else { Mostrar-ResPanel $(if ($Script:Simulacion) { 'Modo simulación: no se cambió la frecuencia.' } else { 'Tu pantalla no aceptó esa frecuencia: sigue en {0} Hz.' -f $pa.Hz }) }
+            return
+        }
+        Alternar-DetallePanel $s {
+            $pa = $Script:PanelR.Pant
+            $max = ($pa.Lista | Measure-Object -Maximum).Maximum
+            $ops = @(foreach ($h in @($pa.Lista | Sort-Object -Descending)) {
+                $etq = ('{0} Hz' -f $h)
+                if ($h -eq $max) { $etq += ' (máximo)' } elseif ($h -eq 60) { $etq += $(if (Hay-Bateria) { ' (ahorra batería)' } else { ' (ahorra energía)' }) }
+                @{ T = $etq; D = [int]$h; Sel = ($h -eq $pa.Hz) }
+            })
+            Opciones-Panel $ops {
+                param($d, $txt)
+                $pr = $Script:PanelR
+                $pp = $pr.Pant
+                if ([int]$d -ne [int]$pp.Hz) {
+                    if (Cambiar-HzPantalla $pp.Disp ([int]$d) $pp.Nom) { $pp.Hz = [int]$d; Poner-SubMosaico $pr.T.Hz ('{0} Hz' -f $d) }
+                    else { Mostrar-ResPanel $(if ($Script:Simulacion) { 'Modo simulación: no se cambió la frecuencia.' } else { 'Tu pantalla no aceptó esa frecuencia: sigue en {0} Hz.' -f $pp.Hz }) }
+                }
+                Cerrar-DetallePanel
+            }
+        }
+    }
+    if (-not $P.Pant -or @($P.Pant.Lista).Count -lt 2) { Mosaico-NoDisponible $T.Hz 'Tu pantalla tiene una sola frecuencia.' }
+    $T.Plan = Mosaico-Panel 0xE945 'Energía' $(if ($plAct) { $plAct.Nom } else { '' }) $false $(if ($P.EnModos) { 'Modo de energía de Windows (tu equipo usa espera moderna: se cambia el modo, no el plan)' } else { 'Plan de energía de Windows' }) {
+        param($s)
+        $pr = $Script:PanelR
+        if (@($pr.Planes).Count -eq 2) {
+            Cerrar-DetallePanel
+            $otro = @($pr.Planes | Where-Object { -not $_.Activo })[0]
+            if (-not $otro) { $otro = $pr.Planes[0] }
+            Poner-PlanEnergia ([string]$otro.Guid) ([string]$otro.Nom) -Modo:([bool]$pr.EnModos)
+            if ($Script:Simulacion) { Mostrar-ResPanel 'Modo simulación: no se cambió el plan de energía.' }
+            else {
+                foreach ($pl in @($pr.Planes)) { $pl.Activo = ([string]$pl.Guid -eq [string]$otro.Guid) }
+                Poner-SubMosaico $s ([string]$otro.Nom)
+                Mostrar-ResPanel ('Plan de energía: {0}.' -f $otro.Nom)
+            }
+            return
+        }
+        Alternar-DetallePanel $s {
+            $ops = @(foreach ($pl in @($Script:PanelR.Planes)) { @{ T = $pl.Nom; D = $pl.Guid; Sel = [bool]$pl.Activo } })
+            Opciones-Panel $ops {
+                param($d, $txt)
+                $pr = $Script:PanelR
+                Poner-PlanEnergia ([string]$d) ([string]$txt) -Modo:([bool]$pr.EnModos)
+                if ($Script:Simulacion) { Mostrar-ResPanel 'Modo simulación: no se cambió el plan de energía.' }
+                else {
+                    foreach ($pl in @($pr.Planes)) { $pl.Activo = ([string]$pl.Guid -eq [string]$d) }
+                    Poner-SubMosaico $pr.T.Plan $txt
+                }
+                Cerrar-DetallePanel
+            }
+        }
+    }
+    if (@($P.Planes).Count -lt 2) { Mosaico-NoDisponible $T.Plan 'Hay un solo plan de energía.' }
+    $T.Bri = Mosaico-Panel 0xE706 'Brillo' $(if ($P.Brillo) { '{0} %' -f [int][math]::Round($P.Brillo.Cur * 100 / $P.Brillo.Max) } else { '' }) $false 'Brillo de la pantalla (notebook o monitor compatible con DDC/CI)' {
+        param($s)
+        Alternar-DetallePanel $s {
+            $b = $Script:PanelR.Brillo
             $sl = [System.Windows.Controls.Slider]::new()
-            $sl.Minimum = 0; $sl.Maximum = $max; $sl.Value = $cur
+            $sl.Minimum = 0; $sl.Maximum = $b.Max; $sl.Value = $b.Cur
             $sl.IsMoveToPointEnabled = $true
-            $P.LblBrillo = $lb; $P.MaxBrillo = $max
+            $sl.Margin = [System.Windows.Thickness]::new(6, 6, 6, 6)
             $sl.Add_ValueChanged({
-                param($s, $e)
-                $v = [int]$s.Value
-                $Script:PanelR.LblBrillo.Text = ('Brillo: {0} %' -f [int][math]::Round($v * 100 / $Script:PanelR.MaxBrillo))
-                $Script:PanelR.BrilloV = $v
+                param($s2, $e2)
+                $pr = $Script:PanelR
+                $v = [int]$s2.Value
+                $pr.Brillo.Cur = $v
+                Poner-SubMosaico $pr.T.Bri ('{0} %' -f [int][math]::Round($v * 100 / $pr.Brillo.Max))
                 Con-Retardo 'brillo-panel' {
                     $pr = $Script:PanelR
-                    if ($Script:Simulacion) { return }
+                    if ($Script:Simulacion -or -not $pr) { return }
                     try {
-                        if ($pr.BrilloInt) { Invoke-CimMethod -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -MethodName WmiSetBrightness -Arguments @{ Timeout = [uint32]1; Brightness = [byte]$pr.BrilloV } -ErrorAction SilentlyContinue | Out-Null }
-                        else { [void][Nativo.Brillo]::Poner(0, [int]$pr.BrilloV) }
+                        if ($pr.Brillo.Int) { Invoke-CimMethod -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -MethodName WmiSetBrightness -Arguments @{ Timeout = [uint32]1; Brightness = [byte]$pr.Brillo.Cur } -ErrorAction SilentlyContinue | Out-Null }
+                        else { [void][Nativo.Brillo]::Poner(0, [int]$pr.Brillo.Cur) }
                     } catch { }
                 } 200
             })
-            [void]$sp.Children.Add($lb); [void]$sp.Children.Add($sl)
+            [void]$Script:PanelR.DetSp.Children.Add($sl)
         }
-    } catch { }
-    # Arreglos rápidos
-    $lf = [System.Windows.Controls.TextBlock]::new()
-    $lf.Text = 'Solucionar un problema'
-    $lf.FontSize = 12
-    $lf.Margin = [System.Windows.Thickness]::new(2, 10, 0, 2)
-    $lf.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
-    [void]$sp.Children.Add($lf)
-    $cmb = [System.Windows.Controls.ComboBox]::new()
-    $cmb.Margin = [System.Windows.Thickness]::new(0, 2, 0, 0)
-    try { $cmb.Style = $Script:Ventana.FindResource([System.Windows.Controls.ComboBox]) } catch { }
-    [void]$cmb.Items.Add('Elegí qué te pasa...')
-    foreach ($f in $Script:ArreglosRapidos) { $ci = [System.Windows.Controls.ComboBoxItem]::new(); $ci.Content = [string]$f.N; $ci.Tag = [string]$f.Id; [void]$cmb.Items.Add($ci) }
-    $cmb.SelectedIndex = 0
-    $cmb.Add_SelectionChanged({
-        param($s, $e)
-        $it = $s.SelectedItem
-        if ($it -isnot [System.Windows.Controls.ComboBoxItem]) { return }
-        $id = [string]$it.Tag
-        try { $Script:PanelR.W.Close() } catch { }
-        Bandeja-Arreglo $id
-    })
-    [void]$sp.Children.Add($cmb)
-    # Pie
-    $pie = [System.Windows.Controls.DockPanel]::new()
-    $pie.Margin = [System.Windows.Thickness]::new(0, 12, 0, 0)
-    $bSalir = Boton-Panel 'Salir' 'BotonChico' ''
-    [System.Windows.Controls.DockPanel]::SetDock($bSalir, [System.Windows.Controls.Dock]::Right)
-    $bSalir.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Right
-    $bSalir.Add_Click({ try { $Script:PanelR.W.Close() } catch { }; $Script:Saliendo = $true; $Script:Ventana.Close() })
-    $bAbrir = Boton-Panel 'Abrir Chauri Tune' 'BotonChico' ''
-    $bAbrir.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Left
-    $bAbrir.Add_Click({ try { $Script:PanelR.W.Close() } catch { }; Mostrar-Ventana })
-    [void]$pie.Children.Add($bSalir); [void]$pie.Children.Add($bAbrir)
-    [void]$sp.Children.Add($pie)
+    }
+    if (-not $P.Brillo) { Mosaico-NoDisponible $T.Bri 'Tu monitor no permite cambiar el brillo desde Windows (en los externos hace falta DDC/CI).' }
+    $T.Son = Mosaico-Panel 0xE7F5 'Sonido' $(if ($salAct) { $salAct.Nom } else { '' }) $false 'Por dónde suena la PC (parlantes, auriculares, monitor)' {
+        param($s)
+        $l = @(Leer-SalidasAudio)
+        # Con una o dos salidas, un clic pasa a la otra; con tres o más, se despliega la lista
+        if ($l.Count -le 2) {
+            Cerrar-DetallePanel
+            if ($l.Count -lt 2) { Mostrar-ResPanel 'Es la única salida de audio conectada.'; return }
+            $n = Siguiente-SalidaAudio
+            if ($n) { Poner-SubMosaico $s $n.Nom; Mostrar-ResPanel (('Ahora suena por {0}.' -f $n.Nom) + $Script:AudioPropioTxt) }
+            else { Mostrar-ResPanel $(if ($Script:Simulacion) { 'Modo simulación: no se cambió la salida de audio.' } else { 'Windows no dejó cambiar la salida de audio.' }) }
+            return
+        }
+        Alternar-DetallePanel $s {
+            $ops = @(foreach ($d in @(Leer-SalidasAudio)) { @{ T = $d.Nom; D = $d.Id; Sel = [bool]$d.Activa } })
+            Opciones-Panel $ops {
+                param($d, $txt)
+                if (Cambiar-SalidaAudio ([string]$d) ([string]$txt)) { Poner-SubMosaico $Script:PanelR.T.Son $txt; Mostrar-ResPanel (('Ahora suena por {0}.' -f $txt) + $Script:AudioPropioTxt) }
+                elseif ($Script:Simulacion) { Mostrar-ResPanel 'Modo simulación: no se cambió la salida de audio.' }
+                Cerrar-DetallePanel
+            }
+        }
+    }
+    if (@($P.Salidas).Count -eq 0) { Mosaico-NoDisponible $T.Son 'No hay salidas de audio conectadas.' }
+    $T.Mic = Mosaico-Panel 0xE720 'Micrófono' $(if ($entAct) { $entAct.Nom } else { '' }) $false 'Qué micrófono usa la PC' {
+        param($s)
+        $l = @(Leer-EntradasAudio)
+        if ($l.Count -le 2) {
+            Cerrar-DetallePanel
+            if ($l.Count -lt 2) { Mostrar-ResPanel 'Es el único micrófono conectado.'; return }
+            $n = Siguiente-EntradaAudio
+            if ($n) { Poner-SubMosaico $s $n.Nom; Mostrar-ResPanel (('Micrófono: {0}.' -f $n.Nom) + $Script:AudioPropioTxt) }
+            else { Mostrar-ResPanel $(if ($Script:Simulacion) { 'Modo simulación: no se cambió el micrófono.' } else { 'Windows no dejó cambiar el micrófono.' }) }
+            return
+        }
+        Alternar-DetallePanel $s {
+            $ops = @(foreach ($d in @(Leer-EntradasAudio)) { @{ T = $d.Nom; D = $d.Id; Sel = [bool]$d.Activa } })
+            Opciones-Panel $ops {
+                param($d, $txt)
+                if (Cambiar-EntradaAudio ([string]$d) ([string]$txt)) { Poner-SubMosaico $Script:PanelR.T.Mic $txt; Mostrar-ResPanel (('Micrófono: {0}.' -f $txt) + $Script:AudioPropioTxt) }
+                elseif ($Script:Simulacion) { Mostrar-ResPanel 'Modo simulación: no se cambió el micrófono.' }
+                Cerrar-DetallePanel
+            }
+        }
+    }
+    if (@($P.Entradas).Count -eq 0) { Mosaico-NoDisponible $T.Mic 'No hay micrófonos conectados.' }
+    $T.Vol = Mosaico-Panel 0xE767 'Volumen por app' '' $false 'Subí o bajá el volumen de cada programa por separado (por ejemplo, Discord más bajo que el juego)' {
+        param($s)
+        Alternar-DetallePanel $s {
+            $ls = $Script:PanelR.DetSp
+            $progs = @(Leer-VolumenProgramas)
+            if ($progs.Count -eq 0) {
+                $tt = [System.Windows.Controls.TextBlock]::new()
+                $tt.Text = 'Ningún programa está usando el sonido ahora.'
+                $tt.FontSize = 12; $tt.Margin = [System.Windows.Thickness]::new(4, 4, 0, 4)
+                $tt.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+                [void]$ls.Children.Add($tt)
+            }
+            foreach ($p in $progs) { [void]$ls.Children.Add((Fila-Volumen $p.Nom $p.Vol { param($d, $v) [void][Nativo.Audio]::PonerSesion([uint32]$d, $v) } $p.Pid)) }
+        }
+    }
+    $T.Mon = Mosaico-Panel 0xE9D9 'Monitor' 'de recursos' $false 'Uso del procesador, la memoria y la placa de video, con temperaturas (Ctrl + Alt + M)' { try { $Script:PanelR.W.Close() } catch { }; Abrir-MiniMonitor }
+    $T.Rep = Mosaico-Panel 0xE8D6 'Reproductor' 'de música' $false 'Pausar, cambiar de canción, volumen y buscar en Spotify, YouTube Music y otros (Ctrl + Alt + P)' { try { $Script:PanelR.W.Close() } catch { }; Abrir-Reproductor }
+    $T.Fix = Mosaico-Panel 0xE90F 'Solucionar' 'un problema' $false 'Arreglos de un clic para los problemas más comunes' {
+        param($s)
+        Alternar-DetallePanel $s {
+            $ops = @(foreach ($f in $Script:ArreglosRapidos) { @{ T = [string]$f.N; D = [string]$f.Id; Sel = $false } })
+            Opciones-Panel $ops {
+                param($d, $txt)
+                try { $Script:PanelR.W.Close() } catch { }
+                Bandeja-Arreglo ([string]$d)
+            }
+        }
+    }
+    $P.T = $T
+    # Lugar para elegir qué mosaicos mostrar (se arma al tocar el engranaje)
+    $ed = [System.Windows.Controls.StackPanel]::new()
+    $ed.Margin = [System.Windows.Thickness]::new(0, 8, 0, 0)
+    $ed.Visibility = [System.Windows.Visibility]::Collapsed
+    [void]$sp.Children.Add($ed)
+    $P.Edit = $ed
+    foreach ($k in @($T.Keys)) { $T[$k].Tag.Clave = $k }
+    Armar-FilasPanel
     # Lógica del buscador: primero las acciones rápidas (se hacen ahí mismo), después todo Chauri Tune
     $P.Indice = $null
     $P.Rapidas = $null   # se arma al escribir la primera letra: así el panel abre más rápido
@@ -15004,27 +17140,546 @@ function Abrir-PanelBandeja {
         param($s, $e)
         $pr = $Script:PanelR
         $n = $pr.Lista.Items.Count
-        if ($e.Key -eq [System.Windows.Input.Key]::Escape) { $s.Close(); $e.Handled = $true }
+        if ($e.Key -eq [System.Windows.Input.Key]::Escape) { if ($pr.Edit.Visibility -eq [System.Windows.Visibility]::Visible) { Terminar-EditarPanel } elseif ($pr.Abierto) { Cerrar-DetallePanel } else { $s.Close() }; $e.Handled = $true }
         elseif ($e.Key -eq [System.Windows.Input.Key]::Return -and $n -gt 0) { Elegir-ResultadoPanel; $e.Handled = $true }
         elseif ($e.Key -eq [System.Windows.Input.Key]::Down -and $n -gt 0) { $pr.Lista.SelectedIndex = [math]::Min($n - 1, $pr.Lista.SelectedIndex + 1); $e.Handled = $true }
         elseif ($e.Key -eq [System.Windows.Input.Key]::Up -and $n -gt 0) { $pr.Lista.SelectedIndex = [math]::Max(0, $pr.Lista.SelectedIndex - 1); $e.Handled = $true }
     })
-    $raiz.Child = $sp
+    # Si el panel crece más que la pantalla (con una lista desplegada, por ejemplo), aparece una barra para desplazarse
+    $sv = [System.Windows.Controls.ScrollViewer]::new()
+    $sv.VerticalScrollBarVisibility = [System.Windows.Controls.ScrollBarVisibility]::Auto
+    $sv.HorizontalScrollBarVisibility = [System.Windows.Controls.ScrollBarVisibility]::Disabled
+    $sv.Content = $sp
+    # Bordes propios para agrandar o achicar (izquierda y derecha): no dependen del borde de Windows, que en esta
+    # ventana transparente a veces no responde. El alto lo decide siempre el contenido.
+    $gr = [System.Windows.Controls.Grid]::new()
+    [void]$gr.Children.Add($sv)
+    foreach ($lado in 'Izq', 'Der') {
+        $bd = [System.Windows.Controls.Border]::new()
+        $bd.Width = 8
+        $bd.Background = [System.Windows.Media.Brushes]::Transparent
+        $bd.Cursor = [System.Windows.Input.Cursors]::SizeWE
+        $bd.HorizontalAlignment = $(if ($lado -eq 'Izq') { [System.Windows.HorizontalAlignment]::Left } else { [System.Windows.HorizontalAlignment]::Right })
+        $bd.Margin = $(if ($lado -eq 'Izq') { [System.Windows.Thickness]::new(-12, -10, 0, -12) } else { [System.Windows.Thickness]::new(0, -10, -12, -12) })
+        $bd.Tag = $lado
+        $bd.ToolTip = 'Arrastrá para hacer el panel más ancho o más angosto'
+        $bd.Add_MouseLeftButtonDown({
+            param($s, $e)
+            $w = $Script:PanelR.W
+            $Script:PanelR.Agarre = @{ X = (Punto-PantallaDip $w $e); Ancho = $w.ActualWidth; Left = $w.Left; Lado = [string]$s.Tag }
+            [void]$s.CaptureMouse()
+            $e.Handled = $true
+        })
+        $bd.Add_MouseMove({
+            param($s, $e)
+            $pr = $Script:PanelR
+            $a = $pr.Agarre
+            if (-not $a -or -not $s.IsMouseCaptured) { return }
+            $w = $pr.W
+            $dx = (Punto-PantallaDip $w $e) - $a.X
+            $nuevo = $(if ($a.Lado -eq 'Izq') { $a.Ancho - $dx } else { $a.Ancho + $dx })
+            $nuevo = [math]::Max($w.MinWidth, [math]::Min($w.MaxWidth, $nuevo))
+            # Mientras se arrastra, el tamaño es manual (con "alto según el contenido" Windows no siempre acepta el ancho nuevo)
+            if ($w.SizeToContent -ne [System.Windows.SizeToContent]::Manual) { $w.SizeToContent = [System.Windows.SizeToContent]::Manual }
+            $w.Width = $nuevo
+            # Por la izquierda: el borde derecho queda quieto
+            if ($a.Lado -eq 'Izq') { $w.Left = $a.Left + ($a.Ancho - $nuevo) }
+        })
+        $bd.Add_MouseLeftButtonUp({
+            param($s, $e)
+            $Script:PanelR.Agarre = $null
+            $s.ReleaseMouseCapture()
+            # Al soltar, el alto vuelve a acomodarse solo al contenido
+            try { $Script:PanelR.W.SizeToContent = [System.Windows.SizeToContent]::Height } catch { }
+        })
+        [void]$gr.Children.Add($bd)
+    }
+    $raiz.Child = $gr
+    # Se mueve arrastrando el encabezado (donde no hay botones)
+    $cab.Background = [System.Windows.Media.Brushes]::Transparent
+    $cab.Cursor = [System.Windows.Input.Cursors]::SizeAll
+    $cab.Add_MouseLeftButtonDown({ param($s, $e) if (-not (En-Boton $e.OriginalSource)) { try { $Script:PanelR.Movido = $true; $Script:PanelR.W.DragMove() } catch { } } })
+    $w.MaxHeight = [System.Windows.SystemParameters]::WorkArea.Height - 24
     $w.Content = $raiz
     $w.Add_SizeChanged({
         param($s, $e)
-        # Junto al reloj: abajo a la derecha, o arriba / a la izquierda si la barra de tareas está ahí
+        $pr = $Script:PanelR
+        if (-not $pr) { return }
+        # Más ancho = más mosaicos por fila (las letras quedan del mismo tamaño)
+        if ($e.WidthChanged) {
+            $c = Columnas-Panel $s.ActualWidth
+            if ($c -ne $pr.Cols) { $pr.Cols = $c; if ($pr.Filas.Visibility -eq [System.Windows.Visibility]::Visible) { Armar-FilasPanel } }
+            # Muy angosto: la RAM en uso se esconde para que entren el nombre y los botones
+            $pr.Estado.Visibility = $(if ($s.ActualWidth -lt 380) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible })
+        }
+        # El alto siempre lo decide el contenido, aunque se arrastre el borde de arriba o de abajo (salvo mientras se usa
+        # el borde propio de la izquierda o la derecha, que lo vuelve a poner al soltar)
+        if ($s.SizeToContent -ne [System.Windows.SizeToContent]::Height -and -not $pr.Agarre) {
+            [void]$s.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [Action]{ try { if (-not $Script:PanelR.Agarre) { $Script:PanelR.W.SizeToContent = [System.Windows.SizeToContent]::Height } } catch { } })
+        }
         $wa = [System.Windows.SystemParameters]::WorkArea
-        $s.Left = $(if ($wa.Left -gt 0) { $wa.Left + 12 } else { $wa.Right - $s.ActualWidth - 12 })
-        $s.Top = $(if ($wa.Top -gt 0) { $wa.Top + 12 } else { $wa.Bottom - $s.ActualHeight - 12 })
+        if (-not $pr.Ubicado) {
+            # La primera vez: junto al reloj (abajo a la derecha, o arriba / a la izquierda si la barra de tareas está ahí)
+            $pr.Ubicado = $true
+            $s.Left = $(if ($wa.Left -gt 0) { $wa.Left + 12 } else { $wa.Right - $s.ActualWidth - 12 })
+            $s.Top = $(if ($wa.Top -gt 0) { $wa.Top + 12 } else { $wa.Bottom - $s.ActualHeight - 12 })
+            return
+        }
+        # Después: si crece o se achica de alto, el borde pegado a la barra de tareas queda en su lugar,
+        # y el que arrastrás con el mouse se mueve solo (sin saltos)
+        if ($e.HeightChanged -and $e.PreviousSize.Height -gt 0 -and $wa.Top -le 0) { $s.Top = $s.Top - ($e.NewSize.Height - $e.PreviousSize.Height) }
+        # Nunca queda afuera de la pantalla
+        if ($s.Left + $s.ActualWidth -gt $wa.Right - 4) { $s.Left = $wa.Right - $s.ActualWidth - 12 }
+        if ($s.Left -lt $wa.Left + 4) { $s.Left = $wa.Left + 12 }
+        if ($s.Top -lt $wa.Top + 4) { $s.Top = $wa.Top + 12 }
+        if ($s.Top + $s.ActualHeight -gt $wa.Bottom - 4) { $s.Top = [math]::Max($wa.Top + 12, $wa.Bottom - $s.ActualHeight - 12) }
     })
     $w.Add_Deactivated({ param($s, $e) try { if ($s.IsVisible) { $s.Close() } } catch { } })
-    $w.Add_Closed({ $Script:FlyoutBandeja = $null; $Script:PanelCerradoEn = Get-Date })
+    $w.Add_Closed({
+        param($s, $e)
+        try {
+            $a = [int]$s.ActualWidth
+            if ($a -ge 290 -and [string]$a -ne [string]$Script:PanelAncho -and -not ($a -eq 420 -and -not $Script:PanelAncho)) { $Script:PanelAncho = [string]$a; Guardar-Config }
+        } catch { }
+        $Script:FlyoutBandeja = $null; $Script:PanelR = $null; $Script:PanelCerradoEn = Get-Date
+        if (-not $Script:Ventana.IsVisible) { Programar-Compactar }
+    })
+    # Doble clic en el ícono: el primer clic empezó a armar el panel, pero lo que se pidió es la ventana.
+    if ($Script:DobleClicBandeja -and ((Get-Date) - $Script:DobleClicBandeja).TotalMilliseconds -lt 1500) { try { $w.Close() } catch { }; return }
     $Script:FlyoutBandeja = $w
     $w.Show()
     [void]$w.Activate()
     [void]$tb.Focus()
 }
+
+# Orden y nombres completos de los mosaicos del panel rápido (para elegir cuáles mostrar)
+$Script:OrdenMosaicos = @('Ram', 'Tmp', 'Part', 'Pres', 'Desp', 'Apag', 'Hz', 'Plan', 'Bri', 'Son', 'Mic', 'Vol', 'Mon', 'Rep', 'Fix')
+$Script:NombresMosaicos = @{
+    Ram = 'Liberar RAM'; Tmp = 'Borrar temporales'; Part = 'Modo partida'; Pres = 'Presentación'; Desp = 'Mantener despierta'
+    Apag = 'Apagar más tarde'; Hz = 'Pantalla (Hz)'; Plan = 'Plan de energía'; Bri = 'Brillo'; Son = 'Sonido'; Mic = 'Micrófono'
+    Vol = 'Volumen por app'; Mon = 'Monitor de recursos'; Rep = 'Reproductor de música'; Fix = 'Solucionar un problema'
+}
+# Orden elegido por el usuario (los que falten, por ejemplo mosaicos nuevos de otra versión, van al final)
+function Orden-Mosaicos {
+    $o = @(([string]$Script:PanelOrden) -split ',' | Where-Object { $_ -and $Script:NombresMosaicos.ContainsKey($_) } | Select-Object -Unique)
+    return @($o + @($Script:OrdenMosaicos | Where-Object { $o -notcontains $_ }))
+}
+function Mosaicos-Ocultos { return @(([string]$Script:PanelOcultos) -split ',' | Where-Object { $_ -and $Script:NombresMosaicos.ContainsKey($_) }) }
+# Posición del mouse en la pantalla, en las mismas unidades que Left y Width de la ventana (sirve con cualquier escala de Windows)
+function Punto-PantallaDip {
+    param($W, $E)
+    $p = $W.PointToScreen($E.GetPosition($W))
+    try { $p = [System.Windows.PresentationSource]::FromVisual($W).CompositionTarget.TransformFromDevice.Transform($p) } catch { }
+    return $p.X
+}
+# Cuántos mosaicos entran por fila según el ancho del panel (cada uno mide unos 124 píxeles con su margen)
+function Columnas-Panel {
+    param([double]$Ancho)
+    return [int][math]::Max(2, [math]::Min(7, [math]::Floor(($Ancho - 20) / 124)))
+}
+# Arma las filas con los mosaicos elegidos, en el orden elegido (más o menos por fila según el ancho)
+function Armar-FilasPanel {
+    $pr = $Script:PanelR
+    if (-not $pr) { return }
+    Cerrar-DetallePanel
+    foreach ($ug in @($pr.Filas.Children)) { try { $ug.Children.Clear() } catch { } }
+    $pr.Filas.Children.Clear()
+    $ocultos = Mosaicos-Ocultos
+    $vis = @(Orden-Mosaicos | Where-Object { $ocultos -notcontains $_ })
+    $cols = [math]::Max(2, [int]$pr.Cols)
+    $ug = $null
+    for ($i = 0; $i -lt $vis.Count; $i++) {
+        if ($i % $cols -eq 0) {
+            $ug = [System.Windows.Controls.Primitives.UniformGrid]::new()
+            $ug.Columns = $cols
+            [void]$pr.Filas.Children.Add($ug)
+        }
+        [void]$ug.Children.Add($pr.T[$vis[$i]])
+    }
+    if ($vis.Count -eq 0) {
+        $tt = [System.Windows.Controls.TextBlock]::new()
+        $tt.Text = 'No elegiste ningún mosaico. Tocá el engranaje de arriba para elegir cuáles mostrar.'
+        $tt.FontSize = 12; $tt.TextWrapping = [System.Windows.TextWrapping]::Wrap
+        $tt.Margin = [System.Windows.Thickness]::new(5, 4, 5, 4)
+        $tt.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+        [void]$pr.Filas.Children.Add($tt)
+    }
+}
+# Muestra (o esconde) la lista para tildar qué mosaicos quedan en el panel. Se guarda al tocar "Listo".
+function Editar-Panel {
+    $pr = $Script:PanelR
+    if (-not $pr) { return }
+    $ed = $pr.Edit
+    if ($ed.Visibility -eq [System.Windows.Visibility]::Visible) { Terminar-EditarPanel; return }
+    Cerrar-DetallePanel
+    $ed.Children.Clear()
+    $ti = [System.Windows.Controls.TextBlock]::new()
+    $ti.Text = 'Armá tu panel: tildá los mosaicos que querés ver y ordenalos arrastrándolos o con las flechas'
+    $ti.FontSize = 13; $ti.FontWeight = [System.Windows.FontWeights]::SemiBold
+    $ti.TextWrapping = [System.Windows.TextWrapping]::Wrap
+    $ti.Margin = [System.Windows.Thickness]::new(2, 0, 0, 6)
+    $ti.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
+    [void]$ed.Children.Add($ti)
+    $lista = [System.Windows.Controls.StackPanel]::new()
+    [void]$ed.Children.Add($lista)
+    $pr.ListaEdit = $lista
+    $pr.OrdenEdit = [System.Collections.ArrayList]@(Orden-Mosaicos)
+    $pr.Checks = @{}
+    $ocultos = Mosaicos-Ocultos
+    foreach ($k in $Script:OrdenMosaicos) { $pr.Checks[$k] = ($ocultos -notcontains $k) }
+    Armar-ListaEditPanel
+    $pie = [System.Windows.Controls.DockPanel]::new()
+    $pie.Margin = [System.Windows.Thickness]::new(0, 8, 0, 0)
+    $bOk = Nuevo-BotonMini -Texto 'Listo' -Principal -Ayuda 'Guardar y volver al panel'
+    $bOk.Padding = [System.Windows.Thickness]::new(16, 6, 16, 6)
+    [System.Windows.Controls.DockPanel]::SetDock($bOk, [System.Windows.Controls.Dock]::Right)
+    $bOk.Add_Click({ Terminar-EditarPanel })
+    $bTodo = Nuevo-BotonMini -Texto 'Como venía' -Ayuda 'Vuelve a mostrar todos los mosaicos en el orden original'
+    $bTodo.Padding = [System.Windows.Thickness]::new(12, 6, 12, 6)
+    $bTodo.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Left
+    $bTodo.Add_Click({
+        $pr = $Script:PanelR
+        foreach ($k in @($pr.Checks.Keys)) { $pr.Checks[$k] = $true }
+        $pr.OrdenEdit = [System.Collections.ArrayList]@($Script:OrdenMosaicos)
+        $Script:PanelOcultos = ''; $Script:PanelOrden = ''
+        try { Guardar-Config } catch { }
+        Armar-ListaEditPanel
+    })
+    [void]$pie.Children.Add($bOk); [void]$pie.Children.Add($bTodo)
+    [void]$ed.Children.Add($pie)
+    $pr.Filas.Visibility = [System.Windows.Visibility]::Collapsed
+    $ed.Visibility = [System.Windows.Visibility]::Visible
+}
+# Lista del editor: casilla para mostrar u ocultar y flechas para subir o bajar. Cada cambio se guarda al momento.
+function Armar-ListaEditPanel {
+    $pr = $Script:PanelR
+    if (-not $pr) { return }
+    $l = $pr.ListaEdit
+    $l.Children.Clear()
+    $estilo = $null; try { $estilo = $Script:Ventana.TryFindResource([System.Windows.Controls.CheckBox]) } catch { }
+    $n = $pr.OrdenEdit.Count
+    for ($i = 0; $i -lt $n; $i++) {
+        $k = [string]$pr.OrdenEdit[$i]
+        $fila = [System.Windows.Controls.DockPanel]::new()
+        # Mandar al final con un clic
+        $bf = Nuevo-BotonMini -Glifo 0xE896 -Plano -Ayuda 'Mandar al final'
+        $bf.Padding = [System.Windows.Thickness]::new(8, 4, 8, 4)
+        $bf.FontSize = 10
+        $bf.Tag = $i
+        if ($i -eq $n - 1) { $bf.IsEnabled = $false }
+        $bf.Add_Click({
+            param($s, $e)
+            $pr = $Script:PanelR
+            $k = $pr.OrdenEdit[[int]$s.Tag]
+            $pr.OrdenEdit.RemoveAt([int]$s.Tag)
+            [void]$pr.OrdenEdit.Add($k)
+            Guardar-ElegidosPanel
+            Armar-ListaEditPanel
+        })
+        [System.Windows.Controls.DockPanel]::SetDock($bf, [System.Windows.Controls.Dock]::Right)
+        [void]$fila.Children.Add($bf)
+        foreach ($dir in 1, -1) {
+            $b = Nuevo-BotonMini -Glifo $(if ($dir -lt 0) { 0xE70E } else { 0xE70D }) -Plano -Ayuda $(if ($dir -lt 0) { 'Subir' } else { 'Bajar' })
+            $b.Padding = [System.Windows.Thickness]::new(8, 4, 8, 4)
+            $b.FontSize = 10
+            $b.Tag = @{ I = $i; D = $dir }
+            if (($dir -lt 0 -and $i -eq 0) -or ($dir -gt 0 -and $i -eq $n - 1)) { $b.IsEnabled = $false }
+            $b.Add_Click({
+                param($s, $e)
+                $pr = $Script:PanelR
+                $a = [int]$s.Tag.I; $z = $a + [int]$s.Tag.D
+                if ($z -lt 0 -or $z -ge $pr.OrdenEdit.Count) { return }
+                $tmp = $pr.OrdenEdit[$a]; $pr.OrdenEdit[$a] = $pr.OrdenEdit[$z]; $pr.OrdenEdit[$z] = $tmp
+                Guardar-ElegidosPanel
+                Armar-ListaEditPanel
+            })
+            [System.Windows.Controls.DockPanel]::SetDock($b, [System.Windows.Controls.Dock]::Right)
+            [void]$fila.Children.Add($b)
+        }
+        $cb = [System.Windows.Controls.CheckBox]::new()
+        if ($estilo) { $cb.Style = $estilo }
+        $cb.Content = $Script:NombresMosaicos[$k]
+        $cb.FontSize = 12.5
+        $cb.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+        $cb.Margin = [System.Windows.Thickness]::new(2, 0, 4, 0)
+        $cb.IsChecked = [bool]$pr.Checks[$k]
+        $cb.Tag = $k
+        $cb.SetResourceReference([System.Windows.Controls.Control]::ForegroundProperty, 'BrTexto')
+        $cb.Add_Click({
+            param($s, $e)
+            $Script:PanelR.Checks[[string]$s.Tag] = [bool]$s.IsChecked
+            Guardar-ElegidosPanel
+        })
+        # Agarradera: de ahí (o de cualquier parte libre de la fila) se arrastra para cambiar el orden
+        $gr = [System.Windows.Controls.TextBlock]::new()
+        $gr.Text = [string][char]0xE76F
+        $gr.FontFamily = Fuente-Iconos
+        $gr.FontSize = 12
+        $gr.Width = 20
+        $gr.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+        $gr.Cursor = [System.Windows.Input.Cursors]::SizeAll
+        $gr.ToolTip = 'Arrastrá para cambiar el orden'
+        $gr.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+        [System.Windows.Controls.DockPanel]::SetDock($gr, [System.Windows.Controls.Dock]::Left)
+        $fila.Children.Insert(0, $gr)
+        [void]$fila.Children.Add($cb)
+        $row = [System.Windows.Controls.Border]::new()
+        $row.Background = [System.Windows.Media.Brushes]::Transparent
+        $row.CornerRadius = [System.Windows.CornerRadius]::new(6)
+        $row.Padding = [System.Windows.Thickness]::new(2, 1, 0, 1)
+        $row.Child = $fila
+        $row.Tag = $k
+        $row.AllowDrop = $true
+        # Las filas son bajitas: se captura el mouse para que el arrastre siga aunque salga de la fila enseguida
+        $row.Add_MouseLeftButtonDown({ param($s, $e) $Script:ArrastreIni = @{ B = $s; P = $e.GetPosition($s) }; [void]$s.CaptureMouse() })
+        $row.Add_MouseLeftButtonUp({ param($s, $e) $Script:ArrastreIni = $null; $s.ReleaseMouseCapture() })
+        $row.Add_MouseMove({
+            param($s, $e)
+            $a = $Script:ArrastreIni
+            if (-not $a -or $a.B -ne $s -or $e.LeftButton -ne [System.Windows.Input.MouseButtonState]::Pressed) { return }
+            $p = $e.GetPosition($s)
+            if ([math]::Abs($p.Y - $a.P.Y) -lt 6 -and [math]::Abs($p.X - $a.P.X) -lt 6) { return }
+            $Script:ArrastreIni = $null
+            $s.ReleaseMouseCapture()
+            $s.Opacity = 0.45
+            try { [void][System.Windows.DragDrop]::DoDragDrop($s, [System.Windows.DataObject]::new('ChauriMosaico', [string]$s.Tag), [System.Windows.DragDropEffects]::Move) } catch { }
+            $s.Opacity = 1
+        })
+        $row.Add_DragOver({
+            param($s, $e)
+            $e.Effects = $(if ($e.Data.GetDataPresent('ChauriMosaico')) { [System.Windows.DragDropEffects]::Move } else { [System.Windows.DragDropEffects]::None })
+            $e.Handled = $true
+        })
+        $row.Add_DragEnter({ param($s, $e) if ($e.Data.GetDataPresent('ChauriMosaico') -and [string]$e.Data.GetData('ChauriMosaico') -ne [string]$s.Tag) { $s.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, 'BrSel') } })
+        $row.Add_DragLeave({ param($s, $e) $s.Background = [System.Windows.Media.Brushes]::Transparent })
+        $row.Add_Drop({
+            param($s, $e)
+            $s.Background = [System.Windows.Media.Brushes]::Transparent
+            if (-not $e.Data.GetDataPresent('ChauriMosaico')) { return }
+            # Soltado en la mitad de abajo de la fila: queda después; en la de arriba, antes
+            Mover-Mosaico ([string]$e.Data.GetData('ChauriMosaico')) ([string]$s.Tag) ($e.GetPosition($s).Y -gt $s.ActualHeight / 2)
+            $e.Handled = $true
+        })
+        [void]$l.Children.Add($row)
+    }
+}
+# Cambia de lugar un mosaico: lo pone antes (o después) de otro. Lo usan el panel y la lista del engranaje.
+function Mover-Mosaico {
+    param([string]$De, [string]$A, [bool]$Despues)
+    if (-not $De -or -not $A -or $De -eq $A) { return }
+    $l = [System.Collections.ArrayList]@(Orden-Mosaicos)
+    if (-not $l.Contains($De) -or -not $l.Contains($A)) { return }
+    $l.Remove($De)
+    $i = $l.IndexOf($A) + $(if ($Despues) { 1 } else { 0 })
+    $l.Insert($i, $De)
+    $ord = (@($l) -join ',')
+    $Script:PanelOrden = $(if ($ord -eq ($Script:OrdenMosaicos -join ',')) { '' } else { $ord })
+    try { Guardar-Config } catch { }
+    $pr = $Script:PanelR
+    if (-not $pr) { return }
+    if ($pr.Edit.Visibility -eq [System.Windows.Visibility]::Visible) { $pr.OrdenEdit = [System.Collections.ArrayList]@($l); Armar-ListaEditPanel }
+    else { Armar-FilasPanel }
+}
+function Guardar-ElegidosPanel {
+    $pr = $Script:PanelR
+    if (-not $pr) { return }
+    $Script:PanelOcultos = (@($Script:OrdenMosaicos | Where-Object { -not $pr.Checks[$_] }) -join ',')
+    $ord = (@($pr.OrdenEdit) -join ',')
+    $Script:PanelOrden = $(if ($ord -eq ($Script:OrdenMosaicos -join ',')) { '' } else { $ord })
+    try { Guardar-Config } catch { }
+}
+function Terminar-EditarPanel {
+    $pr = $Script:PanelR
+    if (-not $pr -or -not $pr.Checks) { return }
+    $pr.Edit.Visibility = [System.Windows.Visibility]::Collapsed
+    $pr.Filas.Visibility = [System.Windows.Visibility]::Visible
+    Armar-FilasPanel
+}
+
+# Mosaico del panel rápido: ícono, nombre y una línea chica con el valor actual. Activo = con el color de los botones del tema.
+function Mosaico-Panel {
+    param([int]$Glifo, [string]$Texto, [string]$Sub, [bool]$Activo, [string]$Tip, [scriptblock]$Accion)
+    $b = [System.Windows.Controls.Button]::new()
+    $b.Style = Estilo-BotonMini
+    $b.Margin = [System.Windows.Thickness]::new(3)
+    $b.Padding = [System.Windows.Thickness]::new(4, 8, 4, 6)
+    $b.Height = 74
+    $b.HorizontalContentAlignment = [System.Windows.HorizontalAlignment]::Stretch
+    $st = [System.Windows.Controls.StackPanel]::new()
+    # Ancho fijo del contenido: un nombre largo (por ejemplo, el de un parlante) se corta con "..." en vez de salirse del mosaico
+    $st.Width = 112
+    $g = [System.Windows.Controls.TextBlock]::new()
+    $g.Text = [string][char]$Glifo
+    $g.FontFamily = Fuente-Iconos
+    $g.FontSize = 18
+    $g.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Center
+    $tx = [System.Windows.Controls.TextBlock]::new()
+    $tx.Text = $Texto
+    $tx.FontSize = 11.5
+    $tx.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
+    $tx.TextAlignment = [System.Windows.TextAlignment]::Center
+    $tx.Margin = [System.Windows.Thickness]::new(0, 5, 0, 0)
+    $sb = [System.Windows.Controls.TextBlock]::new()
+    $sb.Text = $Sub
+    $sb.FontSize = 10.5
+    $sb.Opacity = 0.75
+    $sb.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
+    $sb.TextAlignment = [System.Windows.TextAlignment]::Center
+    $sb.Margin = [System.Windows.Thickness]::new(0, 1, 0, 0)
+    if (-not $Sub) { $sb.Visibility = [System.Windows.Visibility]::Collapsed }
+    [void]$st.Children.Add($g); [void]$st.Children.Add($tx); [void]$st.Children.Add($sb)
+    $b.Content = $st
+    if ($Tip) { $b.ToolTip = $Tip }
+    $b.Tag = @{ Accion = $Accion; Sub = $sb; Nombre = $Texto }
+    Pintar-Mosaico $b $Activo
+    $b.Add_Click({
+        param($s, $e)
+        # Si recién se arrastró el mosaico para cambiarlo de lugar, no cuenta como clic
+        if ($Script:ArrastreHecho) { $Script:ArrastreHecho = $false; return }
+        try { & $s.Tag.Accion $s } catch { }
+    })
+    # Agarrar y soltar para ordenar: se arrastra el mosaico sobre otro y queda en ese lugar
+    $b.AllowDrop = $true
+    $b.Add_PreviewMouseLeftButtonDown({ param($s, $e) $Script:ArrastreIni = @{ B = $s; P = $e.GetPosition($s) } })
+    $b.Add_PreviewMouseMove({
+        param($s, $e)
+        $a = $Script:ArrastreIni
+        if (-not $a -or $a.B -ne $s -or $e.LeftButton -ne [System.Windows.Input.MouseButtonState]::Pressed) { return }
+        $p = $e.GetPosition($s)
+        if ([math]::Abs($p.X - $a.P.X) -lt 8 -and [math]::Abs($p.Y - $a.P.Y) -lt 8) { return }
+        $Script:ArrastreIni = $null
+        $clave = [string]$s.Tag.Clave
+        if (-not $clave) { return }
+        $Script:ArrastreHecho = $true
+        $s.Opacity = 0.45
+        try { [void][System.Windows.DragDrop]::DoDragDrop($s, [System.Windows.DataObject]::new('ChauriMosaico', $clave), [System.Windows.DragDropEffects]::Move) } catch { }
+        $s.Opacity = 1
+        try { $s.ReleaseMouseCapture() } catch { }
+        # El clic que termina el arrastre llega (o no) enseguida: después de un momento se vuelve a aceptar clics
+        Con-Retardo 'arrastre-fin' { $Script:ArrastreHecho = $false } 250
+    })
+    $b.Add_DragOver({
+        param($s, $e)
+        $e.Effects = $(if ($e.Data.GetDataPresent('ChauriMosaico')) { [System.Windows.DragDropEffects]::Move } else { [System.Windows.DragDropEffects]::None })
+        $e.Handled = $true
+    })
+    # El mosaico sobre el que vas a soltar se achica un poco, para que se vea dónde va a quedar
+    $b.RenderTransformOrigin = [System.Windows.Point]::new(0.5, 0.5)
+    $b.Add_DragEnter({ param($s, $e) if ($e.Data.GetDataPresent('ChauriMosaico') -and [string]$e.Data.GetData('ChauriMosaico') -ne [string]$s.Tag.Clave) { $s.RenderTransform = [System.Windows.Media.ScaleTransform]::new(0.88, 0.88) } })
+    $b.Add_DragLeave({ param($s, $e) $s.RenderTransform = [System.Windows.Media.Transform]::Identity })
+    $b.Add_Drop({
+        param($s, $e)
+        $s.RenderTransform = [System.Windows.Media.Transform]::Identity
+        if (-not $e.Data.GetDataPresent('ChauriMosaico')) { return }
+        $de = [string]$e.Data.GetData('ChauriMosaico')
+        $a = [string]$s.Tag.Clave
+        # Soltado en la mitad derecha del mosaico: queda después; en la izquierda, antes
+        $despues = ($e.GetPosition($s).X -gt $s.ActualWidth / 2)
+        Mover-Mosaico $de $a $despues
+        $e.Handled = $true
+    })
+    return $b
+}
+function Pintar-Mosaico {
+    param($B, [bool]$Activo)
+    if ($Activo) {
+        $B.SetResourceReference([System.Windows.Controls.Control]::BackgroundProperty, 'BrBoton')
+        $B.SetResourceReference([System.Windows.Controls.Control]::ForegroundProperty, 'BrTextoBoton')
+    } else {
+        $B.SetResourceReference([System.Windows.Controls.Control]::BackgroundProperty, 'BrBotonGris')
+        $B.SetResourceReference([System.Windows.Controls.Control]::ForegroundProperty, 'BrTextoBotonGris')
+    }
+}
+function Poner-SubMosaico {
+    param($B, [string]$Texto)
+    try {
+        $sb = $B.Tag.Sub
+        $sb.Text = $Texto
+        $sb.Visibility = $(if ($Texto) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed })
+        if ($Texto) { $B.ToolTip = ('{0}: {1}' -f $B.Tag.Nombre, $Texto) }
+    } catch { }
+}
+function Mosaico-NoDisponible {
+    param($B, [string]$Motivo)
+    $B.IsEnabled = $false
+    [System.Windows.Controls.ToolTipService]::SetShowOnDisabled($B, $true)
+    $B.ToolTip = $Motivo
+}
+function Texto-ApagadoPanel {
+    if ($Script:ApagadoHora -and $Script:ApagadoHora -gt (Get-Date)) { return $(if ($Script:ApagadoTipo -eq 'r') { 'reinicio a las {0:HH:mm}' } else { 'apagado a las {0:HH:mm}' }) -f $Script:ApagadoHora }
+    return 'sin programar'
+}
+function Poner-EstadoPanel {
+    $pr = $Script:PanelR
+    if (-not $pr) { return }
+    try {
+        $m = [Nativo.Recursos]::Memoria()
+        $pr.Estado.Text = ('RAM en uso {0:N0} %  ·  libre {1}' -f (100 * ([double]$m[0] - [double]$m[1]) / [math]::Max([double]1, [double]$m[0])), (Texto-Bytes ([double]$m[1])))
+    } catch { }
+}
+function Mostrar-ResPanel {
+    param([string]$Texto)
+    $pr = $Script:PanelR
+    if (-not $pr -or -not $Texto) { return }
+    $pr.Res.Text = $Texto
+    $pr.Res.Visibility = [System.Windows.Visibility]::Visible
+}
+# Despliega debajo de la fila del mosaico sus opciones (o las cierra si ya estaban a la vista)
+function Alternar-DetallePanel {
+    param($Mosaico, [scriptblock]$Armar)
+    $pr = $Script:PanelR
+    $abierto = $pr.Abierto
+    Cerrar-DetallePanel
+    if ($abierto -eq $Mosaico) { return }
+    $pr.DetSp.Children.Clear()
+    try { & $Armar } catch { }
+    $fila = [System.Windows.Media.VisualTreeHelper]::GetParent($Mosaico)
+    $i = $pr.Filas.Children.IndexOf($fila)
+    $pr.Filas.Children.Insert($i + 1, $pr.Det)
+    $pr.Abierto = $Mosaico
+    $Mosaico.Tag.Sub.FontWeight = [System.Windows.FontWeights]::SemiBold
+}
+function Cerrar-DetallePanel {
+    $pr = $Script:PanelR
+    if (-not $pr) { return }
+    if ($pr.Abierto) { try { $pr.Abierto.Tag.Sub.FontWeight = [System.Windows.FontWeights]::Normal } catch { } }
+    $pr.Abierto = $null
+    if ($pr.Filas.Children.Contains($pr.Det)) { $pr.Filas.Children.Remove($pr.Det) }
+}
+# Lista de opciones dentro del desplegable: la elegida lleva un tilde
+function Opciones-Panel {
+    param($Items, [scriptblock]$AlElegir)
+    $pr = $Script:PanelR
+    $estilo = $null; try { $estilo = $Script:Ventana.FindResource('BotonLista') } catch { }
+    foreach ($it in @($Items)) {
+        $b = [System.Windows.Controls.Button]::new()
+        if ($estilo) { $b.Style = $estilo }
+        $b.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Stretch
+        $b.Margin = [System.Windows.Thickness]::new(0, 0, 0, 1)
+        $c = [System.Windows.Controls.StackPanel]::new()
+        $c.Orientation = [System.Windows.Controls.Orientation]::Horizontal
+        $g = [System.Windows.Controls.TextBlock]::new()
+        $g.FontFamily = Fuente-Iconos
+        $g.FontSize = 12
+        $g.Width = 22
+        $g.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+        $g.Text = $(if ($it.Sel) { [string][char]0xE73E } else { '' })
+        $g.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrAcento')
+        $x = [System.Windows.Controls.TextBlock]::new()
+        $x.Text = [string]$it.T
+        $x.FontSize = 12.5
+        $x.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
+        $x.MaxWidth = 700
+        if ($it.Sel) { $x.FontWeight = [System.Windows.FontWeights]::SemiBold }
+        [void]$c.Children.Add($g); [void]$c.Children.Add($x)
+        $b.Content = $c
+        $b.ToolTip = [string]$it.T
+        $b.Tag = @{ D = $it.D; T = [string]$it.T; Acc = $AlElegir }
+        $b.Add_Click({ param($s, $e) try { & $s.Tag.Acc $s.Tag.D $s.Tag.T } catch { } })
+        [void]$pr.DetSp.Children.Add($b)
+    }
+}
+
 function Elegir-ResultadoPanel {
     $pr = $Script:PanelR
     $it = $pr.Lista.SelectedItem
@@ -15037,16 +17692,17 @@ function Elegir-ResultadoPanel {
 
 function Mostrar-Globo {
     param([string]$Titulo, [string]$Texto, [scriptblock]$AlClic)
+    if (-not (Globo-Permitido)) { return }
     try {
         Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-        if ($Script:Bandeja) { $Script:AccionGlobo = $null; $Script:Bandeja.ShowBalloonTip(8000, $Titulo, $Texto, [System.Windows.Forms.ToolTipIcon]::Info); return }
+        if ($Script:Bandeja) { $Script:AccionGlobo = $null; if (Globo-Permitido) { $Script:Bandeja.ShowBalloonTip(8000, $Titulo, $Texto, [System.Windows.Forms.ToolTipIcon]::Info) }; return }
         $ni = New-Object System.Windows.Forms.NotifyIcon
-        try { $ni.Icon = [System.Drawing.Icon]::new((Crear-IconoPropio), [System.Windows.Forms.SystemInformation]::SmallIconSize) } catch { $ni.Icon = [System.Drawing.SystemIcons]::Information }
+        try { $ni.Icon = [System.Drawing.Icon]::new((Ruta-IconoTema), [System.Windows.Forms.SystemInformation]::SmallIconSize) } catch { $ni.Icon = [System.Drawing.SystemIcons]::Information }
         $ni.Text = 'Chauri Tune'
         $ni.Visible = $true
         $Script:GloboTocado = $false
         if ($AlClic) { $ni.Add_BalloonTipClicked({ $Script:GloboTocado = $true }); $ni.Add_Click({ $Script:GloboTocado = $true }) }
-        $ni.ShowBalloonTip(15000, $Titulo, $Texto, [System.Windows.Forms.ToolTipIcon]::Info)
+        if (Globo-Permitido) { $ni.ShowBalloonTip(15000, $Titulo, $Texto, [System.Windows.Forms.ToolTipIcon]::Info) }
         $fin = (Get-Date).AddSeconds($(if ($AlClic) { 30 } else { 10 }))
         while ((Get-Date) -lt $fin -and -not $Script:GloboTocado) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 200 }
         $ni.Dispose()
@@ -15417,6 +18073,8 @@ function Iniciar-MonitorRecursos {
         param($d)
         $nucleos = [Environment]::ProcessorCount
         while ($d.Seguir) {
+            # Con la ventana minimizada o tapada no se consulta nada (se retoma al volver a verla)
+            if ($d.Pausa) { Start-Sleep -Milliseconds 500; continue }
             $r = @{}
             try {
                 $eng = @(Get-CimInstance -ClassName Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -ErrorAction Stop)
@@ -15483,6 +18141,11 @@ function Detener-MonitorRecursos {
 
 function Tick-MonitorRecursos {
     if ($Script:RecPausa) { return }
+    # Ventana minimizada, oculta en la bandeja o en otra pestaña: no se mide (ahorra procesador)
+    $oculto = $false
+    try { $oculto = (-not $Script:Ventana.IsVisible -or $Script:Ventana.WindowState -eq [System.Windows.WindowState]::Minimized -or [string]$Script:Ctl.Tabs.SelectedItem.Tag -ne 'Monitor') } catch { }
+    if ($Script:RecDatos) { $Script:RecDatos.Pausa = $oculto }
+    if ($oculto) { return }
     $c = $Script:Ctl
     $Script:RecTick++
     # Procesador y memoria: directo de Windows, al instante
@@ -15595,7 +18258,7 @@ function Vaciar-Memoria {
             default { ('Se liberaron {0} de memoria en espera. Memoria libre: {1}.' -f (Texto-Bytes ([math]::Max([double]0, $antes[4] - $despues[4]))), (Texto-Bytes $despues[2])) }
         }
         Registrar ('{0}: {1}' -f $nom, $txt) 'OK'
-        # Para el contador de Mi PC y el aviso al terminar de jugar (no existe en los modos sin ventana)
+        # Para el contador de Inicio y el aviso al terminar de jugar (no existe en los modos sin ventana)
         $libMB = $(if ($Comando -eq 2) { [math]::Max([double]0, $despues[1] - $antes[1]) } else { [math]::Max([double]0, $antes[4] - $despues[4]) }) / 1MB
         if ($Script:AutoJuego) { $Script:MemJuegoMB += $libMB }
         if (Get-Command Sumar-Estad -ErrorAction SilentlyContinue) { Sumar-Estad 'Mem' $libMB }
@@ -15692,7 +18355,7 @@ function Revisar-AccesoMemoria {
         if (Test-Path -LiteralPath $lnk) {
             $sh = New-Object -ComObject WScript.Shell
             $a = $sh.CreateShortcut($lnk)
-            if ([string]$a.IconLocation -notmatch 'liberar-memoria-3') { $a.IconLocation = ((Crear-IconoMemoria) + ',0'); $a.Save() }
+            if ([string]$a.IconLocation -notmatch 'liberar-memoria-4') { $a.IconLocation = ((Crear-IconoMemoria) + ',0'); $a.Save() }
         }
     } catch { }
 }
@@ -15983,12 +18646,291 @@ function Leer-LimiteBateria {
     $Script:Ctl.TxtBatLimite.Text = [string]$Script:BatLimite
 }
 
-# --- Modo partida: cerrar programas antes de jugar y volver a abrirlos ---
+# --- Modo partida: cerrar programas antes de jugar y preparar la PC mientras dura la partida ---
 $Script:PartidaMarcados = @()
 $Script:PartidaCerrados = @()
 # Programas que conviene ofrecer aunque no tengan ventana (corren en la bandeja)
-$Script:PartidaConocidos = @('chrome', 'msedge', 'firefox', 'brave', 'opera', 'vivaldi', 'onedrive', 'ms-teams', 'teams', 'spotify', 'epicgameslauncher', 'eadesktop', 'origin', 'upc', 'battle.net', 'goggalaxy', 'steam', 'discord', 'slack', 'zoom', 'dropbox', 'googledrivefs', 'adobe desktop service', 'creative cloud', 'icue', 'lghub', 'razer synapse service', 'whatsapp', 'telegram', 'obs64', 'msedgewebview2')
+$Script:PartidaConocidos = @('chrome', 'msedge', 'firefox', 'brave', 'opera', 'vivaldi', 'onedrive', 'ms-teams', 'teams', 'spotify', 'epicgameslauncher', 'eadesktop', 'origin', 'upc', 'battle.net', 'goggalaxy', 'steam', 'discord', 'slack', 'zoom', 'dropbox', 'googledrivefs', 'adobe desktop service', 'creative cloud', 'icue', 'lghub', 'razer synapse service', 'whatsapp', 'telegram', 'obs64', 'msedgewebview2', 'wallpaper32', 'wallpaper64', 'lively')
+# Programas sin ventana que no se ofrecen para cerrar: drivers de video, audio y periféricos, y partes de Windows.
+$Script:PartidaSistema = @('nv*', 'nvidia*', 'amd*', 'radeon*', 'atiedx*', 'igfx*', 'intel*', 'rtk*', 'realtek*', 'nahimic*', 'dolby*', 'waves*', 'maxxaudio*', 'synaptics*', 'syntp*', 'elan*', 'asus*', 'armourycrate*', 'lenovo*', 'dell*', 'hp*', 'msi*', 'securityhealth*', 'msmpeng', 'nissrv', 'smartscreen', 'widget*', 'phoneexperiencehost', 'crossdevice*', 'gamebar*', 'gameinput*', 'vbox*', 'vmware*', 'powershell*')
+# Nombre que se muestra de cada programa de la lista (el de su descripción, no el del proceso)
+$Script:PartidaNombres = @{}
+function Nombres-Partida {
+    param([string[]]$Lista)
+    @($Lista | Where-Object { $_ } | ForEach-Object {
+        $n = [string]$_
+        if (-not $Script:PartidaNombres.ContainsKey($n)) {
+            $Script:PartidaNombres[$n] = $n
+            try { $d = @(Get-Process -Name $n -ErrorAction SilentlyContinue)[0].MainModule.FileVersionInfo.FileDescription; if ($d) { $Script:PartidaNombres[$n] = [string]$d } } catch { }
+        }
+        $Script:PartidaNombres[$n]
+    })
+}
 $Script:PartidaNunca = @('explorer', 'dwm', 'powershell', 'pwsh', 'conhost', 'cmd', 'searchhost', 'startmenuexperiencehost', 'shellexperiencehost', 'textinputhost', 'applicationframehost', 'systemsettings', 'taskmgr', 'msedgewebview2', 'nvcontainer', 'nvidia share', 'audiodg', 'ctfmon', 'sihost', 'runtimebroker', 'securityhealthsystray', 'lsass', 'csrss', 'winlogon')
+
+# Anti-cheats: si alguno está corriendo, Chauri Tune no toca la prioridad ni la afinidad del juego (Vanguard, FACEIT,
+# Easy Anti-Cheat, BattlEye, GamersClub, EA AntiCheat / Javelin y Ricochet de Call of Duty).
+$Script:AntiCheats = @('vgc', 'vgtray', 'faceit*', 'easyanticheat*', 'eac_launcher', 'beservice*', 'battleye*', 'gamersclub*', 'gcac*', 'eaanticheat*', 'cod', 'cod2*', 'codhq', 'modernwarfare*', 'blackops*')
+function Hay-AntiCheat {
+    param([string]$Juego = '')
+    try {
+        if ($Juego -and @($Script:AntiCheats | Where-Object { $Juego -like $_ }).Count -gt 0) { return $Juego }
+        $p = @(Get-Process -Name $Script:AntiCheats -ErrorAction SilentlyContinue | Select-Object -First 1)
+        if ($p.Count -gt 0) { return [string]$p[0].ProcessName }
+    } catch { }
+    return $null
+}
+
+# Opciones de la sesión (pestaña Juegos > Modo partida). Se recuerdan en config.json.
+$Script:SesOpc = @{ Plan = $true; Hz = $true; Notif = $true; Mem = $true; Fondo = $false; Timer = $false }
+$Script:Sesion = $null
+$Script:RutaSesion = Join-Path $Script:Dir 'modo-partida-estado.json'
+$kNotifSesion = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications'
+
+# El estado se guarda antes de cada cambio (primero el valor de antes, después el cambio): si se corta la luz o
+# Chauri Tune se cierra en medio de una partida, al volver a abrirlo se restaura todo con este archivo.
+function Guardar-Sesion {
+    if (-not $Script:Sesion) { return }
+    try { Escribir-Atomico $Script:RutaSesion ($Script:Sesion | ConvertTo-Json -Depth 6) } catch { }
+}
+function Leer-Sesion {
+    try { if (Test-Path -LiteralPath $Script:RutaSesion) { return (Get-Content -LiteralPath $Script:RutaSesion -Raw -Encoding UTF8 | ConvertFrom-Json) } } catch { }
+    return $null
+}
+function Timer-GlobalActivo {
+    try { return ([int](Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\kernel' -Name GlobalTimerResolutionRequests -ErrorAction Stop).GlobalTimerResolutionRequests -eq 1) } catch { return $false }
+}
+# Procesos de fondo a los que se les puede bajar la prioridad: del usuario, fuera de Windows, sin juegos, anti-cheats,
+# audio, chat de voz, grabación ni el propio Chauri Tune.
+$Script:FondoNunca = @('discord*', 'obs*', 'streamlabs*', 'audiodg', 'voicemeeter*', 'nahimic*', 'rtkaud*', 'realtek*', 'maxxaudio*', 'sonicstudio*', 'dolby*', 'nvcontainer', 'nvidia*', 'amdrs*', 'radeon*', 'steam*', 'gameoverlayui', 'epicgameslauncher', 'eadesktop', 'riotclient*', 'battle.net', 'teamspeak*', 'ts3client*', 'mumble*', 'medal*', 'shadowplay*')
+function Procesos-Fondo {
+    $l = [System.Collections.ArrayList]::new()
+    $juegos = @(); try { $juegos = @(Lista-ExesJuegos) } catch { }
+    $sesionW = (Get-Process -Id $PID).SessionId
+    $fg = 0
+    try { Asegurar-Recursos; $fg = [Nativo.Recursos]::ProcesoAdelante() } catch { }
+    foreach ($p in @(Get-Process -ErrorAction SilentlyContinue)) {
+        try {
+            $n = ([string]$p.ProcessName).ToLower()
+            if ($p.Id -eq $PID -or $p.Id -eq $fg -or $p.SessionId -ne $sesionW) { continue }
+            if ($Script:PartidaNunca -contains $n -or $juegos -contains $n) { continue }
+            if (@($Script:AntiCheats + $Script:FondoNunca | Where-Object { $n -like $_ }).Count -gt 0) { continue }
+            $ruta = $p.Path
+            if (-not $ruta -or $ruta -like "$env:windir*") { continue }
+            if ($p.PriorityClass -ne [System.Diagnostics.ProcessPriorityClass]::Normal) { continue }
+            [void]$l.Add($p)
+        } catch { }
+    }
+    return @($l)
+}
+
+# Empieza la sesión de juego. Origen: 'manual' (Modo partida, antes de abrir el juego) o 'auto' (modo juego
+# automático, con el juego ya abierto: ahí no se cierran programas ni se cambian los Hz).
+function Iniciar-Sesion {
+    param([string]$Origen = 'manual', $Cerrados = @())
+    if ($Script:Sesion) {
+        # Ya hay una en curso: el modo partida manual se suma a la automática (sin duplicar nada).
+        if ($Origen -eq 'manual') {
+            $Script:Sesion.Origen = 'manual'
+            $Script:Sesion.Cerrados = @(@($Script:Sesion.Cerrados) + @($Cerrados))
+            Guardar-Sesion
+        }
+        return
+    }
+    $o = $Script:SesOpc
+    $manual = ($Origen -eq 'manual')
+    $quierePlan = $(if ($manual) { [bool]$o.Plan } else { ($Script:Ctl.ChkAutoPlan -and $Script:Ctl.ChkAutoPlan.IsChecked -eq $true) })
+    if ($Script:Simulacion) {
+        if ($quierePlan) { Registrar 'Partida: se activaría el plan de energía de alto rendimiento (o "Mejor rendimiento" en equipos con espera moderna).' 'SIM' }
+        if ($manual -and $o.Hz) { Registrar 'Partida: la pantalla pasaría a su frecuencia máxima si estaba más baja.' 'SIM' }
+        if ($o.Notif) { Registrar 'Partida: se silenciarían las notificaciones emergentes.' 'SIM' }
+        if ($o.Mem) { Registrar 'Partida: si queda poca memoria libre, se vaciaría una vez la memoria en espera.' 'SIM' }
+        if ($o.Fondo) { Registrar ('Partida: se bajaría la prioridad de {0} programas de fondo.' -f @(Procesos-Fondo).Count) 'SIM' }
+        if ($o.Timer -and -not $Script:EsWin10) { Registrar 'Partida: el temporizador de Windows pasaría a 0,5 ms mientras dure.' 'SIM' }
+        return
+    }
+    $s = [ordered]@{ Version = 1; Inicio = (Get-Date).ToString('s'); Origen = $Origen; Pid = $PID
+        Cerrados = @($Cerrados); Plan = $null; Modo = $null; Hz = $null; Notif = $null; Prioridades = @(); Timer = $false }
+    $Script:Sesion = $s
+    Guardar-Sesion
+    $hecho = [System.Collections.ArrayList]::new()
+    # 1) Energía: plan de juego, o el Modo de energía de Windows en equipos con espera moderna. En Ryzen X3D de dos
+    #    CCD no se toca nada: el driver de AMD necesita el plan Equilibrado tal cual.
+    if ($quierePlan -and -not $Script:Hw.CpuX3DDual) {
+        try {
+            $act = Guid-PlanActivo
+            if ((Es-S0) -and $act -and $act.ToLower() -eq $Script:GuidEquilibrado) {
+                $ov = Leer-OverlayEnergia
+                if ($ov -ne $Script:OverlayMejorRend) {
+                    $s.Modo = @{ Previo = $ov }; Guardar-Sesion
+                    & powercfg /overlaysetactive $Script:OverlayMejorRend
+                    [void]$hecho.Add('modo de energía "Mejor rendimiento"')
+                }
+            } else {
+                $pg = Plan-Gaming
+                if (Plan-EsAlto $act) { }   # ya usás un plan de alto rendimiento (por ejemplo el Máximo): se deja ese
+                elseif ($pg -and $act -and $act -ne $pg.G) {
+                    $s.Plan = @{ Previo = $act; Nuevo = $pg.G; Nom = $pg.N }; Guardar-Sesion
+                    & powercfg /setactive $pg.G
+                    [void]$hecho.Add(('plan "{0}"' -f $pg.N))
+                } elseif (-not $pg) { Registrar 'Partida: no hay un plan de alto rendimiento para activar (podés crear uno en Ajustes > Procesador y energía).' 'INFO' }
+            }
+        } catch { Registrar ('Partida: no se pudo cambiar la energía ({0}).' -f $_.Exception.Message) 'AVISO' }
+    }
+    # 2) Hz al máximo: solo en el modo partida manual, antes de abrir el juego (con el juego en pantalla completa
+    #    exclusiva, cambiar la frecuencia puede dejar la pantalla en negro o cerrarlo).
+    if ($manual -and $o.Hz) {
+        try {
+            $pa = @(Leer-Pantallas)[0]
+            if ($pa -and @($pa.Lista).Count -gt 0) {
+                $max = [int](@($pa.Lista) | Measure-Object -Maximum).Maximum
+                if ([int]$pa.Hz -lt $max) {
+                    $s.Hz = @{ Disp = $pa.Disp; Nom = $pa.Nom; Previo = [int]$pa.Hz; Nuevo = $max }; Guardar-Sesion
+                    if (Cambiar-HzPantalla $pa.Disp $max $pa.Nom) { [void]$hecho.Add(('pantalla a {0} Hz' -f $max)) } else { $s.Hz = $null; Guardar-Sesion }
+                }
+            }
+        } catch { }
+    }
+    # 3) Notificaciones: si el modo presentación ya las silenció, no se tocan.
+    if ($o.Notif -and -not (Estado-ModoPresentacion)) {
+        try {
+            $prev = $null
+            try { $prev = (Get-ItemProperty -Path $kNotifSesion -Name ToastEnabled -ErrorAction Stop).ToastEnabled } catch { }
+            if ($null -eq $prev -or [int]$prev -ne 0) {
+                $s.Notif = @{ Existia = ($null -ne $prev); Valor = $(if ($null -ne $prev) { [int]$prev } else { 1 }) }; Guardar-Sesion
+                if (-not (Test-Path $kNotifSesion)) { New-Item -Path $kNotifSesion -Force | Out-Null }
+                Set-ItemProperty -Path $kNotifSesion -Name ToastEnabled -Value 0 -Type DWord -ErrorAction Stop
+                [void]$hecho.Add('sin notificaciones')
+            }
+        } catch { }
+    }
+    # 4) Memoria en espera: una sola vez y solo si queda poca disponible (nunca los conjuntos de trabajo).
+    if ($o.Mem) {
+        try {
+            Asegurar-Recursos
+            $m = [Nativo.Recursos]::Memoria()
+            if ([double]$m[0] -gt 0 -and ([double]$m[1] / [double]$m[0]) -lt 0.2) { Vaciar-Memoria 4; [void]$hecho.Add('memoria en espera vaciada') }
+        } catch { }
+    }
+    # 5) Prioridad de los programas de fondo (opcional): se anotan todos antes de bajarlos.
+    if ($o.Fondo) {
+        try {
+            $lista = @(Procesos-Fondo)
+            $s.Prioridades = @(foreach ($p in $lista) { $ini = 0; try { $ini = $p.StartTime.ToFileTimeUtc() } catch { }; @{ Id = $p.Id; N = [string]$p.ProcessName; Inicio = [string]$ini } })
+            Guardar-Sesion
+            $n = 0
+            foreach ($p in $lista) { try { $p.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal; $n++ } catch { } }
+            if ($n) { [void]$hecho.Add(((Cant $n '1 programa de fondo con prioridad baja' '{0} programas de fondo con prioridad baja') -f $n)) }
+        } catch { }
+    }
+    # 6) Temporizador de 0,5 ms solo mientras dura la partida (Windows 11, con el temporizador global activado).
+    if ($o.Timer -and -not $Script:EsWin10) {
+        if (Timer-GlobalActivo) {
+            try { Asegurar-Recursos; $r = [Nativo.Recursos]::TimerFino($true); $s.Timer = $true; Guardar-Sesion; [void]$hecho.Add(('temporizador en {0:N1} ms' -f ($r / 10000.0))) } catch { }
+        } else { Registrar 'Partida: el temporizador de 0,5 ms necesita el ajuste "Temporizador de alta resolución global" (Ajustes > Rendimiento, pide reiniciar). Sin él solo le serviría a Chauri Tune.' 'INFO' }
+    }
+    Guardar-Sesion
+    Actualizar-UiSesion
+    $txt = $(if ($hecho.Count) { $hecho -join ', ' } else { 'no hacía falta cambiar nada' })
+    Registrar ('Partida en marcha: {0}. Al terminar se vuelve todo a como estaba.' -f $txt) 'OK'
+    return $txt
+}
+
+# Vuelve todo a como estaba. Con -Estado restaura una sesión que quedó a medias (corte de luz, reinicio o cierre
+# inesperado): en ese caso no se reabren programas y lo que ya no aplica (el temporizador, procesos que ya no
+# existen) se saltea.
+function Terminar-Sesion {
+    param($Estado = $null, [switch]$SinReabrir)
+    $s = $(if ($Estado) { $Estado } else { $Script:Sesion })
+    if (-not $s) { return }
+    $vuelto = [System.Collections.ArrayList]::new()
+    if ($s.Plan -and $s.Plan.Previo) {
+        try {
+            # Solo si sigue puesto el que activó la partida: si lo cambiaste vos mientras tanto, se respeta.
+            if ((Guid-PlanActivo) -eq [string]$s.Plan.Nuevo) {
+                & powercfg /setactive ([string]$s.Plan.Previo)
+                if ($LASTEXITCODE -ne 0) { & powercfg /setactive $Script:GuidEquilibrado }
+                [void]$vuelto.Add('plan de energía')
+            }
+        } catch { }
+    }
+    if ($s.Modo -and $s.Modo.Previo) {
+        try { if ((Leer-OverlayEnergia) -eq $Script:OverlayMejorRend) { & powercfg /overlaysetactive ([string]$s.Modo.Previo); [void]$vuelto.Add('modo de energía') } } catch { }
+    }
+    if ($s.Hz -and $s.Hz.Previo) {
+        try {
+            $pa = @(Leer-Pantallas | Where-Object { [string]$_.Disp -eq [string]$s.Hz.Disp })[0]
+            if ($pa -and [int]$pa.Hz -eq [int]$s.Hz.Nuevo) { if (Cambiar-HzPantalla $pa.Disp ([int]$s.Hz.Previo) $pa.Nom) { [void]$vuelto.Add(('pantalla a {0} Hz' -f [int]$s.Hz.Previo)) } }
+        } catch { }
+    }
+    if ($s.Notif) {
+        try {
+            if (Estado-ModoPresentacion) {
+                # El modo presentación se prendió durante la partida y guardó "silenciadas" como estado previo: se le
+                # pasa el valor real de antes, así al apagarlo vuelven las notificaciones como estaban.
+                $pr = Get-Content -LiteralPath $Script:RutaPresentacion -Raw -Encoding UTF8 | ConvertFrom-Json
+                $toast = $(if ($s.Notif.Existia) { [int]$s.Notif.Valor } else { $null })
+                Escribir-Atomico $Script:RutaPresentacion (@{ Iconos = $pr.Iconos; Toast = $toast } | ConvertTo-Json)
+            } elseif ($s.Notif.Existia) { Set-ItemProperty -Path $kNotifSesion -Name ToastEnabled -Value ([int]$s.Notif.Valor) -Type DWord -ErrorAction Stop }
+            else { Remove-ItemProperty -Path $kNotifSesion -Name ToastEnabled -ErrorAction SilentlyContinue }
+            [void]$vuelto.Add('notificaciones')
+        } catch { }
+    }
+    $nPri = 0
+    foreach ($x in @($s.Prioridades)) {
+        try {
+            $p = Get-Process -Id ([int]$x.Id) -ErrorAction Stop
+            $ini = 0; try { $ini = $p.StartTime.ToFileTimeUtc() } catch { }
+            # Mismo proceso (no otro que tomó su número después de un reinicio) y todavía con la prioridad que le puso la partida
+            if ([string]$ini -eq [string]$x.Inicio -and $p.PriorityClass -eq [System.Diagnostics.ProcessPriorityClass]::BelowNormal) { $p.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::Normal; $nPri++ }
+        } catch { }
+    }
+    if ($nPri) { [void]$vuelto.Add(((Cant $nPri 'prioridad de 1 programa' 'prioridad de {0} programas') -f $nPri)) }
+    if ($s.Timer -and -not $Estado) { try { [void][Nativo.Recursos]::TimerFino($false); [void]$vuelto.Add('temporizador') } catch { } }
+    $cerr = @($s.Cerrados | Where-Object { $_ })
+    try { Remove-Item -LiteralPath $Script:RutaSesion -Force -ErrorAction SilentlyContinue } catch { }
+    $Script:Sesion = $null
+    $n = 0
+    if ($cerr.Count -and -not $SinReabrir) {
+        foreach ($c in $cerr) {
+            try {
+                if (-not $c.Ruta -or -not (Test-Path -LiteralPath ([string]$c.Ruta))) { continue }
+                if (Get-Process -ErrorAction SilentlyContinue | Where-Object { ([string]$_.ProcessName).ToLower() -eq [string]$c.N }) { continue }
+                # Se abre a través del Explorador para que no herede los permisos de administrador de Chauri Tune
+                Start-Process -FilePath (Join-Path $env:windir 'explorer.exe') -ArgumentList ('"{0}"' -f [string]$c.Ruta); $n++
+            } catch { }
+        }
+    }
+    if ($n) { [void]$vuelto.Add(((Cant $n '1 programa reabierto' '{0} programas reabiertos') -f $n)) }
+    if ($cerr.Count -and $SinReabrir) { Registrar ('Durante la partida se habían cerrado: {0}. Abrilos cuando quieras.' -f (@($cerr | ForEach-Object { [string]$_.N }) -join ', ')) 'INFO' }
+    try { Actualizar-UiSesion } catch { }
+    $txt = $(if ($vuelto.Count) { $vuelto -join ', ' } else { 'no había nada para volver' })
+    Registrar ('Partida terminada: volvió todo a como estaba ({0}).' -f $txt) 'OK'
+    return $txt
+}
+
+# Al abrir Chauri Tune (y en el modo rescate): si quedó una partida a medias, se restaura.
+function Recuperar-Sesion {
+    if ($Script:Sesion) { return $false }
+    $s = Leer-Sesion
+    if (-not $s) { return $false }
+    # Si la sesión es de otra copia de Chauri Tune que sigue abierta, es suya.
+    try { if ([int]$s.Pid -ne $PID) { $p = Get-Process -Id ([int]$s.Pid) -ErrorAction Stop; if (@('powershell', 'pwsh') -contains ([string]$p.ProcessName).ToLower() -and $p.StartTime -lt [datetime]$s.Inicio) { return $false } } } catch { }
+    Registrar ('Quedó una partida sin terminar (empezó el {0:dd/MM} a las {0:HH:mm}): se vuelve todo a como estaba.' -f ([datetime]$s.Inicio)) 'AVISO'
+    $Script:NoInstantanea = $true   # lo que se leyó al abrir era el estado de la partida, no el de siempre
+    # El plan de energía que se leyó en paralelo al abrir era el de la partida: se descarta para volver a leerlo.
+    try { if ($Script:Previos -and $Script:Previos.ContainsKey('Energia')) { [void](Leer-Previo 'Energia' -EsperaMs 1) } } catch { }
+    [void](Terminar-Sesion -Estado $s -SinReabrir)
+    return $true
+}
+
+# Botones, mosaico del panel y casillas según haya o no una partida en curso.
+function Actualizar-UiSesion {
+    try { $Script:Ctl.BtnPartidaVolver.IsEnabled = [bool]$Script:Sesion } catch { }
+    try { $Script:Ctl.BtnPartidaIniciar.Content = $(if ($Script:Sesion) { 'Cerrar los marcados (partida en curso)' } else { 'Empezar la partida' }) } catch { }
+    # El recuadro de Inicio muestra el plan de energía activo: se actualiza al empezar o terminar la partida.
+    try { if ($Script:ResumenEstado -and $Script:Ctl.TxtEstadoMiPc) { $pl = @(Leer-PlanesEnergia | Where-Object { $_.Activo })[0]; if ($pl) { $Script:ResumenEstado.Plan = [string]$pl.Nom; Poner-EstadoMiPc } } } catch { }
+}
 
 function Armar-ListaPartida {
     $panel = $Script:Ctl.PanelPartida
@@ -15997,17 +18939,23 @@ function Armar-ListaPartida {
     try { $exesJuegos = @(Lista-ExesJuegos) } catch { }
     $vistos = @{}
     $miSesion = (Get-Process -Id $PID).SessionId
-    foreach ($p in @(Get-Process -ErrorAction SilentlyContinue | Sort-Object ProcessName)) {
+    # Primero los que tienen ventana; después los que corren en segundo plano o junto al reloj (sin ventana), salvo
+    # drivers, anti-cheats y partes de Windows, que no conviene cerrar.
+    $procs = @(Get-Process -ErrorAction SilentlyContinue | Sort-Object @{ E = { ([string]$_.MainWindowTitle).Length -eq 0 } }, ProcessName)
+    foreach ($p in $procs) {
         $n = ([string]$p.ProcessName).ToLower()
-        if ($vistos.ContainsKey($n) -or $p.SessionId -ne $miSesion -or $Script:PartidaNunca -contains $n -or $exesJuegos -contains $n) { continue }
+        if ($vistos.ContainsKey($n) -or $p.SessionId -ne $miSesion -or $p.Id -eq $PID -or $Script:PartidaNunca -contains $n -or $exesJuegos -contains $n) { continue }
         $conVentana = ([string]$p.MainWindowTitle).Length -gt 0
-        if (-not $conVentana -and $Script:PartidaConocidos -notcontains $n) { continue }
+        if (-not $conVentana -and $Script:PartidaConocidos -notcontains $n -and @($Script:AntiCheats + $Script:PartidaSistema | Where-Object { $n -like $_ }).Count -gt 0) { continue }
         $ruta = $null
         try { $ruta = $p.Path } catch { }
         if (-not $ruta -or $ruta -like "$env:windir*") { continue }
+        if (-not $conVentana -and $Script:PartidaConocidos -notcontains $n -and $ruta -like '*\WindowsApps\Microsoft*') { continue }
         $vistos[$n] = $true
         $nom = $n
         try { $d = $p.MainModule.FileVersionInfo.FileDescription; if ($d) { $nom = $d } } catch { }
+        $Script:PartidaNombres[$n] = [string]$nom
+        if (-not $conVentana) { $nom = ('{0} (en segundo plano)' -f $nom) }
         $cb = [System.Windows.Controls.CheckBox]::new()
         $cb.Content = Fila-ConIcono (Icono-DeComando $ruta 0xE737 18) $nom
         $cb.VerticalContentAlignment = [System.Windows.VerticalAlignment]::Center
@@ -16025,53 +18973,52 @@ function Armar-ListaPartida {
     }
 }
 
+
 function Iniciar-ModoPartida {
     param([string[]]$Lista, [switch]$Confirmado)   # desde la bandeja: la lista guardada y ya confirmada
     $marcados = $(if ($Lista) { @($Lista) } else { @($Script:Ctl.PanelPartida.Children | Where-Object { $_ -is [System.Windows.Controls.CheckBox] -and $_.IsChecked } | ForEach-Object { [string]$_.Tag }) })
-    if ($marcados.Count -eq 0) { Aviso 'Marcá al menos un programa para cerrar.'; return }
-    if ($Script:Simulacion) { Registrar ('Modo partida: se cerrarían {0} (modo simulación: no se cierra nada).' -f ($marcados -join ', ')) 'SIM'; return }
-    if (-not $Confirmado -and -not (Confirmar ("Se van a cerrar: {0}.`n`nGuardá lo que tengas abierto en esos programas antes de seguir. ¿Continuar?" -f ($marcados -join ', ')))) { return }
+    $marcados = @($marcados | Where-Object { $_ })
+    if ($Script:Simulacion) {
+        if ($marcados.Count) { Registrar ('Modo partida: se cerrarían {0} (modo simulación: no se cierra nada).' -f ($marcados -join ', ')) 'SIM' }
+        [void](Iniciar-Sesion 'manual')
+        return
+    }
+    if ($marcados.Count -and -not $Confirmado -and -not (Confirmar ("Se van a cerrar: {0}.`n`nGuardá lo que tengas abierto en esos programas antes de seguir. ¿Continuar?" -f ((Nombres-Partida $marcados) -join ', ')))) { return }
     $cerrados = [System.Collections.ArrayList]::new()
-    $vistos = @{}
-    foreach ($p in @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $marcados -contains ([string]$_.ProcessName).ToLower() })) {
-        $n = ([string]$p.ProcessName).ToLower()
-        $ruta = $null
-        try { $ruta = $p.Path } catch { }
-        if ($ruta -and -not $vistos.ContainsKey($n)) { $vistos[$n] = $true; [void]$cerrados.Add(@{ N = $n; Ruta = $ruta; Ventana = (([string]$p.MainWindowTitle).Length -gt 0) }) }
-        try { if (([string]$p.MainWindowTitle).Length -gt 0) { [void]$p.CloseMainWindow() } } catch { }
+    if ($marcados.Count) {
+        $vistos = @{}
+        foreach ($p in @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $marcados -contains ([string]$_.ProcessName).ToLower() })) {
+            $n = ([string]$p.ProcessName).ToLower()
+            $ruta = $null
+            try { $ruta = $p.Path } catch { }
+            if ($ruta -and -not $vistos.ContainsKey($n)) { $vistos[$n] = $true; [void]$cerrados.Add(@{ N = $n; Ruta = $ruta }) }
+            try { if (([string]$p.MainWindowTitle).Length -gt 0) { [void]$p.CloseMainWindow() } } catch { }
+        }
+        # Los que no se cerraron solos en 5 segundos (o no tienen ventana) se terminan
+        $fin = (Get-Date).AddSeconds(5)
+        while ((Get-Date) -lt $fin -and @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $marcados -contains ([string]$_.ProcessName).ToLower() -and ([string]$_.MainWindowTitle).Length -gt 0 }).Count -gt 0) { Start-Sleep -Milliseconds 300; Actualizar-UI }
+        Asegurar-Recursos
+        $antes = [Nativo.Recursos]::Memoria()
+        # Solo se terminan los que corren sin ventana: si uno con ventana sigue abierto, puede estar preguntando si guardar.
+        $abiertos = @()
+        foreach ($p in @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $marcados -contains ([string]$_.ProcessName).ToLower() })) {
+            if (([string]$p.MainWindowTitle).Length -gt 0) { $abiertos += [string]$p.ProcessName; continue }
+            try { $p.Kill() } catch { }
+        }
+        if ($abiertos.Count) { Registrar ('Modo partida: no se cerraron {0} porque siguen con una ventana abierta (quizás preguntan si querés guardar). Cerralos vos.' -f ((Nombres-Partida @($abiertos | ForEach-Object { $_.ToLower() } | Select-Object -Unique)) -join ', ')) 'AVISO' }
+        Start-Sleep -Milliseconds 800
+        $despues = [Nativo.Recursos]::Memoria()
+        Registrar ((Cant $cerrados.Count 'Modo partida: se cerró 1 programa y se liberaron {1} de memoria.' 'Modo partida: se cerraron {0} programas y se liberaron {1} de memoria.') -f $cerrados.Count, (Texto-Bytes ([math]::Max([double]0, [double]$despues[1] - [double]$antes[1])))) 'OK'
     }
-    # Los que no se cerraron solos en 5 segundos (o no tienen ventana) se terminan
-    $fin = (Get-Date).AddSeconds(5)
-    while ((Get-Date) -lt $fin -and @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $marcados -contains ([string]$_.ProcessName).ToLower() -and ([string]$_.MainWindowTitle).Length -gt 0 }).Count -gt 0) { Start-Sleep -Milliseconds 300; Actualizar-UI }
-    Asegurar-Recursos
-    $antes = [Nativo.Recursos]::Memoria()
-    # Solo se terminan los que corren sin ventana: si uno con ventana sigue abierto, puede estar preguntando si guardar.
-    $abiertos = @()
-    foreach ($p in @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $marcados -contains ([string]$_.ProcessName).ToLower() })) {
-        if (([string]$p.MainWindowTitle).Length -gt 0) { $abiertos += [string]$p.ProcessName; continue }
-        try { $p.Kill() } catch { }
-    }
-    if ($abiertos.Count) { Registrar ('Modo partida: no se cerraron {0} porque siguen con una ventana abierta (quizás preguntan si querés guardar). Cerralos vos.' -f (@($abiertos | Select-Object -Unique) -join ', ')) 'AVISO' }
-    Start-Sleep -Milliseconds 800
-    $despues = [Nativo.Recursos]::Memoria()
     $Script:PartidaCerrados = @($cerrados)
-    try { $Script:Ctl.BtnPartidaVolver.IsEnabled = ($cerrados.Count -gt 0) } catch { }
-    Registrar ('Modo partida: se cerraron {0} programas y se liberaron {1} de memoria. Cuando termines, tocá "Volver a abrir lo que cerré".' -f $cerrados.Count, (Texto-Bytes ([math]::Max([double]0, [double]$despues[1] - [double]$antes[1])))) 'OK'
+    [void](Iniciar-Sesion 'manual' @($cerrados))
     try { Armar-ListaPartida } catch { }
 }
 
 function Volver-ModoPartida {
-    if ($Script:PartidaCerrados.Count -eq 0) { return }
-    $n = 0
-    foreach ($c in $Script:PartidaCerrados) {
-        if (-not (Test-Path -LiteralPath $c.Ruta)) { continue }
-        if (Get-Process -ErrorAction SilentlyContinue | Where-Object { ([string]$_.ProcessName).ToLower() -eq $c.N }) { continue }
-        # Se abre a través del Explorador para que no herede los permisos de administrador de Chauri Tune
-        try { Start-Process -FilePath (Join-Path $env:windir 'explorer.exe') -ArgumentList ('"{0}"' -f $c.Ruta); $n++ } catch { }
-    }
+    if (-not $Script:Sesion) { Actualizar-UiSesion; return }
+    [void](Terminar-Sesion)
     $Script:PartidaCerrados = @()
-    try { $Script:Ctl.BtnPartidaVolver.IsEnabled = $false } catch { }
-    Registrar ('Modo partida: se volvieron a abrir {0} programas.' -f $n) 'OK'
 }
 
 # --- Salida de audio (parlantes, auriculares, monitor) ---
@@ -16090,7 +19037,7 @@ function Cambiar-SalidaAudio {
     if ($Script:Simulacion) { Registrar ('Salida de audio: se cambiaría a "{0}" (modo simulación: no se cambia).' -f $Nombre) 'SIM'; return $false }
     try {
         Asegurar-Recursos
-        if ([Nativo.Audio]::Elegir($Id)) { Registrar ('Salida de audio: ahora suena por "{0}".' -f $Nombre) 'OK'; return $true }
+        if ([Nativo.Audio]::Elegir($Id)) { Registrar ('Salida de audio: ahora suena por "{0}".' -f $Nombre) 'OK'; Soltar-AudioPropio 0; return $true }
     } catch { }
     Registrar ('Salida de audio: Windows no dejó cambiar a "{0}" (puede que se haya desconectado).' -f $Nombre) 'ERROR'
     return $false
@@ -16105,6 +19052,111 @@ function Siguiente-SalidaAudio {
     if (Cambiar-SalidaAudio $sig.Id $sig.Nom) { return $sig }
     return $null
 }
+# --- Entrada de audio (micrófono): igual que la salida ---
+function Leer-EntradasAudio {
+    try {
+        Asegurar-Recursos
+        return @([Nativo.Audio]::Listar(1) | ForEach-Object {
+            $p = $_ -split '\|'
+            if ($p.Count -ge 3) { @{ Id = $p[0]; Nom = $p[1]; Activa = ($p[2] -eq '1') } }
+        })
+    } catch { return @() }
+}
+# Los programas abiertos que tenían su propio parlante o micrófono elegido en Windows ("Volumen de la aplicación y
+# preferencias de dispositivo") pasan a seguir al que elegiste, sin reiniciarlos. Lo que un programa elige adentro de su
+# propia configuración (Discord, OBS, un juego) no se puede cambiar desde afuera: eso se cambia en el programa.
+# Deja en $Script:AudioPropioTxt una frase para mostrar (vacía si no había ninguno).
+function Soltar-AudioPropio {
+    param([int]$Flujo)
+    $Script:AudioPropioTxt = ''
+    try {
+        $r = [Nativo.AudioApps]::Propios($Flujo, $true)
+        if ($null -eq $r) { return }
+        $l = @($r | Where-Object { $_ })
+        if ($l.Count -gt 0) {
+            $nom = ($l | Select-Object -First 4) -join ', '
+            $Script:AudioPropioTxt = (Cant $l.Count ' También se pasó {1}, que tenía su propio dispositivo elegido en Windows.' ' También se pasaron {1}, que tenían su propio dispositivo elegido en Windows.') -f $l.Count, $nom
+            Registrar ('Audio: {0} seguía con su propio dispositivo elegido en Windows; ahora sigue al predeterminado.' -f $nom) 'OK'
+        }
+    } catch { }
+}
+function Cambiar-EntradaAudio {
+    param([string]$Id, [string]$Nombre)
+    if ($Script:Simulacion) { Registrar ('Micrófono: se cambiaría a "{0}" (modo simulación: no se cambia).' -f $Nombre) 'SIM'; return $false }
+    try {
+        Asegurar-Recursos
+        if ([Nativo.Audio]::Elegir($Id)) { Registrar ('Micrófono: ahora se usa "{0}".' -f $Nombre) 'OK'; Soltar-AudioPropio 1; return $true }
+    } catch { }
+    Registrar ('Micrófono: Windows no dejó cambiar a "{0}" (puede que se haya desconectado).' -f $Nombre) 'ERROR'
+    return $false
+}
+function Siguiente-EntradaAudio {
+    $l = @(Leer-EntradasAudio)
+    if ($l.Count -lt 2) { return $null }
+    $i = -1
+    for ($k = 0; $k -lt $l.Count; $k++) { if ($l[$k].Activa) { $i = $k; break } }
+    $sig = $l[($i + 1) % $l.Count]
+    if (Cambiar-EntradaAudio $sig.Id $sig.Nom) { return $sig }
+    return $null
+}
+
+function Leer-VolumenProgramas {
+    $l = [System.Collections.ArrayList]::new()
+    try { Asegurar-Recursos } catch { return @() }
+    foreach ($x in @([Nativo.Audio]::Sesiones())) {
+        $p = $x -split '\|'
+        if ($p.Count -lt 3) { continue }
+        $pid0 = [uint32]$p[0]; $nom = [string]$p[1]
+        if ($pid0 -eq 0 -or $nom -like '@*AudioSrv*') { $nom = 'Sonidos del sistema' }
+        elseif (-not $nom -or $nom.StartsWith('@')) {
+            try {
+                $pr = Get-Process -Id $pid0 -ErrorAction Stop
+                $nom = $(if ($pr.Description) { [string]$pr.Description } else { [string]$pr.ProcessName })
+            } catch { continue }
+        }
+        [void]$l.Add(@{ Pid = $pid0; Nom = $nom; Vol = [int]$p[2] })
+    }
+    return @($l | Sort-Object { $_.Nom })
+}
+
+function Fila-Volumen {
+    param([string]$Nombre, [int]$Valor, [scriptblock]$AlCambiar, $Tag)
+    $g = [System.Windows.Controls.Grid]::new()
+    $g.Margin = [System.Windows.Thickness]::new(2, 2, 0, 2)
+    foreach ($w in 118, -1, 40) {
+        $cd = [System.Windows.Controls.ColumnDefinition]::new()
+        $cd.Width = $(if ($w -lt 0) { [System.Windows.GridLength]::new(1, [System.Windows.GridUnitType]::Star) } else { [System.Windows.GridLength]::new($w) })
+        $g.ColumnDefinitions.Add($cd)
+    }
+    $n = [System.Windows.Controls.TextBlock]::new()
+    $n.Text = $Nombre; $n.FontSize = 12; $n.ToolTip = $Nombre
+    $n.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
+    $n.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+    $n.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
+    $sl = [System.Windows.Controls.Slider]::new()
+    $sl.Minimum = 0; $sl.Maximum = 100; $sl.Value = [math]::Max(0, $Valor)
+    $sl.IsMoveToPointEnabled = $true
+    $sl.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+    $sl.Margin = [System.Windows.Thickness]::new(6, 0, 6, 0)
+    [System.Windows.Controls.Grid]::SetColumn($sl, 1)
+    $v = [System.Windows.Controls.TextBlock]::new()
+    $v.Text = ('{0} %' -f [int]$sl.Value); $v.FontSize = 12
+    $v.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Right
+    $v.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+    $v.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+    [System.Windows.Controls.Grid]::SetColumn($v, 2)
+    $sl.Tag = @{ Etq = $v; Accion = $AlCambiar; Dato = $Tag }
+    $sl.Add_ValueChanged({
+        param($s, $e)
+        $x = $s.Tag
+        $x.Etq.Text = ('{0} %' -f [int]$s.Value)
+        if ($Script:Simulacion) { return }
+        try { & $x.Accion $x.Dato ([int]$s.Value) } catch { }
+    })
+    [void]$g.Children.Add($n); [void]$g.Children.Add($sl); [void]$g.Children.Add($v)
+    return $g
+}
+
 function Poblar-MenuAudio {
     param($Menu)
     $Menu.DropDownItems.Clear()
@@ -16245,7 +19297,7 @@ Seguí este orden y evitás la mayoría de los problemas:
 1. Windows Update: instalá todas las actualizaciones y reiniciá (repetí hasta que no queden). Mirá también "Opciones avanzadas > Actualizaciones opcionales" para drivers.
 2. Drivers del fabricante: chipset de la placa, video (NVIDIA / AMD / Intel), audio, red y Wi-Fi. Descargalos de la web de tu marca (pestaña "Guías y drivers" tiene los accesos).
 3. BIOS / UEFI: activá XMP / EXPO para la RAM, Resizable BAR y, si lo necesitás, la virtualización. Cada una tiene su guía acá abajo. Cambiá de a una cosa por vez.
-4. Esta herramienta, pestaña "Mi PC": elegí tu perfil (Gaming, Producción o Trabajo). Revisá lo que se marcó en "Ajustes".
+4. Esta herramienta, pestaña "Inicio": tocá "Empezar" y respondé las preguntas (o elegí un perfil en "Ajustes").
 5. Con el modo simulación activado, tocá "Aplicar" y leé el registro para ver qué pasaría. Cuando estés conforme, desactivá la simulación, aplicá de verdad y reiniciá.
 6. Pestaña "Instalar": elegí un pack de programas (básico, gaming, producción o trabajo) o marcá los tuyos.
 7. Pestaña "Configuración": activá características que necesites (WSL, Hyper-V, .NET 3.5) y corré "Optimizar unidades".
@@ -16294,7 +19346,7 @@ Qué conviene según tu disco:
 - Mezcla de discos: Windows y los juegos que más cargan en el más rápido; videos, fotos y copias de seguridad en el HDD.
 - Archivo de paginación: dejalo administrado por el sistema, preferentemente en el SSD.
 
-El perfil que elijas en la pestaña Mi PC detecta el tipo de disco de Windows y marca solo los ajustes que le corresponden.
+El perfil que elijas en la pestaña Ajustes detecta el tipo de disco de Windows y marca solo los ajustes que le corresponden.
 '@ },
     @{ T = 'Dentro del juego: qué ajustes cuestan más FPS'; Hw = ''; Texto = @'
 Si necesitás más FPS, bajá en este orden (de mayor a menor impacto):
@@ -16422,7 +19474,7 @@ LÍMITES DE POTENCIA (PL1 / PL2 en Intel, PPT en AMD)
 Muchas placas vienen con los límites "ilimitados". En procesadores que calientan mucho o en placas madre de gama de entrada (pocas fases, sin disipador en la alimentación), eso hace que el procesador o la propia placa se frenen por temperatura, y el resultado es peor que con los límites oficiales. Valores de referencia: los que publica Intel o AMD para tu procesador (por ejemplo 125 W en un i5 o i7 "K"). En juegos casi no se pierde nada, porque rara vez se llega a esos consumos.
 
 RANURA DE LA PLACA DE VIDEO
-Dejá la velocidad de la ranura PCIe en Auto. La pestaña Mi PC muestra a qué velocidad y con cuántas líneas está conectada tu placa de video. Sin programas, también se ve en el Panel de control de NVIDIA > Información del sistema > "Bus".
+Dejá la velocidad de la ranura PCIe en Auto. La pestaña Inicio muestra a qué velocidad y con cuántas líneas está conectada tu placa de video. Sin programas, también se ve en el Panel de control de NVIDIA > Información del sistema > "Bus".
 
 ErP
 Corta la energía de los USB y las luces cuando la PC está apagada. Activalo solo si te molesta que queden encendidos. Con ErP activo no se puede prender la PC con el teclado, el mouse o por red.
@@ -16499,7 +19551,7 @@ Pasos:
 1. Entrá a la BIOS (guía anterior).
 2. Buscá una opción llamada XMP (Intel), EXPO (AMD con RAM DDR5) o DOCP / A-XMP (AMD / ASUS). Suele estar en la pantalla principal o en "Ai Tweaker", "OC", "Extreme Tweaker" o "Memory".
 3. Elegí "Profile 1" (o activá "Enabled") y guardá con F10.
-4. Reiniciá. La pestaña "Mi PC" te mostrará la velocidad real de la RAM.
+4. Reiniciá. La pestaña "Inicio" te mostrará la velocidad real de la RAM.
 
 Verificación: Administrador de tareas > Rendimiento > Memoria (velocidad), o CPU-Z > pestaña Memory.
 
@@ -16520,7 +19572,7 @@ Pasos en la BIOS:
 Verificación: NVIDIA Panel de control > Información del sistema > "Resizable BAR: Sí". AMD Adrenalin > Rendimiento > Smart Access Memory: Activado. O con GPU-Z: "Resizable BAR: Enabled".
 '@ },
     @{ T = 'Virtualización (VT-x / SVM) para WSL, Hyper-V, Sandbox y emuladores'; Hw = ''; Texto = @'
-Si la pestaña "Mi PC" te avisó que está desactivada, hay que activarla en la BIOS:
+Si la pestaña "Inicio" te avisó que está desactivada, hay que activarla en la BIOS:
 
 - Intel: "Intel Virtualization Technology" (VT-x). A veces dentro de "Advanced > CPU Configuration".
 - AMD: "SVM Mode" (Secure Virtual Machine). Suele estar en "Advanced > CPU Configuration" o en "OC > Advanced CPU".
@@ -16553,7 +19605,7 @@ En la BIOS:
 - Hyper-Threading: Enabled (desactivarlo solo en casos muy específicos de juegos competitivos).
 - C-States y SpeedStep: dejalos activados (bajan consumo y temperatura sin afectar el rendimiento).
 - Límites de potencia (PL1 / PL2): muchas placas vienen con límites "sin restricciones" (MCE / "Enhanced Turbo") que suben temperatura y consumo. Para estabilidad, elegí el perfil "Intel Default Settings" (o "Intel Default Power Limits").
-- Generaciones 13 y 14 (Core i5/i7/i9 13xxx y 14xxx de escritorio): actualizá la BIOS a una versión con el microcódigo 0x12F o posterior (Intel lo publicó en mayo de 2025, después del 0x12B de 2024, contra la inestabilidad por voltaje "Vmin Shift") y elegí el perfil "Intel Default Settings". Intel extendió 2 años la garantía de los modelos afectados. La pestaña Mi PC muestra tu microcódigo.
+- Generaciones 13 y 14 (Core i5/i7/i9 13xxx y 14xxx de escritorio): actualizá la BIOS a una versión con el microcódigo 0x12F o posterior (Intel lo publicó en mayo de 2025, después del 0x12B de 2024, contra la inestabilidad por voltaje "Vmin Shift") y elegí el perfil "Intel Default Settings". Intel extendió 2 años la garantía de los modelos afectados. La pestaña Inicio muestra tu microcódigo.
 - Procesadores híbridos (núcleos P y E): dejá que Windows 11 los administre (Thread Director). No desactives los núcleos E salvo que un juego viejo dé problemas.
 - Undervolt: en muchos modelos está bloqueado. Si podés, hacelo con cuidado y probando estabilidad (OCCT / Prime95).
 
@@ -16650,7 +19702,7 @@ Cuándo conviene:
 Si todo funciona bien y no necesitás nada de eso, no hace falta.
 
 Cómo, con cuidado:
-1. Identificá tu modelo exacto (pestaña "Mi PC": placa base y versión de BIOS actual).
+1. Identificá tu modelo exacto (pestaña "Inicio": placa base y versión de BIOS actual).
 2. Descargá la BIOS solo desde la web oficial del fabricante, para ese modelo. Leé las notas de cada versión.
 3. Usá la herramienta de la propia BIOS (EZ Flash, M-Flash, Q-Flash, etc.) con un pendrive en FAT32. Es más seguro que hacerlo desde Windows.
 4. Notebook: con la batería cargada y el cargador conectado. PC: idealmente con UPS. No apagues ni reinicies durante el proceso.
@@ -16710,6 +19762,14 @@ if ($DeshacerTodo) {
         # Ya no hay "última optimización" que deshacer.
         try { Remove-Item -LiteralPath (Join-Path $Script:Dir 'ultima-optimizacion.json') -Force -ErrorAction SilentlyContinue } catch { }
     }
+    # Si quedó una partida a medias (corte de luz o cierre inesperado), se vuelve todo a como estaba.
+    try {
+        if (Test-Path -LiteralPath $Script:RutaSesion) {
+            if (-not ('Nativo.Recursos' -as [type])) { Cargar-CodigoNativo }
+            if (Recuperar-Sesion) { Write-Host 'Modo partida: quedó una partida sin terminar y se volvió todo a como estaba.' -ForegroundColor Green }
+        }
+    } catch { }
+    try { Restaurar-PlanVigia } catch { }
     # Si quedó prendido el modo presentación (escritorio sin íconos y sin notificaciones), se apaga también.
     try {
         if (Estado-ModoPresentacion) {
@@ -16891,7 +19951,7 @@ $estilosAvanzados = @'
     <Setter.Value>
       <ControlTemplate TargetType="ComboBoxItem">
         <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
-          <ContentPresenter VerticalAlignment="Center"/>
+          <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
         </Border>
         <ControlTemplate.Triggers>
           <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrSel}"/></Trigger>
@@ -16921,9 +19981,9 @@ $estilosAvanzados = @'
           </ToggleButton>
           <DockPanel IsHitTestVisible="False" Margin="{TemplateBinding Padding}">
             <TextBlock DockPanel.Dock="Right" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Text="&#xE70D;" VerticalAlignment="Center" Margin="8,0,0,0"/>
-            <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" VerticalAlignment="Center"/>
+            <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
           </DockPanel>
-          <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
+          <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
             <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="5" Padding="3" Margin="0,3,0,0" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
               <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained"/>
@@ -17189,6 +20249,7 @@ $estilosAvanzados = @'
             </Thumb>
             <Button x:Name="BtnPlegarLateral" DockPanel.Dock="Top" Style="{DynamicResource BotonLista}" HorizontalAlignment="Left" Margin="2,0,0,4" Padding="12,6,12,6" FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE700;"/>
             <StackPanel x:Name="PieLateral" DockPanel.Dock="Bottom" Margin="4,8,0,2">
+              <Button x:Name="BtnConfigLateral" Style="{DynamicResource BotonLista}" HorizontalAlignment="Stretch"/>
               <Button x:Name="BtnComunidadLateral" Style="{DynamicResource BotonLista}" Visibility="Collapsed" HorizontalAlignment="Stretch"/>
               <Button x:Name="BtnApoyoLateral" Style="{DynamicResource BotonLista}" Visibility="Collapsed" HorizontalAlignment="Stretch"/>
               <TextBlock x:Name="TxtVersionLateral" FontSize="11" Foreground="{DynamicResource BrTextoSuave}" Margin="10,4,0,0"/>
@@ -17207,12 +20268,12 @@ $estilosAvanzados = @'
 </Style>
 <Style TargetType="TabItem">
   <Setter Property="Foreground" Value="{DynamicResource BrTexto}"/>
-  <Setter Property="Padding" Value="12,8"/>
+  <Setter Property="Padding" Value="12,7"/>
   <Setter Property="Template">
     <Setter.Value>
       <ControlTemplate TargetType="TabItem">
         <StackPanel Margin="0,0,0,2">
-          <TextBlock x:Name="Grupo" Text="{TemplateBinding Uid}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}" Margin="12,14,0,6"/>
+          <TextBlock x:Name="Grupo" Text="{TemplateBinding Uid}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}" Margin="12,11,0,4"/>
           <Grid Cursor="Hand">
             <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
               <ContentPresenter ContentSource="Header" HorizontalAlignment="Left" VerticalAlignment="Center"/>
@@ -17288,6 +20349,8 @@ $xaml = @'
     <SolidColorBrush x:Key="BrHeaderAcento" Color="#8FB8FF"/>
     <SolidColorBrush x:Key="BrHeaderBoton" Color="#34496A"/>
     <SolidColorBrush x:Key="BrSel" Color="#CCE4F7"/>
+    <SolidColorBrush x:Key="BrBoton" Color="#0067C0"/>
+    <SolidColorBrush x:Key="BrTextoBoton" Color="#FFFFFF"/>
 
     <!--ESTILOS-->
     <Style TargetType="ProgressBar">
@@ -17317,8 +20380,8 @@ $xaml = @'
     </Style>
 
     <Style x:Key="Boton" TargetType="Button">
-      <Setter Property="Background" Value="#0067C0"/>
-      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Background" Value="{DynamicResource BrBoton}"/>
+      <Setter Property="Foreground" Value="{DynamicResource BrTextoBoton}"/>
       <Setter Property="Padding" Value="14,7"/>
       <Setter Property="Margin" Value="0,0,8,0"/>
       <Setter Property="Cursor" Value="Hand"/>
@@ -17406,7 +20469,6 @@ $xaml = @'
       <DockPanel>
         <!-- Si la ventana es angosta, los botones pasan a una segunda fila en vez de cortarse -->
         <WrapPanel x:Name="PanelBotonesHeader" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-          <Button x:Name="BtnBuscarTodo" Style="{StaticResource BotonHeader}" Margin="0,0,10,0" ToolTip="Buscar en todo Chauri Tune: pestañas, secciones, ajustes, programas y herramientas (Ctrl + K)">Buscar   Ctrl+K</Button>
           <Button x:Name="BtnModo" Style="{StaticResource BotonHeader}" Margin="0,0,10,0" Visibility="Collapsed">Modo</Button>
           <Border Background="{DynamicResource BrHeaderBoton}" CornerRadius="7" Padding="3" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="Simple: solo lo esencial. Avanzado: todas las secciones y opciones (Ctrl + M).">
             <StackPanel Orientation="Horizontal">
@@ -17421,10 +20483,30 @@ $xaml = @'
           <Button x:Name="BtnCerrarVentana" Style="{StaticResource BotonHeader}" Margin="10,0,0,0" Padding="10,6" Uid="sinicono" ToolTip="Cerrar Chauri Tune" Visibility="Collapsed"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Text="&#xE8BB;"/></Button>
         </WrapPanel>
         <Image x:Name="ImgLogo" DockPanel.Dock="Left" Width="40" Height="40" Margin="0,0,12,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
-        <StackPanel VerticalAlignment="Center">
+        <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
           <TextBlock FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource BrHeaderTexto}">Chauri <Run FontWeight="Normal" Foreground="{DynamicResource BrHeaderAcento}">Tune</Run></TextBlock>
           <TextBlock x:Name="TxtSistema" Foreground="{DynamicResource BrHeaderSub}" FontSize="12" Margin="0,2,0,0"/>
         </StackPanel>
+        <!-- Buscador general: barra grande al centro del encabezado -->
+        <Button x:Name="BtnBuscarTodo" Uid="sinicono" Cursor="Hand" MinWidth="220" MaxWidth="600" Margin="24,0,24,0" VerticalAlignment="Center" ToolTip="Buscar en todo Chauri Tune: pestañas, secciones, ajustes, programas y herramientas (Ctrl + K)">
+          <Button.Template>
+            <ControlTemplate TargetType="Button">
+              <Border x:Name="Bd" Background="{DynamicResource BrHeaderBoton}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="10" Padding="14,0,8,0" Height="42">
+                <DockPanel VerticalAlignment="Center">
+                  <Border DockPanel.Dock="Right" Background="{DynamicResource BrHeader}" CornerRadius="5" Padding="8,3" VerticalAlignment="Center">
+                    <TextBlock Text="Ctrl + K" FontSize="11.5" Foreground="{DynamicResource BrHeaderSub}"/>
+                  </Border>
+                  <TextBlock DockPanel.Dock="Left" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE721;" FontSize="16" Foreground="{DynamicResource BrHeaderSub}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                  <TextBlock Text="Buscar en todo Chauri Tune: ajustes, programas, herramientas..." FontSize="14" Foreground="{DynamicResource BrHeaderSub}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrHeaderAcento}"/></Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrHeaderAcento}"/></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Button.Template>
+        </Button>
       </DockPanel>
     </Border>
 
@@ -17438,10 +20520,10 @@ $xaml = @'
 
     <TabControl Grid.Row="2" Grid.ColumnSpan="3" x:Name="Tabs" Margin="12,10,12,6" FontSize="14">
 
-      <TabItem Header="Mi PC" Tag="Mi PC">
+      <TabItem Header="Inicio" Tag="Mi PC">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="18,14,18,18">
-            <TextBlock x:Name="TxtIntro" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource BrTextoSuave}">Herramienta para dejar Windows 10 y 11 optimizado justo después de formatear.</TextBlock>
+            <TextBlock x:Name="TxtIntro" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource BrTextoSuave}">Optimizá tu PC al máximo en pocos clics y tené a mano las herramientas de todos los días.</TextBlock>
             <TextBlock x:Name="TxtPaso1" Visibility="Collapsed">1. Optimizá respondiendo unas preguntas (recomendado)</TextBlock>
             <Border x:Name="BrdAsistente" Background="{DynamicResource BrSel}" BorderBrush="{DynamicResource BrAcento}" BorderThickness="1" CornerRadius="10" Padding="20,18" Margin="0,0,0,14">
               <DockPanel>
@@ -17476,22 +20558,6 @@ $xaml = @'
                 </StackPanel>
               </DockPanel>
             </Border>
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">O elegí un perfil a mano</TextBlock>
-            <TextBlock TextWrapping="Wrap" Margin="0,2,0,8" Foreground="{DynamicResource BrTextoSuave}">Marca automáticamente los ajustes ideales para tu hardware y tu uso. No se aplica nada hasta que vos lo confirmes en la pestaña Ajustes.</TextBlock>
-            <WrapPanel>
-              <Button x:Name="BtnPerfilGaming" Style="{StaticResource Boton}">Gaming</Button>
-              <Button x:Name="BtnPerfilProd" Style="{StaticResource Boton}">Producción y desarrollo</Button>
-              <Button x:Name="BtnPerfilTrabajo" Style="{StaticResource Boton}">Trabajo y oficina</Button>
-              <Button x:Name="BtnPerfilBasico" Style="{StaticResource BotonGris}">Solo lo básico y seguro</Button>
-            </WrapPanel>
-            <StackPanel x:Name="PanelMiPcAvanzado">
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,18,0,0">Tu guía personalizada</TextBlock>
-            <TextBlock TextWrapping="Wrap" Margin="0,2,0,8" Foreground="{DynamicResource BrTextoSuave}">Genera una guía paso a paso (BIOS, drivers, Windows, panel de la placa de video y juegos) armada con tu hardware, que podés guardar como archivo de texto.</TextBlock>
-            <WrapPanel>
-              <Button x:Name="BtnIrGuia" Style="{StaticResource Boton}">Ver mi guía personalizada</Button>
-              <Button x:Name="BtnActualizarTodo" Style="{StaticResource BotonGris}">Actualizar todo (Windows, drivers y programas)</Button>
-            </WrapPanel>
-            </StackPanel>
             <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,18,0,0">Antes y después</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,2,0,8" Foreground="{DynamicResource BrTextoSuave}">Medí tu PC antes de optimizar y después, y compará: arranque, procesos, memoria, programas al inicio y FPS. Con el resultado se arma una imagen para compartir.</TextBlock>
             <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="6" Padding="12,10">
@@ -17504,10 +20570,6 @@ $xaml = @'
                 </WrapPanel>
               </StackPanel>
             </Border>
-            <StackPanel x:Name="PanelOrdenSugerido">
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,18,0,0">Orden sugerido</TextBlock>
-            <TextBlock TextWrapping="Wrap" Margin="0,2,0,0" Foreground="{DynamicResource BrTextoSuave}">Windows Update, drivers, BIOS (XMP, Resizable BAR), esta herramienta, programas. Está detallado paso a paso en la pestaña "Guías y drivers".</TextBlock>
-            </StackPanel>
             <StackPanel x:Name="PanelMiPc"/>
           </StackPanel>
         </ScrollViewer>
@@ -17537,7 +20599,7 @@ $xaml = @'
           <DockPanel Margin="0,0,0,4">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
               <Button x:Name="BtnAplicar" Style="{StaticResource Boton}">Aplicar seleccionados</Button>
-              <Button x:Name="BtnDeshacer" Style="{StaticResource BotonRojo}" Margin="0">Deshacer seleccionados</Button>
+              <Button x:Name="BtnDeshacer" Style="{StaticResource BotonGris}" Margin="0">Deshacer seleccionados</Button>
             </StackPanel>
             <WrapPanel VerticalAlignment="Center">
               <TextBlock VerticalAlignment="Center" Margin="0,0,8,6" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Marcar perfil:</TextBlock>
@@ -17575,7 +20637,7 @@ $xaml = @'
               <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
               <StackPanel>
                 <StackPanel Margin="0,0,0,6">
-                  <TextBlock x:Name="TxtContador" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,0,0,8"/>
+                  <TextBlock x:Name="TxtContador" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource BrTexto}" Margin="0,0,0,8"/>
                   <Button x:Name="BtnMarcarRec" Style="{StaticResource Boton}" Margin="0,0,0,10" HorizontalAlignment="Stretch" ToolTip="Marca los ajustes con la etiqueta verde &quot;Recomendado&quot; para tu equipo que todavía no están en efecto. Los &quot;Recomendado si...&quot; elegilos vos.">Marcar recomendados para mi PC</Button>
                   <CheckBox x:Name="ChkSoloPerf" Margin="0,0,0,6" ToolTip="Muestra solo los ajustes que afectan el rendimiento o los FPS">Solo rendimiento</CheckBox>
                   <CheckBox x:Name="ChkSoloRec" Margin="0,0,0,8" ToolTip="Oculta los opcionales, los que son solución a un problema y los no recomendados">Solo recomendados</CheckBox>
@@ -17601,7 +20663,7 @@ $xaml = @'
         <DockPanel Margin="14">
           <StackPanel DockPanel.Dock="Top">
             <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Cambios aplicados por Chauri Tune</TextBlock>
-            <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Todo lo que la herramienta cambió y tiene guardado para deshacer, del más reciente al más viejo. Podés deshacer cada ajuste por separado. Los cambios de versiones anteriores a la 5.7 aparecen sin fecha.</TextBlock>
+            <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Todo lo que la herramienta cambió y tiene guardado para deshacer, del más reciente al más viejo. Podés deshacer cada ajuste por separado.</TextBlock>
             <WrapPanel Margin="0,0,0,6">
               <Button x:Name="BtnHistActualizar" Style="{StaticResource BotonGris}">Actualizar lista</Button>
               <Button x:Name="BtnHistDeshacerSel" Style="{StaticResource Boton}" IsEnabled="False" ToolTip="Deshace todos los cambios que tildaste en la lista">Deshacer seleccionados</Button>
@@ -17634,7 +20696,7 @@ $xaml = @'
               </ScrollViewer>
             </Border>
             <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-              <StackPanel x:Name="PanelHist" Margin="0,0,8,0"/>
+              <StackPanel Margin="0,0,8,0"><TextBlock x:Name="TxtHistDeshechos" Visibility="Collapsed" TextWrapping="Wrap" FontSize="12.5" Margin="0,0,0,10" Foreground="{DynamicResource BrTextoSuave}"/><StackPanel x:Name="PanelHist"/></StackPanel>
             </ScrollViewer>
           </Grid>
         </DockPanel>
@@ -17646,7 +20708,7 @@ $xaml = @'
           <StackPanel Margin="0,0,0,6">
             <WrapPanel>
               <Button x:Name="BtnInstalar" Style="{StaticResource Boton}">Instalar seleccionados</Button>
-              <Button x:Name="BtnDesinstalar" Style="{StaticResource BotonRojo}">Desinstalar seleccionados</Button>
+              <Button x:Name="BtnDesinstalar" Style="{StaticResource BotonRojo}" Visibility="Collapsed">Desinstalar seleccionados</Button>
               <Button x:Name="BtnActualizar" Style="{StaticResource BotonGris}">Actualizar todos los programas</Button>
               <Button x:Name="BtnLimpiarInst" Style="{StaticResource BotonGris}">Limpiar selección</Button>
             </WrapPanel>
@@ -17780,7 +20842,7 @@ $xaml = @'
         </Grid>
       </TabItem>
 
-      <TabItem Header="Inicio" Tag="Inicio">
+      <TabItem Header="Arranque" Tag="Inicio">
         <Grid Margin="12">
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <WrapPanel Margin="0,0,0,6">
@@ -17792,7 +20854,8 @@ $xaml = @'
             <RadioButton x:Name="RbInicioDesact" GroupName="FiltroInicio" VerticalAlignment="Center" Margin="0,0,14,0">Deshabilitados</RadioButton>
             <TextBox x:Name="TxtBuscarInicio" Width="180" VerticalAlignment="Center" VerticalContentAlignment="Center" Padding="6,3" ToolTip="Buscar por nombre o por ruta"/>
           </WrapPanel>
-          <TextBlock Grid.Row="1" Foreground="{DynamicResource BrTextoSuave}" FontSize="12" Margin="0,0,0,8" TextWrapping="Wrap">Programas que arrancan con Windows. Marcado = arranca con Windows. Desmarcá lo que no necesites para que el equipo inicie más rápido y use menos memoria, y tocá "Aplicar". No se desinstala nada y podés volver a marcarlo cuando quieras. Es la misma lista que el Administrador de tareas.</TextBlock>
+          <StackPanel Grid.Row="1"><TextBlock Foreground="{DynamicResource BrTextoSuave}" FontSize="12" Margin="0,0,0,8" TextWrapping="Wrap">Programas que arrancan con Windows. Marcado = arranca con Windows. Desmarcá lo que no necesites para que el equipo inicie más rápido y use menos memoria, y tocá "Aplicar". No se desinstala nada y podés volver a marcarlo cuando quieras. Es la misma lista que el Administrador de tareas.</TextBlock>
+            <TextBlock x:Name="TxtArranque" Visibility="Collapsed" FontSize="12.5" FontWeight="SemiBold" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="{DynamicResource BrTexto}"/></StackPanel>
           <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="PanelInicio"/></ScrollViewer>
           <Expander Grid.Row="3" Header="Arranques ocultos: servicios y tareas que instalan los programas" Margin="0,10,0,0" FontWeight="SemiBold">
             <StackPanel Margin="12,6,12,10">
@@ -17831,7 +20894,7 @@ $xaml = @'
               <Grid.ColumnDefinitions><ColumnDefinition Width="4*"/><ColumnDefinition Width="120"/><ColumnDefinition Width="170"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions>
               <TextBlock FontWeight="Bold" Foreground="{DynamicResource BrAcento}">Servicio</TextBlock>
               <TextBlock Grid.Column="1" x:Name="HdrSvcEstado" FontWeight="Bold" Cursor="Hand" Background="Transparent" Foreground="{DynamicResource BrAcento}">Estado</TextBlock>
-              <TextBlock Grid.Column="2" x:Name="HdrSvcInicio" FontWeight="Bold" Cursor="Hand" Background="Transparent" Foreground="{DynamicResource BrAcento}">Inicio</TextBlock>
+              <TextBlock Grid.Column="2" x:Name="HdrSvcInicio" FontWeight="Bold" Cursor="Hand" Background="Transparent" Foreground="{DynamicResource BrAcento}">Tipo de inicio</TextBlock>
               <TextBlock Grid.Column="3" FontWeight="Bold" Foreground="{DynamicResource BrAcento}">Nombre interno</TextBlock>
               <TextBlock Grid.Column="4" x:Name="HdrSvcNota" FontWeight="Bold" Cursor="Hand" Background="Transparent" Foreground="{DynamicResource BrAcento}">Nota</TextBlock>
             </Grid>
@@ -17857,7 +20920,7 @@ $xaml = @'
             <WrapPanel x:Name="PanelMisJuegos" Margin="0,4,0,8"/>
             <TextBox x:Name="TxtJuegosRecom" IsReadOnly="True" Height="260" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="10" FontSize="12.5"/>
             <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,18,0,0">Modo juego automático</TextBlock>
-            <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Cuando abrís uno de tus juegos, activa solo el plan de energía de alto rendimiento (el de Chauri Tune si lo creaste) y, al cerrarlo, vuelve al plan que tenías. Funciona mientras Chauri Tune esté abierto (podés minimizarlo). En Ryzen X3D de dos CCD no cambia el plan, porque AMD necesita Equilibrado.</TextBlock>
+            <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Cuando abrís uno de tus juegos, prepara la PC como el Modo partida: activa el plan de energía de alto rendimiento (el de Chauri Tune si lo creaste) y lo que marcaste más abajo, sin cerrar programas ni cambiar los Hz con el juego abierto. Al cerrarlo, vuelve todo a como estaba. Funciona mientras Chauri Tune esté abierto (podés minimizarlo). En Ryzen X3D de dos CCD no cambia el plan, porque AMD necesita Equilibrado. Nunca toca la prioridad ni la afinidad de juegos con anti-cheat.</TextBlock>
             <CheckBox x:Name="ChkAuto" Margin="0,2,0,6">Activar el modo juego automático</CheckBox>
             <CheckBox x:Name="ChkAutoPrioridad" Margin="0,2,0,6">También subir la prioridad del juego a "Alta" (opcional: puede quitarle recursos a Discord o a la música de fondo)</CheckBox>
             <CheckBox x:Name="ChkAutoPlan" IsChecked="True" Margin="0,2,0,6">Activar el plan de energía de alto rendimiento mientras juego (si ya usás siempre uno de alto rendimiento, no cambia nada)</CheckBox>
@@ -17873,13 +20936,21 @@ $xaml = @'
             <TextBlock x:Name="TxtVigia" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource BrTextoSuave}"/>
             <Separator Margin="0,18,0,12"/>
             <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Modo partida</TextBlock>
-            <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Antes de jugar, cierra con un botón los programas que elijas (navegador, launchers que no usás para ese juego, OneDrive, Teams...) para liberar memoria y procesador, y después los vuelve a abrir. Los que tienen ventana se cierran como si tocaras la X (el navegador recupera sus pestañas y, si algo pregunta si guardar, queda abierto para que respondas); los que corren en segundo plano se terminan. Guardá lo que tengas abierto antes. Lo que marcás queda recordado para la próxima.</TextBlock>
+            <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Antes de jugar, prepara la PC con un botón (o desde el panel rápido) y al terminar vuelve todo a como estaba. Cierra los programas que elijas (navegador, launchers que no usás para ese juego, OneDrive, Teams, fondos animados...) y después los vuelve a abrir: los que tienen ventana se cierran como si tocaras la X (el navegador recupera sus pestañas y, si algo pregunta si guardar, queda abierto para que respondas); los que corren en segundo plano se terminan. Guardá lo que tengas abierto antes. Si se corta la luz o se reinicia la PC en medio de una partida, al volver a abrir Chauri Tune se restaura todo. Lo que marcás queda recordado para la próxima.</TextBlock>
             <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
               <WrapPanel x:Name="PanelPartida"/>
             </Border>
+            <TextBlock FontWeight="SemiBold" Margin="0,4,0,4">Además, mientras dura la partida:</TextBlock>
+            <CheckBox x:Name="ChkSesPlan" IsChecked="True" Margin="0,2,0,6">Plan de energía de alto rendimiento, si no usás ya uno (si tenés activo el Máximo u otro de alto rendimiento, se deja ese; con espera moderna, el modo "Mejor rendimiento" de Windows; en Ryzen X3D de dos CCD no se cambia)</CheckBox>
+            <CheckBox x:Name="ChkSesHz" IsChecked="True" Margin="0,2,0,6">Pantalla a su frecuencia máxima (Hz), si estaba más baja (solo acá, antes de abrir el juego)</CheckBox>
+            <CheckBox x:Name="ChkSesNotif" IsChecked="True" Margin="0,2,0,6">Sin notificaciones emergentes (si el modo presentación ya las silenció, no se tocan)</CheckBox>
+            <CheckBox x:Name="ChkSesMem" IsChecked="True" Margin="0,2,0,6">Vaciar una vez la memoria en espera, solo si queda poca libre (nunca la que usan los programas)</CheckBox>
+            <CheckBox x:Name="ChkSesFondo" Margin="0,2,0,6">Bajar la prioridad de los programas de fondo (opcional: ayuda solo si algo de fondo usa el procesador; nunca toca juegos, anti-cheats, audio, Discord ni OBS)</CheckBox>
+            <CheckBox x:Name="ChkSesTimer" Margin="0,2,0,6">Temporizador de Windows en 0,5 ms solo durante la partida (opcional, Windows 11: necesita el ajuste "Temporizador de alta resolución global")</CheckBox>
+            <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,8" Foreground="{DynamicResource BrTextoSuave}">El modo juego automático usa las mismas casillas (menos cerrar programas y los Hz) cuando abrís uno de tus juegos. La indexación de Windows no se pausa: Windows ya la frena sola mientras usás la PC.</TextBlock>
             <WrapPanel Margin="0,0,0,16">
-              <Button x:Name="BtnPartidaIniciar" Style="{StaticResource Boton}">Cerrar los marcados y jugar</Button>
-              <Button x:Name="BtnPartidaVolver" Style="{StaticResource BotonGris}" IsEnabled="False">Volver a abrir lo que cerré</Button>
+              <Button x:Name="BtnPartidaIniciar" Style="{StaticResource Boton}">Empezar la partida</Button>
+              <Button x:Name="BtnPartidaVolver" Style="{StaticResource BotonGris}" IsEnabled="False">Terminar la partida (volver todo como estaba)</Button>
               <Button x:Name="BtnPartidaLista" Style="{StaticResource BotonGris}">Actualizar lista de programas abiertos</Button>
             </WrapPanel>
             <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Optimizar un juego en particular</TextBlock>
@@ -17984,7 +21055,7 @@ $xaml = @'
         </ScrollViewer>
       </TabItem>
 
-      <TabItem Header="Monitor" Tag="Monitor">
+      <TabItem Header="Monitor de recursos" Tag="Monitor">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="14">
             <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Monitor de recursos en vivo</TextBlock>
@@ -18031,12 +21102,23 @@ $xaml = @'
                 </StackPanel>
               </Border>
             </UniformGrid>
+            <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,10,10">
+              <StackPanel>
+                <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BrTexto}">Limpieza rápida</TextBlock>
+                <TextBlock TextWrapping="Wrap" Margin="0,3,0,10" Foreground="{DynamicResource BrTextoSuave}">Liberá la memoria RAM que Windows guarda de más y borrá los archivos temporales con un clic. Los temporales de los últimos 2 días y los que están en uso se dejan, así no se rompe nada.</TextBlock>
+                <WrapPanel>
+                  <Button x:Name="BtnRapRam" Style="{StaticResource Boton}" Margin="0,0,8,6" ToolTip="Libera la memoria en espera que Windows guarda de más.">Liberar RAM</Button>
+                  <Button x:Name="BtnRapTemp" Style="{StaticResource Boton}" Margin="0,0,12,6" ToolTip="Borra los archivos temporales de Windows y de tu usuario.">Borrar temporales</Button>
+                  <TextBlock x:Name="TxtRapida" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,6" Foreground="{DynamicResource BrOk}"> </TextBlock>
+                </WrapPanel>
+              </StackPanel>
+            </Border>
             <WrapPanel Margin="0,0,0,6">
               <Button x:Name="BtnMonPausa" Style="{StaticResource BotonGris}">Pausar</Button>
               <TextBlock x:Name="TxtMonEstado" VerticalAlignment="Center" Margin="10,0,0,6" Foreground="{DynamicResource BrTextoSuave}"> </TextBlock>
             </WrapPanel>
 
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,16,0,0">Memoria en detalle (como RAMMap)</TextBlock>
+            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,16,0,0">Memoria en detalle</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">La memoria "en espera" es caché: datos de programas que ya cerraste o de archivos que leíste, guardados por si los volvés a necesitar. Windows la entrega al instante cuando un programa pide memoria, así que vaciarla no hace la PC más rápida (al contrario: lo próximo que abras tarda un poco más). Sirve en un caso puntual: algunos juegos dan tirones cuando la memoria libre se agota y la caché está llena. Si te pasa eso, usá "Vaciar memoria en espera" o la limpieza automática de abajo.</TextBlock>
             <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
               <StackPanel>
@@ -18058,7 +21140,7 @@ $xaml = @'
               </StackPanel>
             </Border>
             <WrapPanel Margin="0,0,0,6">
-              <Button x:Name="BtnMemEspera" Style="{StaticResource Boton}" ToolTip="Libera la caché de memoria en espera (Empty Standby List de RAMMap). Es la que sirve si un juego da tirones con la memoria libre agotada.">Vaciar memoria en espera</Button>
+              <Button x:Name="BtnMemEspera" Style="{StaticResource Boton}" ToolTip="Libera la caché de memoria en espera (la lista de memoria en espera). Es la que sirve si un juego da tirones con la memoria libre agotada.">Vaciar memoria en espera</Button>
               <Button x:Name="BtnMemEsperaBaja" Style="{StaticResource BotonGris}" ToolTip="Libera solo la caché menos importante (prioridad baja): lo que Windows menos probablemente vuelva a usar. Es la opción más suave.">Vaciar en espera de prioridad baja</Button>
               <Button x:Name="BtnMemConjuntos" Style="{StaticResource BotonGris}" ToolTip="Saca de la RAM la memoria de todos los programas abiertos (Empty Working Sets). Los números bajan, pero los programas la vuelven a pedir apenas los usás y se sienten más lentos un rato. Casi nunca conviene.">Vaciar conjuntos de trabajo</Button>
               <Button x:Name="BtnMemModificada" Style="{StaticResource BotonGris}" ToolTip="Escribe en el disco la memoria modificada que todavía no se guardó (Empty Modified Page List) y la pasa a en espera.">Escribir memoria modificada</Button>
@@ -18159,13 +21241,14 @@ $xaml = @'
             <Button x:Name="BtnBrilloDetectar" Style="{StaticResource BotonGris}" HorizontalAlignment="Left">Detectar monitores</Button>
             <StackPanel x:Name="PanelBrillo" Margin="0,6,0,16"/>
             <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Salida de audio (parlantes, auriculares, monitor)</TextBlock>
-            <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Elegí por dónde suena todo con un clic: juegos, música y llamadas. También está en el ícono junto al reloj (clic: panel rápido; clic derecho: Salida de audio).</TextBlock>
+            <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Elegí por dónde suena todo con un clic: juegos, música y llamadas. También está en el panel rápido junto al reloj (mosaico Sonido).</TextBlock>
             <Button x:Name="BtnAudioActualizar" Style="{StaticResource BotonGris}" HorizontalAlignment="Left">Actualizar la lista</Button>
             <WrapPanel x:Name="PanelAudio" Margin="0,8,0,16"/>
             <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Limpiar archivos temporales</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Borra lo que los programas y Windows dejan en las carpetas temporales (%TEMP% de tu usuario y C:\Windows\Temp). Los archivos que algún programa esté usando se dejan. Por defecto solo borra los de más de 2 días, que nunca están en uso por un instalador o una actualización.</TextBlock>
             <CheckBox x:Name="ChkTempUsuario" IsChecked="True" Margin="0,2,0,6">%TEMP% de tu usuario (la del usuario con la sesión abierta y la del administrador, si son distintos)</CheckBox>
             <CheckBox x:Name="ChkTempWindows" IsChecked="True" Margin="0,2,0,6">TEMP de Windows (C:\Windows\Temp)</CheckBox>
+            <CheckBox x:Name="ChkTempNavegadores" IsChecked="True" Margin="0,2,0,6">Caché de los navegadores (Chrome, Edge, Brave, Opera, Vivaldi y Firefox). No toca contraseñas, cookies, historial ni pestañas; los que estén abiertos se saltean.</CheckBox>
             <CheckBox x:Name="ChkTempTodo" Margin="0,2,0,6">Borrar también los archivos recientes (de menos de 2 días). Cerrá los programas abiertos antes.</CheckBox>
             <WrapPanel Margin="0,4,0,0">
               <Button x:Name="BtnTempMedir" Style="{StaticResource BotonGris}">Ver cuánto ocupan</Button>
@@ -18245,6 +21328,11 @@ $xaml = @'
             <CheckBox x:Name="ChkProgDisco" Margin="0,2,0,6">Al iniciar sesión, avisarme si al disco de Windows le queda poco espacio</CheckBox>
             <CheckBox x:Name="ChkProgTema" Margin="0,2,0,6">Tema automático: Windows claro de 8:00 a 20:00 y oscuro de noche</CheckBox>
             <Button x:Name="BtnProgGuardar" Style="{StaticResource Boton}" HorizontalAlignment="Left" Margin="0,6,0,0">Guardar tareas automáticas</Button>
+            <TextBlock Text="Reparaciones y accesos directos" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
+            <StackPanel x:Name="PanelFix"/>
+            <TextBlock Text="Características opcionales de Windows" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
+            <StackPanel x:Name="PanelFeat"/>
+            <Button x:Name="BtnFeat" Style="{StaticResource Boton}" HorizontalAlignment="Left" Margin="0,6,0,0">Activar características seleccionadas</Button>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
@@ -18265,22 +21353,18 @@ $xaml = @'
         <Grid Margin="12">
           <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>
-              <TextBlock Text="Características opcionales de Windows" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,4,0,6"/>
-              <StackPanel x:Name="PanelFeat"/>
-              <Button x:Name="BtnFeat" Style="{StaticResource Boton}" HorizontalAlignment="Left" Margin="0,6,0,0">Activar características seleccionadas</Button>
-              <TextBlock Text="Reparaciones y accesos directos" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
-              <StackPanel x:Name="PanelFix"/>
-              <TextBlock Text="Al cerrar la ventana" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
+              <TextBlock Text="Al cerrar la ventana" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,4,0,6"/>
               <StackPanel Orientation="Horizontal">
                 <ComboBox x:Name="CmbAlCerrar" Width="300" HorizontalAlignment="Left">
                   <ComboBoxItem>Preguntar cada vez</ComboBoxItem>
                   <ComboBoxItem>Dejar Chauri Tune junto al reloj</ComboBoxItem>
                   <ComboBoxItem>Salir del programa</ComboBoxItem>
                 </ComboBox>
-                <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{DynamicResource BrTextoSuave}">Junto al reloj queda un ícono con accesos rápidos (liberar memoria, modo partida y brillo).</TextBlock>
+                <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{DynamicResource BrTextoSuave}">Junto al reloj queda un ícono que abre el panel rápido (liberar RAM, sonido, pantalla, modo partida y más).</TextBlock>
               </StackPanel>
               <CheckBox x:Name="ChkInicioWindows" Margin="0,10,0,0" ToolTip="Medio minuto después de iniciar sesión, Chauri Tune se abre solo junto al reloj, sin ventana y sin el cartel de permisos. Usa unos 100 MB de memoria. Así funcionan los avisos, el modo juego automático y el atajo de teclado sin que tengas que abrirlo.">Abrir Chauri Tune junto al reloj al iniciar Windows</CheckBox>
               <CheckBox x:Name="ChkAtajo" Margin="0,6,0,0" ToolTip="Mientras Chauri Tune está abierto o junto al reloj, Ctrl + Alt + C abre el panel rápido desde cualquier programa.">Ctrl + Alt + C abre el panel rápido desde cualquier lado</CheckBox>
+              <CheckBox x:Name="ChkAtajosExtra" Margin="0,6,0,0" ToolTip="Funcionan aunque Chauri Tune esté junto al reloj o estés jugando. Si otro programa ya usa alguna combinación, esa queda para el otro programa.">Ctrl + Alt + M abre el monitor de recursos, Ctrl + Alt + P el reproductor y Ctrl + Alt + R libera la RAM</CheckBox>
               <CheckBox x:Name="ChkAvisosJuego" Margin="0,6,0,0" ToolTip="Con el modo juego automático (pestaña Juegos): un aviso corto al empezar a jugar y otro al cerrar el juego con cuánto jugaste.">Avisar al empezar y al terminar de jugar</CheckBox>
               <TextBlock Text="Versión" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
               <TextBlock x:Name="TxtVersionConfig" TextWrapping="Wrap" Foreground="{DynamicResource BrTextoSuave}" Margin="0,0,0,8"/>
@@ -18401,7 +21485,9 @@ function Nuevo-Item {
     if ($Pie) {
         $p = [System.Windows.Controls.TextBlock]::new()
         $p.Text = $Pie
-        $p.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrAcento')
+        # Datos de la tarjeta en gris tenue (el acento queda para títulos, botones y lo elegido)
+        $p.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
+        $p.Opacity = 0.85
         $p.FontSize = 11
         $p.TextWrapping = [System.Windows.TextWrapping]::Wrap
         $p.Margin = [System.Windows.Thickness]::new(0, 3, 0, 0)
@@ -18537,6 +21623,7 @@ function Mostrar-Historial {
     $Script:HistLista = $lista
     $nCambios = @($Script:Respaldo | Where-Object { $_ -and $_.Tipo -ne 'Hecho' }).Count
     $nSolo = @($lista | Where-Object { $_.SoloHecho }).Count
+    try { Mostrar-Deshechos } catch { }
     $Script:HistResumen = if ($lista.Count -eq 0) { 'Todavía no hay cambios guardados.' }
         elseif ($nSolo -gt 0) { ('{0} ajustes se pueden deshacer ({1} cambios guardados) y {2} no se pueden deshacer desde la herramienta (limpiezas y apps quitadas).' -f ($lista.Count - $nSolo), $nCambios, $nSolo) }
         else { ('{0} ajustes, {1} cambios guardados para deshacer.' -f $lista.Count, $nCambios) }
@@ -18581,7 +21668,7 @@ function Marcar-Chip {
 # Secciones de las pestañas largas (las anota Tarjetear-Pestana) para poder saltar directo a cada una.
 $Script:SeccionesIdx = [System.Collections.ArrayList]::new()
 $Script:PalabrasPestanas = @{
-    'Mi PC' = 'inicio resumen estado optimizar perfil gaming guía'
+    'Mi PC' = 'inicio mi pc resumen estado optimizar asistente preguntas antes y después'
     'MiGuia' = 'guía bios drivers paso a paso hardware'
     'Ajustes' = 'optimizaciones privacidad telemetría rendimiento energía'
     'Historial' = 'deshacer cambios aplicados volver atrás'
@@ -18593,11 +21680,11 @@ $Script:PalabrasPestanas = @{
     'Juegos' = 'juegos fps gpu placa de video prioridad'
     'Medir FPS' = 'fps rendimiento presentmon medir partida'
     'Salud' = 'disco smart batería temperatura estado del equipo'
-    'Monitor' = 'cpu ram memoria temperatura red uso en vivo'
+    'Monitor' = 'monitor de recursos cpu ram memoria temperatura red uso en vivo liberar ram borrar temporales limpieza rápida ccleaner'
     'Respaldo' = 'backup copia de seguridad formatear archivos'
-    'Herramientas' = 'limpiar temporales red dns brillo herramientas'
+    'Herramientas' = 'limpiar temporales red dns brillo herramientas reparar características panel de control'
     'Guias' = 'guías drivers nvidia amd intel bios'
-    'Configuracion' = 'características reparar panel de control soporte'
+    'Configuracion' = 'configuración idioma tema iniciar con windows atajos versión soporte informe'
 }
 
 function Texto-Pestana {
@@ -18622,10 +21709,10 @@ function Indice-Buscador {
         [void]$r.Add(@{ T = $s.T; S = [string]$nomTab[$s.Tab]; Tipo = 'Sección'; G = (Glifo-Texto $s.T -Defecto 0xE90F); Prio = 1; Busca = $s.T; Tab = $s.Tab; El = $s.B })
     }
     foreach ($x in @($Script:Reparaciones)) {
-        [void]$r.Add(@{ T = [string]$x.N; S = [string]$nomTab['Configuracion']; Tipo = 'Acción'; G = (Glifo-Texto ([string]$x.N) -Defecto 0xE8A7); Prio = 2; Busca = ([string]$x.N + ' ' + [string]$x.D); Tab = 'Configuracion'; Rep = $x })
+        [void]$r.Add(@{ T = [string]$x.N; S = [string]$nomTab['Herramientas']; Tipo = 'Acción'; G = (Glifo-Texto ([string]$x.N) -Defecto 0xE8A7); Prio = 2; Busca = ([string]$x.N + ' ' + [string]$x.D); Tab = 'Herramientas'; Rep = $x })
     }
     foreach ($x in @($Script:Caracteristicas)) {
-        [void]$r.Add(@{ T = [string]$x.N; S = [string]$nomTab['Configuracion']; Tipo = 'Característica'; G = 0xE71D; Prio = 3; Busca = ([string]$x.N + ' ' + [string]$x.D); Tab = 'Configuracion'; Feat = $x.Id })
+        [void]$r.Add(@{ T = [string]$x.N; S = [string]$nomTab['Herramientas']; Tipo = 'Característica'; G = 0xE71D; Prio = 3; Busca = ([string]$x.N + ' ' + [string]$x.D); Tab = 'Herramientas'; Feat = $x.Id })
     }
     foreach ($a in @($Script:Ajustes)) {
         [void]$r.Add(@{ T = [string]$a.Nombre; S = [string]$a.Grupo; Tipo = 'Ajuste'; G = $Script:IconosTab['Ajustes']; Prio = 3; Busca = ([string]$a.Nombre + ' ' + [string]$a.Grupo); Tab = 'Ajustes'; Aj = $a.Id })
@@ -19031,9 +22118,9 @@ function Dibujar-Historial {
         $sub = [System.Windows.Controls.TextBlock]::new()
         $cuando = if ($e.Fecha) { 'Aplicado el ' + ([DateTime]::ParseExact([string]$e.Fecha, 'yyyy-MM-dd HH:mm', $null)).ToString('dd/MM/yyyy HH:mm') } else { 'Sin fecha (aplicado con una versión anterior)' }
         if ($e.SoloHecho) { $sub.Text = $cuando + '   ·   no se puede deshacer desde la herramienta' }
-        else { $sub.Text = ('{0}   ·   {1} cambio(s) guardado(s)' -f $cuando, $recs.Count) }
+        else { $sub.Text = ((Cant $recs.Count '{0}   ·   1 cambio guardado para deshacer' '{0}   ·   {1} cambios guardados para deshacer') -f $cuando, $recs.Count) }
         $sub.FontSize = 12
-        $sub.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrAcento')
+        $sub.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
         [void]$col.Children.Add($sub)
         if ($recs.Count -gt 0 -and $Script:Modo -ne 'simple') {
             $det = [System.Windows.Controls.TextBlock]::new()
@@ -19068,13 +22155,42 @@ function Actualizar-BotonesHist {
     } catch { }
 }
 
+# --- Registro de lo que se deshizo (el historial muestra lo que se puede deshacer; esto deja constancia de lo ya deshecho) ---
+function Anotar-Deshecho {
+    param([string]$Texto, [int]$Cantidad = 0)
+    try {
+        $ruta = Join-Path $Script:Dir 'deshechos.json'
+        $l = [System.Collections.ArrayList]::new()
+        if (Test-Path -LiteralPath $ruta) { $j = Get-Content -LiteralPath $ruta -Raw -Encoding UTF8 | ConvertFrom-Json; foreach ($x in @($j | ForEach-Object { $_ })) { if ($x) { [void]$l.Add($x) } } }
+        $l.Insert(0, [pscustomobject]@{ F = (Get-Date).ToString('yyyy-MM-dd HH:mm'); T = $Texto; N = $Cantidad })
+        while ($l.Count -gt 20) { $l.RemoveAt($l.Count - 1) }
+        [IO.File]::WriteAllText($ruta, (ConvertTo-Json @($l) -Depth 3), [Text.UTF8Encoding]::new($false))
+    } catch { }
+    try { Mostrar-Deshechos } catch { }
+}
+function Mostrar-Deshechos {
+    $tb = $Script:Ctl.TxtHistDeshechos
+    if (-not $tb) { return }
+    $ruta = Join-Path $Script:Dir 'deshechos.json'
+    $l = @()
+    try { if (Test-Path -LiteralPath $ruta) { $j = Get-Content -LiteralPath $ruta -Raw -Encoding UTF8 | ConvertFrom-Json; $l = @($j | ForEach-Object { $_ }) } } catch { }
+    if ($l.Count -eq 0) { $tb.Visibility = [System.Windows.Visibility]::Collapsed; return }
+    $lin = @($l | Select-Object -First 5 | ForEach-Object {
+        $f = [string]$_.F
+        try { $f = [datetime]::ParseExact([string]$_.F, 'yyyy-MM-dd HH:mm', $null).ToString('dd/MM HH:mm') } catch { }
+        '·  {0}: {1}' -f $f, [string]$_.T
+    })
+    $tb.Text = "Lo último que se deshizo:`n" + ($lin -join "`n")
+    $tb.Visibility = [System.Windows.Visibility]::Visible
+}
+
 function Deshacer-SeleccionHistorial {
     $ids = @($Script:HistSel | ForEach-Object { [string]$_ })
     if ($ids.Count -eq 0) { return }
     if ($Script:Simulacion) { foreach ($i in $ids) { Registrar ('Se desharían los cambios de: {0}' -f (Nombre-Modulo $i)) 'SIM' }; return }
     $lista = ($ids | Select-Object -First 12 | ForEach-Object { ' - ' + (Nombre-Modulo $_) }) -join "`n"
     if ($ids.Count -gt 12) { $lista += ("`n - y {0} más" -f ($ids.Count - 12)) }
-    if (-not (Confirmar ("¿Deshacer estos {0} cambios?`n`n{1}`n`nVuelven a los valores que había antes de aplicarlos." -f $ids.Count, $lista))) { return }
+    if (-not (Confirmar ((Cant $ids.Count "¿Deshacer este cambio?`n`n{1}`n`nVuelve al valor que había antes de aplicarlo." "¿Deshacer estos {0} cambios?`n`n{1}`n`nVuelven a los valores que había antes de aplicarlos.") -f $ids.Count, $lista))) { return }
     Correr-Tarea ('Deshacer {0} cambios' -f $ids.Count) {
         foreach ($i in $ids) {
             $a = $Script:Ajustes | Where-Object { $_.Id -eq $i } | Select-Object -First 1
@@ -19083,6 +22199,7 @@ function Deshacer-SeleccionHistorial {
         Refrescar-EnVivo @($ids)
         Evaluar-Estados
     }
+    Anotar-Deshecho ((Cant $ids.Count 'se deshizo 1 cambio desde el historial ({1})' 'se deshicieron {0} cambios desde el historial') -f $ids.Count, (Nombre-Modulo $ids[0])) $ids.Count
     $Script:HistSel.Clear()
     Actualizar-BotonesHist
     try { Dibujar-Historial } catch { }
@@ -19099,6 +22216,7 @@ function Deshacer-DesdeHistorial {
         Refrescar-EnVivo @($Id)
         Evaluar-Estados
     }
+    Anotar-Deshecho ('se deshizo "{0}"' -f $nom) 1
 }
 
 function Deshacer-TodoHistorial {
@@ -19116,6 +22234,7 @@ function Deshacer-TodoHistorial {
         Refrescar-EnVivo @($mods)
         Evaluar-Estados
     }
+    Anotar-Deshecho ('se deshizo todo ({0} ajustes)' -f $mods.Count) $mods.Count
     Aviso 'Listo. Reiniciá la PC para que todo vuelva a como estaba.'
 }
 
@@ -19195,7 +22314,7 @@ function Resumen-Aplicar {
         return $t
     }
     $l = [System.Collections.ArrayList]::new()
-    [void]$l.Add(('Vas a aplicar {0} ajuste(s). Esto es lo que cambia:' -f @($Sel).Count))
+    [void]$l.Add(((Cant @($Sel).Count 'Vas a aplicar 1 ajuste. Esto es lo que cambia:' 'Vas a aplicar {0} ajustes. Esto es lo que cambia:') -f @($Sel).Count))
     [void]$l.Add('')
     $temas = @($Sel | Group-Object { [string]$_.Grupo } | Sort-Object Count -Descending | ForEach-Object { ('{0} ({1})' -f $_.Name, $_.Count) })
     if ($temas.Count -gt 1) { [void]$l.Add(('Por tema: {0}' -f ($temas -join ' · '))); [void]$l.Add('') }
@@ -19598,6 +22717,12 @@ function Agregar-Acciones {
 # =====================================================================
 # Pocas preguntas de sí o no que resuelven los "Recomendado si..." para esta persona. Si una respuesta se
 # puede deducir del hardware (por ejemplo, no hay Bluetooth), la pregunta se salta.
+# ¿Hay una impresora de verdad? (sin contar las virtuales: PDF, XPS, OneNote, fax)
+function Hay-ImpresoraReal {
+    try {
+        return [bool](@(Get-CimInstance -ClassName Win32_Printer -OperationTimeoutSec 5 -ErrorAction Stop | Where-Object { [string]$_.Name -notmatch 'PDF|XPS|OneNote|Fax|AnyDesk|Send To|Enviar a' }).Count)
+    } catch { return $false }
+}
 $Script:SiNo = @(@('si', 'Sí'), @('no', 'No'), @('nose', 'No estoy seguro'))
 $Script:PreguntasAsistente = @(
     @{ Id = 'uso'; Nivel = 'basico'; T = '¿Para qué usás principalmente esta PC?'
@@ -19608,7 +22733,7 @@ $Script:PreguntasAsistente = @(
        Op = $Script:SiNo; Auto = { if ($Script:Hw.Disp.ContainsKey('Bluetooth') -and @($Script:Hw.Disp['Bluetooth']).Count -eq 0) { 'no' } }; Motivo = { 'tu equipo no tiene Bluetooth' } },
     @{ Id = 'imp'; Nivel = 'basico'; T = '¿Imprimís o usás "Imprimir como PDF"?'
        D = 'Si nunca imprimís ni guardás documentos como PDF desde el menú Imprimir, la cola de impresión se puede apagar.'
-       Op = $Script:SiNo },
+       Op = $Script:SiNo; Pre = { if (Hay-ImpresoraReal) { 'si' } else { 'nose' } } },
     @{ Id = 'xbox'; Nivel = 'basico'; T = '¿Usás Game Pass, la app Xbox o el chat de grupo de Xbox?'
        D = 'Incluye los juegos de Microsoft que piden iniciar sesión con Xbox (Forza, Halo, Minecraft de la Tienda).'
        Op = $Script:SiNo },
@@ -19644,7 +22769,7 @@ $Script:PreguntasAsistente = @(
        Op = @(@('chrome', 'Google Chrome'), @('brave', 'Brave'), @('firefox', 'Firefox'), @('edge', 'Microsoft Edge'), @('otro', 'Otro')) },
     @{ Id = 'ubicacion'; Nivel = 'avanzado'; T = '¿Usás mapas, el clima de tu zona o "Buscar mi dispositivo"?'
        D = 'Si no, se apaga la ubicación de Windows y la descarga de mapas sin conexión.'
-       Op = $Script:SiNo },
+       Op = $Script:SiNo; Pre = { if ($Script:Hw.EsPortatil) { 'nose' } } },
     @{ Id = 'buscar'; Nivel = 'avanzado'; T = '¿Buscás archivos desde el menú Inicio o el Explorador?'
        D = 'Si buscás con Everything u otro programa, se apaga la indexación de Windows (menos uso de disco en segundo plano).'
        Op = $Script:SiNo },
@@ -19880,7 +23005,7 @@ function Abrir-Asistente {
             $t = [System.Windows.Controls.TextBlock]::new()
             $nYa = 0
             if ($Script:EstadoAj) { $nYa = @($m.Keys | Where-Object { $Script:EstadoAj[$_] -eq 'si' }).Count }
-            $t.Text = ('Marcamos {0} ajustes para tu PC' -f $m.Count)
+            $t.Text = ((Cant $m.Count 'Marcamos 1 ajuste para tu PC' 'Marcamos {0} ajustes para tu PC') -f $m.Count)
             $t.TextWrapping = [System.Windows.TextWrapping]::Wrap
             $t.FontSize = 22; $t.FontWeight = [System.Windows.FontWeights]::SemiBold
             $t.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
@@ -19891,10 +23016,10 @@ function Abrir-Asistente {
             $d = [System.Windows.Controls.TextBlock]::new()
             $autoTxt = ''
             $sal = @($st.Salteadas.Values)
-            if ($sal.Count -gt 0) { $autoTxt = "`n`nRespondimos solas, según tu equipo:`n" + (($sal | ForEach-Object { '· ' + $_ }) -join "`n") }
+            if ($sal.Count -gt 0) { $autoTxt = "`n`nEstas se respondieron solas, según tu equipo:`n" + (($sal | ForEach-Object { '· ' + $_ }) -join "`n") }
             $txtYa = ''
             if ($nYa -gt 0 -and $nYa -lt $m.Count) { $txtYa = ("{0} en tu Windows, así que se aplican {1}. " -f $(if ($nYa -eq 1) { '1 ya estaba activo' } else { ('{0} ya estaban activos' -f $nYa) }), ($m.Count - $nYa)) }
-            $d.Text = ($txtYa + "Todavía no se aplicó nada.`n`n" + ($lineas -join "`n") + $autoTxt + "`n`n""Optimizar ahora"" lo aplica en un paso: primero te muestra un resumen corto y crea un punto de restauración. Después lo podés deshacer con un clic desde Mi PC.`n""Revisar en Ajustes"" te lleva a la lista para sumar o sacar lo que quieras antes de aplicar.")
+            $d.Text = ($txtYa + "Todavía no se aplicó nada.`n`n" + ($lineas -join "`n") + $autoTxt + "`n`n""Optimizar ahora"" lo aplica en un paso: antes crea un punto de restauración (si hay algo para revisar, te lo muestra primero). Después lo podés deshacer con un clic desde Inicio.`n""Revisar en Ajustes"" te lleva a la lista para sumar o sacar lo que quieras antes de aplicar.")
             $d.TextWrapping = [System.Windows.TextWrapping]::Wrap
             $d.FontSize = 13
             $d.Margin = [System.Windows.Thickness]::new(0, 10, 0, 0)
@@ -19933,7 +23058,7 @@ function Abrir-Asistente {
             $ns.TextWrapping = [System.Windows.TextWrapping]::Wrap
             $ns.FontSize = 12
             $ns.Margin = [System.Windows.Thickness]::new(0, -10, 0, 14)
-            $ns.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrAcento')
+            $ns.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
             [void]$st.Cuerpo.Children.Add((Fila-ConIcono (Nuevo-Glifo 0xE946 12 'BrAcento') $ns))
         }
         $prev = [string]$Script:RespAsis[$q.Id]
@@ -19955,6 +23080,8 @@ function Abrir-Asistente {
         foreach ($o in $q.Op) {
             $marc = ($prev -eq $o[0])
             if (-not $prev -and $o[0] -eq $q.Op[0][0] -and $q.Id -eq 'uso') { $marc = $true }
+            # Respuesta sugerida (la más segura según el equipo) cuando todavía no se contestó
+            if (-not $prev -and $q.Pre) { $su = $null; try { $su = & $q.Pre } catch { }; if ($su) { $marc = ($o[0] -eq $su) } }
             $tj = Nueva-OpcionAsistente $o[1] $marc $o[0]
             $tj.Tag.Tag = $o[0]
             [void]$st.Cuerpo.Children.Add($tj)
@@ -20028,7 +23155,7 @@ function Abrir-Asistente {
         Guardar-Config
         if ($Script:EstAsis.Accion -eq 'optimizar') {
             Registrar ('El asistente eligió {0} ajustes según tus respuestas.' -f $m.Count) 'OK'
-            Optimizar-Ahora
+            Optimizar-Ahora -DesdeAsistente
         } else {
             $Script:Ctl.Tabs.SelectedItem = $Script:Ctl.TabAjustes
             Registrar ('El asistente marcó {0} ajustes según tus respuestas. Revisalos y tocá "Aplicar seleccionados"{1}.' -f $m.Count, $(if ($Script:Simulacion) { ' (estás en modo simulación: no se cambia nada hasta que lo desactives)' } else { '' })) 'OK'
@@ -20043,14 +23170,14 @@ function Abrir-Asistente {
 $Script:RutaAntesDespues = Join-Path $Script:Dir 'antes-despues.json'
 $Script:AntesDespues = @{ Antes = $null; Despues = $null }
 
-# Qué se mide: N = nombre, U = unidad, Menos = si menos es mejor, Dec = decimales.
+# Qué se mide: N = nombre, U = unidad, Menos = si menos es mejor, Dec = decimales, Neutro = sin color de mejor o peor.
 $Script:Metricas = @(
     @{ K = 'Arranque'; N = 'Tiempo de arranque'; U = 's'; Menos = $true; Dec = 1 },
     @{ K = 'Procesos'; N = 'Procesos en ejecución'; U = ''; Menos = $true; Dec = 0 },
     @{ K = 'Servicios'; N = 'Servicios en ejecución'; U = ''; Menos = $true; Dec = 0 },
     @{ K = 'Inicio'; N = 'Programas al iniciar Windows'; U = ''; Menos = $true; Dec = 0 },
     @{ K = 'Ram'; N = 'Memoria en uso'; U = 'GB'; Menos = $true; Dec = 1 },
-    @{ K = 'Libre'; N = 'Espacio libre en el disco de Windows'; U = 'GB'; Menos = $false; Dec = 0 },
+    @{ K = 'Libre'; N = 'Espacio libre en el disco de Windows'; U = 'GB'; Menos = $false; Dec = 0; Neutro = $true },
     @{ K = 'Ajustes'; N = 'Optimizaciones en efecto'; U = ''; Menos = $false; Dec = 0 },
     @{ K = 'Fps'; N = 'FPS promedio'; U = ''; Menos = $false; Dec = 0 },
     @{ K = 'Low1'; N = 'FPS 1 % low (estabilidad)'; U = ''; Menos = $false; Dec = 0 }
@@ -20110,7 +23237,7 @@ function Registrar-Antes {
     if ($Automatico -and $Script:AntesDespues.Antes) { return }
     $Script:AntesDespues.Antes = Medir-EstadoPc 'Antes'
     Guardar-AntesDespues
-    if ($Automatico) { Registrar 'Se guardó una medición de "antes" de optimizar (pestaña Mi PC > Antes y después).' 'INFO' }
+    if ($Automatico) { Registrar 'Se guardó una medición de "antes" de optimizar (pestaña Inicio > Antes y después).' 'INFO' }
     else { Registrar 'Medición de "antes" guardada.' 'OK' }
     Mostrar-AntesDespues
 }
@@ -20143,6 +23270,8 @@ function Delta-Metrica {
     $a = [double]$A; $d = [double]$D
     if ($a -eq $d) { return @{ T = 'igual'; Mejor = $null } }
     $mejor = if ($Mt.Menos) { $d -lt $a } else { $d -gt $a }
+    # El espacio libre cambia por otras cosas (descargas, juegos): se muestra sin color de mejor o peor
+    if ($Mt.Neutro) { $mejor = $null }
     if ($a -eq 0) { return @{ T = ('{0:+0;-0}' -f ($d - $a)); Mejor = $mejor } }
     $pct = ($d - $a) / [math]::Abs($a) * 100
     if ([math]::Abs($pct) -lt 1) { return @{ T = 'igual'; Mejor = $null } }
@@ -20158,16 +23287,106 @@ function Ruta-AccesoDirecto { return (Join-Path ([Environment]::GetFolderPath('D
 
 function Crear-IconoPropio {
     # Escribe el ícono en la carpeta de datos (un nombre nuevo por versión del ícono, para que Windows no muestre el viejo de su caché).
-    $ruta = Join-Path $Script:Dir 'chauritune-icono-4.ico'
+    $ruta = Join-Path $Script:Dir 'chauritune-icono-6.ico'
     if (Test-Path -LiteralPath $ruta) { return $ruta }
     $bytes = [Convert]::FromBase64String(($Script:IconoB64 -replace '\s', ''))
     [IO.File]::WriteAllBytes($ruta, $bytes)
     return $ruta
 }
 
+# Ícono del color del tema (tono del fondo, saturación, brillo y tono de la aguja; -1 = sin cambio). Claro, Oscuro y Medianoche usan el azul original.
+$Script:IconoTemas = @{
+    Negro     = @(-1, 0, 0.32, -1)
+    Neon      = @(272, 1, 1, -1)
+    Rosa      = @(322, 0.95, 1.05, -1)
+    Cereza    = @(350, 1.05, 1, -1)
+    Atardecer = @(26, 1, 1.08, -1)
+    Esmeralda = @(152, 1, 0.85, 45)
+    Turquesa  = @(186, 1, 0.9, 45)
+}
+function Ruta-IconoTema {
+    $base = Crear-IconoPropio
+    $pr = $Script:IconoTemas[[string]$Script:Tema]
+    if (-not $pr) { return $base }
+    $ruta = Join-Path $Script:Dir ('chauritune-icono-6-' + ([string]$Script:Tema).ToLowerInvariant() + '.ico')
+    if (Test-Path -LiteralPath $ruta) { return $ruta }
+    try {
+        if (-not ('Nativo.IconoTema' -as [type])) { Cargar-CodigoNativo }
+        $dec = [System.Windows.Media.Imaging.BitmapDecoder]::Create([Uri]$base, [System.Windows.Media.Imaging.BitmapCreateOptions]::None, [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad)
+        $cuadros = [System.Collections.ArrayList]::new()
+        foreach ($f in $dec.Frames) {
+            $cv = [System.Windows.Media.Imaging.FormatConvertedBitmap]::new($f, [System.Windows.Media.PixelFormats]::Bgra32, $null, 0)
+            $an = $cv.PixelWidth; $al = $cv.PixelHeight; $st = $an * 4
+            $px = New-Object byte[] ($st * $al)
+            $cv.CopyPixels($px, $st, 0)
+            [Nativo.IconoTema]::Tenir($px, [double]$pr[0], [double]$pr[1], [double]$pr[2], [double]$pr[3])
+            $bs = [System.Windows.Media.Imaging.BitmapSource]::Create($an, $al, 96, 96, [System.Windows.Media.PixelFormats]::Bgra32, $null, $px, $st)
+            $enc = [System.Windows.Media.Imaging.PngBitmapEncoder]::new()
+            $enc.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($bs))
+            $ms = [IO.MemoryStream]::new(); $enc.Save($ms)
+            [void]$cuadros.Add(@($an, $al, $ms.ToArray()))
+        }
+        # Archivo .ico con los mismos tamaños (cada uno guardado como PNG, igual que el original)
+        $out = [IO.MemoryStream]::new()
+        $bw = [IO.BinaryWriter]::new($out)
+        $bw.Write([uint16]0); $bw.Write([uint16]1); $bw.Write([uint16]$cuadros.Count)
+        $off = 6 + 16 * $cuadros.Count
+        foreach ($c in $cuadros) {
+            $bw.Write([byte]$(if ($c[0] -ge 256) { 0 } else { $c[0] })); $bw.Write([byte]$(if ($c[1] -ge 256) { 0 } else { $c[1] }))
+            $bw.Write([byte]0); $bw.Write([byte]0); $bw.Write([uint16]1); $bw.Write([uint16]32)
+            $bw.Write([uint32]$c[2].Length); $bw.Write([uint32]$off)
+            $off += $c[2].Length
+        }
+        foreach ($c in $cuadros) { $bw.Write([byte[]]$c[2]) }
+        $bw.Flush()
+        $tmp = $ruta + '.tmp'
+        [IO.File]::WriteAllBytes($tmp, $out.ToArray())
+        Move-Item -LiteralPath $tmp -Destination $ruta -Force
+        return $ruta
+    } catch { return $base }
+}
+
+# Pone el ícono del tema en la ventana (barra de tareas y título), el logo del encabezado, el ícono junto al reloj y los accesos directos.
+function Actualizar-IconoTema {
+    if ($Script:IconoTemaPuesto -eq $Script:Tema) { return }
+    try {
+        $ruta = Ruta-IconoTema
+        $dec = [System.Windows.Media.Imaging.BitmapDecoder]::Create([Uri]$ruta, [System.Windows.Media.Imaging.BitmapCreateOptions]::None, [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad)
+        $Script:IconoApp = $dec.Frames[0]
+        $Script:LogoApp = @($dec.Frames | Sort-Object { $_.PixelWidth } -Descending)[0]
+        try { if ($Script:Ventana) { $Script:Ventana.Icon = $Script:IconoApp } } catch { }
+        try { if ($Script:Ctl.ImgLogo) { $Script:Ctl.ImgLogo.Source = $Script:LogoApp } } catch { }
+        try { if ($Script:Bandeja) { $Script:Bandeja.Icon = [System.Drawing.Icon]::new($ruta, [System.Windows.Forms.SystemInformation]::SmallIconSize) } } catch { }
+        $Script:IconoTemaPuesto = $Script:Tema
+        if (-not $Autoprueba -and -not $Script:Simulacion) { Poner-IconoAccesos $ruta }
+    } catch { }
+}
+
+# Los accesos directos de Chauri Tune (Escritorio, anclado en la barra de tareas, menú Inicio) con el ícono del tema.
+function Poner-IconoAccesos {
+    param([string]$Ruta)
+    $sh = $null; $n = 0
+    try {
+        $sh = New-Object -ComObject WScript.Shell
+        foreach ($c in @([Environment]::GetFolderPath('Desktop'), (Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'), [Environment]::GetFolderPath('Programs'))) {
+            if (-not $c -or -not (Test-Path -LiteralPath $c)) { continue }
+            foreach ($f in @(Get-ChildItem -LiteralPath $c -Filter '*.lnk' -File -ErrorAction SilentlyContinue)) {
+                try {
+                    $a = $sh.CreateShortcut($f.FullName)
+                    $il = [string]$a.IconLocation
+                    if ($il -notmatch 'chauritune-icono-6') { continue }
+                    if ($il -like ('*' + (Split-Path $Ruta -Leaf) + ',*')) { continue }
+                    $a.IconLocation = ($Ruta + ',0'); $a.Save(); $n++
+                } catch { }
+            }
+        }
+    } catch { } finally { if ($sh) { try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($sh) } catch { } } }
+    if ($n -gt 0) { try { [Nativo.IconoTema]::AvisarCambio() } catch { } }
+}
+
 # Ícono propio del acceso directo "Liberar memoria" (un nombre nuevo por versión del ícono, por la caché de Windows).
 function Crear-IconoMemoria {
-    $ruta = Join-Path $Script:Dir 'liberar-memoria-3.ico'
+    $ruta = Join-Path $Script:Dir 'liberar-memoria-4.ico'
     if (Test-Path -LiteralPath $ruta) { return $ruta }
     [IO.File]::WriteAllBytes($ruta, [Convert]::FromBase64String(($Script:IconoMemB64 -replace '\s', '')))
     return $ruta
@@ -20178,13 +23397,14 @@ $Script:IconoApp = $null
 $Script:LogoApp = $null
 function Cargar-IconoApp {
     try {
-        $ruta = Crear-IconoPropio
+        $ruta = Ruta-IconoTema
         if (-not $ruta -or -not (Test-Path -LiteralPath $ruta)) { return }
         $dec = [System.Windows.Media.Imaging.BitmapDecoder]::Create([Uri]$ruta, [System.Windows.Media.Imaging.BitmapCreateOptions]::None, [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad)
         $Script:IconoApp = $dec.Frames[0]
         $Script:LogoApp = @($dec.Frames | Sort-Object { $_.PixelWidth } -Descending)[0]
         try { $Script:Ventana.Icon = $Script:IconoApp } catch { }
         try { if ($Script:Ctl.ImgLogo) { $Script:Ctl.ImgLogo.Source = $Script:LogoApp } } catch { }
+        $Script:IconoTemaPuesto = $Script:Tema
     } catch { }
 }
 
@@ -20277,6 +23497,17 @@ function Elegir-AperturaRapida {
     if ($r -eq 0) { Activar-AperturaRapida }
     Actualizar-BotonApertura
 }
+function Corregir-TareaTimer {
+    # La primera versión del temporizador fijo arrancaba PowerShell directo: con Windows Terminal como consola
+    # predeterminada quedaba una ventana vacía abierta. Ahora corre con conhost --headless, sin ninguna ventana.
+    param($Tareas)
+    if ($Tareas -and -not $Tareas.ContainsKey($Script:TareaTimer)) { return }
+    $t = Get-ScheduledTask -TaskPath $Script:CarpetaTareas -TaskName $Script:TareaTimer -ErrorAction SilentlyContinue
+    if (-not $t -or ([string]$t.Actions[0].Execute) -match 'conhost') { return }
+    $p = Start-Process powershell.exe -ArgumentList (Comando-Timer $Script:InstalarTimer) -WindowStyle Hidden -Wait -PassThru
+    if ($p.ExitCode -eq 0) { Registrar 'Se actualizó la tarea del temporizador fijo: ya no deja una ventana abierta.' 'INFO' }
+}
+
 function Corregir-RutasViejas {
     # Lo que todavía apunta a la carpeta de datos con el nombre anterior (OptimizadorChauri) pasa a la nueva: las tareas
     # de Windows de Chauri Tune, los accesos directos y los scripts auxiliares que se guardan en la carpeta.
@@ -20374,7 +23605,7 @@ function Crear-AccesoDirecto {
         $bat = $(if ($dirApp) { Join-Path $dirApp 'Iniciar-ChauriTune.bat' } else { '' })
         if (-not $Script:AperturaRapida -and -not $bat) { if (-not $Silencioso) { Aviso 'No encuentro Iniciar-ChauriTune.bat en la carpeta de Chauri Tune, así que no puedo crear el acceso directo.' 'Warning' }; return $false }
         $ico = $null
-        try { $ico = Crear-IconoPropio } catch { $ico = $null; Registrar ('No se pudo dibujar el ícono (se usa el común): {0} (línea {1})' -f $_.Exception.Message, $_.InvocationInfo.ScriptLineNumber) 'AVISO' }
+        try { $ico = Ruta-IconoTema } catch { $ico = $null; Registrar ('No se pudo dibujar el ícono (se usa el común): {0} (línea {1})' -f $_.Exception.Message, $_.InvocationInfo.ScriptLineNumber) 'AVISO' }
         $lnk = Ruta-AccesoDirecto
         $sh = New-Object -ComObject WScript.Shell
         $a = $sh.CreateShortcut($lnk)
@@ -20410,7 +23641,7 @@ function Migrar-AccesoViejo {
             # Acceso directo de una versión anterior: se le pone el ícono nuevo.
             $actual = Ruta-AccesoDirecto
             if (Test-Path -LiteralPath $actual) {
-                $ico = Crear-IconoPropio
+                $ico = Ruta-IconoTema
                 $sh = New-Object -ComObject WScript.Shell
                 $a = $sh.CreateShortcut($actual)
                 if ($ico -and ([string]$a.IconLocation) -notlike ('*' + (Split-Path $ico -Leaf) + '*')) {
@@ -20461,7 +23692,7 @@ function Medir-DespuesAutomatico {
     if (-not (Despues-Pendiente)) { return }
     $Script:AntesDespues.Despues = Medir-EstadoPc 'Después'
     Guardar-AntesDespues
-    Registrar 'Se midió el "después" de la optimización (pestaña Mi PC > Antes y después).' 'OK'
+    Registrar 'Se midió el "después" de la optimización (pestaña Inicio > Antes y después).' 'OK'
     $Script:MostrarResultado = $true
 }
 
@@ -20479,7 +23710,7 @@ function Mostrar-ResultadoOptimizacion {
         [void]$l.Add(('{0}: {1} {2} {3}{4}' -f $mt.N, (Texto-Metrica $mt $va), $fl, (Texto-Metrica $mt $vd), $marca))
     }
     if ($l.Count -eq 0) { return }
-    $txt = "Así quedó tu PC después de optimizar y reiniciar:`n`n" + ($l -join "`n") + "`n`nLos números cambian un poco según lo que tengas abierto. En Mi PC > Antes y después podés crear una imagen para compartir."
+    $txt = "Así quedó tu PC después de optimizar y reiniciar:`n`n" + ($l -join "`n") + "`n`nLos números cambian un poco según lo que tengas abierto. En Inicio > Antes y después podés crear una imagen para compartir."
     $r = Dialogo $txt 'Antes y después' 'Ok' @('Crear imagen para compartir', 'Cerrar')
     if ($r -eq 0) { try { Crear-Tarjeta } catch { } }
 }
@@ -20570,7 +23801,7 @@ function Construir-Tarjeta {
     $cab = [System.Windows.Controls.StackPanel]::new()
     $t1 = [System.Windows.Controls.TextBlock]::new()
     $t1.FontFamily = $fuente
-    $r1 = [System.Windows.Documents.Run]::new('Mi PC, antes y después')
+    $r1 = [System.Windows.Documents.Run]::new('Inicio: antes y después')
     $r1.FontSize = 44; $r1.FontWeight = [System.Windows.FontWeights]::Bold; $r1.Foreground = & $pin '#E8EDF5'
     $t1.Inlines.Add($r1)
     $hwTxt = @()
@@ -20777,6 +24008,7 @@ function Construir-Apoyo {
 # máquina virtual o para que alguien con problemas mande el resultado.
 function Ejecutar-Autoprueba {
     $inicioPrueba = (Get-Date).ToString('HH:mm:ss')
+    $simPrevia = [bool]$Script:Simulacion; $simAntesSimplePrevia = $Script:SimAntesSimple
     $Script:Simulacion = $true
     $selPrevia = @{}
     foreach ($a in $Script:Ajustes) { $selPrevia[$a.Id] = ($Script:CbAjustes[$a.Id].IsChecked -eq $true) }
@@ -20786,6 +24018,8 @@ function Ejecutar-Autoprueba {
         param([string]$Nombre, [scriptblock]$Bloque)
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $antes = $Script:ErroresLog
+        # Siempre en simulación: el paso de modo simple/avanzado (o empezar en modo simple) la apagaba y lo que seguía se hacía de verdad
+        $Script:Simulacion = $true
         try {
             $det = & $Bloque
             $nuevos = $Script:ErroresLog - $antes
@@ -20795,7 +24029,7 @@ function Ejecutar-Autoprueba {
             [void]$res.Add(('[ERROR] {0} ({1} ms) · {2} (línea {3})' -f $Nombre, $sw.ElapsedMilliseconds, $_.Exception.Message, $_.InvocationInfo.ScriptLineNumber))
         }
     }
-    & $paso 'Temas Claro, Oscuro y Medianoche' { foreach ($t in 'Claro', 'Oscuro', 'Medianoche') { Aplicar-Tema $t }; Aplicar-Tema $Script:Tema; 'ok' }
+    & $paso 'Todos los temas de la paleta' { foreach ($t in $Script:OrdenTemas) { Aplicar-Tema $t }; Aplicar-Tema $Script:Tema; 'ok' }
     & $paso ('Revisar el estado de los {0} ajustes' -f $Script:Ajustes.Count) { Evaluar-Estados; $c = @{}; foreach ($a in $Script:Ajustes) { $e = [string]$Script:EstadoAj[$a.Id]; if (-not $e) { $e = '?' }; $c[$e] = 1 + [int]$c[$e] }; (($c.GetEnumerator() | Sort-Object Name | ForEach-Object { '{0}={1}' -f $_.Name, $_.Value }) -join ', ') }
     & $paso 'Texto "Ver qué cambia" de cada ajuste' { foreach ($a in $Script:Ajustes) { [void](Texto-Acciones $a) }; ('{0} ajustes' -f $Script:Ajustes.Count) }
     & $paso 'Recomendación de cada ajuste' { $c = @{}; foreach ($a in $Script:Ajustes) { $n = (Recom-Ajuste $a).N; $c[$n] = 1 + [int]$c[$n] }; (($c.GetEnumerator() | Sort-Object Name | ForEach-Object { '{0}={1}' -f $_.Name, $_.Value }) -join ', ') }
@@ -20901,7 +24135,31 @@ function Ejecutar-Autoprueba {
         $t -join ', '
     }
     & $paso 'Modo partida: lista de programas abiertos' { Armar-ListaPartida; ('{0} programas para elegir' -f $Script:Ctl.PanelPartida.Children.Count) }
+    & $paso 'Energía: espera moderna (Modern Standby) y mosaico Energía' { $oe = Opciones-Energia; ('espera moderna: {0} · el mosaico ofrece {1} {2}' -f $(if (Es-S0) { 'sí' } else { 'no' }), @($oe.Lista).Count, $(if ($oe.Modo) { 'modos de energía de Windows' } else { 'planes de energía' })) }
+    & $paso 'Modo partida: empezar en simulación' {
+        if ($Script:Sesion -or (Test-Path -LiteralPath $Script:RutaSesion)) { 'se saltea: hay una partida real en curso' }
+        else {
+            Iniciar-ModoPartida -Lista @('') -Confirmado
+            if ($Script:Sesion -or (Test-Path -LiteralPath $Script:RutaSesion)) { throw 'en modo simulación quedó una partida en curso' }
+            'no se cambió nada'
+        }
+    }
+    & $paso 'Modo partida: recuperación tras un corte de luz' {
+        if ($Script:Sesion -or (Test-Path -LiteralPath $Script:RutaSesion)) { 'se saltea: hay una partida real en curso' }
+        else {
+            # Una partida "a medias" sin cambios guardados: tiene que reconocerse, restaurarse (no hay nada que tocar) y borrarse.
+            Escribir-Atomico $Script:RutaSesion (@{ Version = 1; Inicio = (Get-Date).AddMinutes(-5).ToString('s'); Origen = 'manual'; Pid = 2147480000; Cerrados = @(); Prioridades = @(); Timer = $false } | ConvertTo-Json)
+            if (-not (Recuperar-Sesion)) { Remove-Item -LiteralPath $Script:RutaSesion -Force -ErrorAction SilentlyContinue; throw 'no reconoció la partida sin terminar' }
+            if (Test-Path -LiteralPath $Script:RutaSesion) { throw 'quedó el archivo de la partida' }
+            'reconocida y restaurada'
+        }
+    }
+    & $paso 'Anti-cheats: no tocar juegos protegidos' { foreach ($x in 'cod', 'EAAntiCheat.GameServiceLauncher', 'FACEITService', 'vgc', 'BEService_x64', 'EasyAntiCheat_EOS') { if (-not (Hay-AntiCheat $x)) { throw ('no reconoció {0}' -f $x) } }; $ac = Hay-AntiCheat; $(if ($ac) { 'anti-cheat abierto ahora: ' + $ac } else { 'ninguno abierto ahora' }) }
     & $paso 'Monitor: placa de video, disco, red y procesos' {
+        # El monitor se pausa solo si su pestaña no está a la vista: se la muestra mientras dura la prueba.
+        $tabAntes = $Script:Ctl.Tabs.SelectedItem
+        Ir-Pestana 'Monitor'
+        Actualizar-UI
         Iniciar-MonitorRecursos
         # La primera consulta a los contadores de Windows puede tardar bastante (recién encendida o en una máquina virtual).
         $fin = (Get-Date).AddSeconds(25)
@@ -20909,12 +24167,15 @@ function Ejecutar-Autoprueba {
         $r = $Script:RecDatos.Res
         Tick-MonitorRecursos
         Detener-MonitorRecursos
+        try { $Script:Ctl.Tabs.SelectedItem = $tabAntes } catch { }
         if (-not $r) { throw 'no llegaron datos en 25 segundos' }
         ('GPU {0}, disco {1}, red {2}, {3} procesos' -f $(if ($null -ne $r.Gpu) { 'ok' } else { 'sin dato' }), $(if ($null -ne $r.DiscoPct) { 'ok' } else { 'sin dato' }), $(if ($null -ne $r.RedBaja) { 'ok' } else { 'sin dato' }), @($r.Procesos).Count)
     }
     & $paso 'Guía personalizada' { Generar-Guia-Pantalla; ('{0} caracteres' -f $Script:Ctl.TxtGuia.Text.Length) }
 
     foreach ($a in $Script:Ajustes) { $Script:CbAjustes[$a.Id].IsChecked = $selPrevia[$a.Id] }
+    # Vuelve la simulación a como estaba (la casilla nunca cambió)
+    $Script:Simulacion = $simPrevia; $Script:SimAntesSimple = $simAntesSimplePrevia
     Actualizar-Contador
     $ok = @($res | Where-Object { $_ -like '`[OK*' }).Count
     $mal = @($res | Where-Object { $_ -like '`[ERROR*' }).Count
@@ -21074,6 +24335,23 @@ function Ajustar-Pulgar {
         if ($rango -le 0 -or $largo -le ($min * 2)) { $t.ViewportSize = $v; continue }
         $t.ViewportSize = [math]::Max($v, ($min * $rango / ($largo - $min)))
     }
+}
+
+# Pantallas chicas o ventana angosta: los botones del encabezado quedan solo con su ícono (el texto pasa a la explicación al pasar el mouse)
+function Ajustar-BotonesEncabezado {
+    try {
+        $ang = ($Script:Ventana.ActualWidth -gt 0 -and $Script:Ventana.ActualWidth -lt 1180)
+        if ($ang -eq $Script:EncAngosto) { return }
+        $Script:EncAngosto = $ang
+        foreach ($n in 'BtnPunto', 'BtnTema') {
+            $b = $Script:Ctl[$n]
+            if ($b -and $b.Content -is [System.Windows.Controls.Panel] -and $b.Content.Children.Count -eq 2) {
+                $tx = $b.Content.Children[1]
+                $tx.Visibility = $(if ($ang) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible })
+                if ($ang -and -not $b.ToolTip) { $b.ToolTip = [string]$tx.Text }
+            }
+        }
+    } catch { }
 }
 
 function Poner-TextoBoton {
@@ -21283,16 +24561,17 @@ $Script:GlifosFeat = @{
 # =====================================================================
 #  MODO SIMPLE Y MODO AVANZADO
 # =====================================================================
-# Simple: solo lo esencial (Mi PC con el asistente, Instalar, Salud e Historial) y textos más cortos.
+# Simple: solo lo esencial (Inicio con el asistente, Instalar, Salud e Historial) y textos más cortos.
 # Avanzado: todas las pestañas y todos los detalles. Se elige la primera vez y se cambia desde arriba (Ctrl + M).
 $Script:Modo = ''
 $Script:ModoElegido = $false   # $true cuando la persona eligió el modo (en la pregunta inicial o con el botón)
-$Script:TabsSimple = @('Mi PC', 'Ajustes', 'Instalar', 'MisApps', 'Salud', 'Historial')
+# Modo Simple: lo de todos los días. La lista completa de ajustes queda en Avanzado (en Inicio están el asistente y los perfiles).
+$Script:TabsSimple = @('Mi PC', 'Monitor', 'Instalar', 'MisApps', 'Salud', 'Historial')
 # Títulos de los grupos del menú lateral (modo avanzado): van arriba de la primera sección de cada grupo.
 $Script:GruposTab = @{ 'Mi PC' = 'OPTIMIZAR'; 'Instalar' = 'PROGRAMAS'; 'Juegos' = 'JUEGOS Y RENDIMIENTO'; 'Respaldo' = 'SISTEMA' }
 $Script:Detalles = [System.Collections.ArrayList]::new()   # textos que se ocultan en modo simple
 $Script:IntroSimple = 'Respondé unas preguntas y Chauri Tune deja tu Windows más rápido, sin tocar nada que uses. Si algo no te gusta, lo deshacés con un clic.'
-$Script:IntroAvanzado = 'Herramienta para dejar Windows 10 y 11 optimizado justo después de formatear: privacidad, rendimiento, procesador, placa de video (NVIDIA, AMD e Intel), BIOS, programas y reparaciones. Todo está explicado y casi todo se puede deshacer.'
+$Script:IntroAvanzado = 'Optimizá Windows 10 y 11 al máximo y tené a mano las herramientas de todos los días: rendimiento, juegos, privacidad, placa de video (NVIDIA, AMD e Intel), limpieza, monitor de recursos, reparaciones y más. Todo está explicado y casi todo se puede deshacer.'
 
 function Aplicar-Modo {
     param([string]$Modo)
@@ -21305,16 +24584,18 @@ function Aplicar-Modo {
     foreach ($ti in @($c.Tabs.Items)) {
         $nom = [string]$ti.Tag
         if (-not $nom) { $nom = [string]$ti.Header }
-        $ti.Visibility = $(if (-not $simple -or $Script:TabsSimple -contains $nom) { $vis } else { $col })
+        $ti.Visibility = $(if ($nom -eq 'Configuracion') { $col } elseif (-not $simple -or $Script:TabsSimple -contains $nom) { $vis } else { $col })
         $ti.Uid = $(if (-not $simple -and -not $Script:EstilosSimples -and $Script:GruposTab.ContainsKey($nom)) { [string]$Script:GruposTab[$nom] } else { '' })
     }
     if ($simple -and $c.Tabs.SelectedItem -and $c.Tabs.SelectedItem.Visibility -ne $vis) { $c.Tabs.SelectedIndex = 0 }
     # En modo simple, Ajustes queda con lo justo: perfiles principales, aplicar y la lista.
-    foreach ($n in 'PanelMiPcAvanzado', 'PanelOrdenSugerido', 'FilaEstadoAj', 'BtnMin', 'BtnDeshacer') { if ($c[$n]) { $c[$n].Visibility = $(if ($simple) { $col } else { $vis }) } }
+    foreach ($n in 'FilaEstadoAj', 'BtnMin', 'BtnDeshacer') { if ($c[$n]) { $c[$n].Visibility = $(if ($simple) { $col } else { $vis }) } }
     foreach ($d in $Script:Detalles) { try { $d.Visibility = $(if ($simple) { $col } else { $vis }) } catch { } }
     if ($c.TxtIntro) { $c.TxtIntro.Text = $(if ($simple) { $Script:IntroSimple } else { $Script:IntroAvanzado }) }
     try { Actualizar-TarjetaAsistente } catch { }
     try { Poner-EstadoMiPc } catch { }
+    # Tu equipo se resume en Simple: se vuelve a armar al cambiar de modo
+    try { if ($Script:Ctl.PanelMiPc -and $Script:Ctl.PanelMiPc.Children.Count -gt 0) { $Script:Ctl.PanelMiPc.Children.Clear(); Construir-MiPc } } catch { }
     try { if ($Script:LogListo) { Dibujar-Historial } } catch { }
     # En modo simple no hay modo simulación: todo se aplica con una confirmación clara y un punto de restauración.
     if ($c.Banner) {
@@ -21361,8 +24642,8 @@ function Aplicar-Modo {
     }
 }
 
-# Tarjeta del asistente en Mi PC: antes de optimizar invita a empezar; después muestra que la PC ya está optimizada.
-# Círculo grande con el ícono de la tarjeta principal de Mi PC (rayo antes de optimizar, tilde verde después).
+# Tarjeta del asistente en Inicio: antes de optimizar invita a empezar; después muestra que la PC ya está optimizada.
+# Círculo grande con el ícono de la tarjeta principal de Inicio (rayo antes de optimizar, tilde verde después).
 function Poner-IconoAsistente {
     param([int]$Glifo, [string]$Color)
     try {
@@ -21438,10 +24719,10 @@ function Ajustar-Lateral {
     if ($anchoElegido) { $compacto = ($anchoElegido -lt 130) }
     else { $compacto = ($Script:Modo -ne 'simple') -and ($w -lt $(if ($Script:LateralCompacto) { 1420 } else { 1380 })) }
     $anchoFinal = $(if ($anchoElegido) { $anchoElegido } elseif ($compacto) { 52 } else { 200 })
-    # Ventanas bajas (768 px de alto o menos): secciones más juntas y sin títulos de grupo (solo un espacio entre
+    # Ventanas bajas (menos de 960 px de alto): secciones más juntas y sin títulos de grupo (solo un espacio entre
     # grupos), así entran todas sin tener que desplazar el menú.
     $h0 = $Script:Ventana.ActualHeight
-    $denso = ($Script:Modo -ne 'simple') -and ($h0 -gt 0) -and ($h0 -lt $(if ($Script:LateralDenso) { 920 } else { 880 }))
+    $denso = ($Script:Modo -ne 'simple') -and ($h0 -gt 0) -and ($h0 -lt $(if ($Script:LateralDenso) { 1000 } else { 960 }))
     try { $lat = $c.Tabs.Template.FindName('Lateral', $c.Tabs); if ($lat) { $lat.Width = $anchoFinal } } catch { }
     try {
         $vis = $(if ($Script:Modo -eq 'simple') { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible })
@@ -21451,7 +24732,14 @@ function Ajustar-Lateral {
     if ($compacto -eq $Script:LateralCompacto -and $denso -eq $Script:LateralDenso) { return }
     $Script:LateralCompacto = $compacto
     $Script:LateralDenso = $denso
-    try { Preparar-PieLateral; $pie = $c.Tabs.Template.FindName('PieLateral', $c.Tabs); if ($pie) { $pie.Visibility = $(if ($compacto) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }) } } catch { }
+    # Con el menú plegado (solo íconos) el pie queda solo con el engranaje de Configuración
+    try {
+        Preparar-PieLateral
+        $vc = $(if ($compacto) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible })
+        foreach ($nn in 'BtnComunidadLateral', 'BtnApoyoLateral', 'TxtVersionLateral') { $x = $c.Tabs.Template.FindName($nn, $c.Tabs); if ($x -and $x.Tag -ne 'oculto') { if ($compacto) { $x.Tag = [string]$x.Visibility; $x.Visibility = $vc } elseif ($x.Tag) { $x.Visibility = [System.Windows.Visibility]$x.Tag; $x.Tag = $null } } }
+        $bcf = $c.Tabs.Template.FindName('BtnConfigLateral', $c.Tabs)
+        if ($bcf -and $bcf.Content -is [System.Windows.Controls.Panel]) { $bcf.Content.Children[1].Visibility = $vc }
+    } catch { }
     foreach ($ti in @($c.Tabs.Items)) {
         try {
             $h = $ti.Header
@@ -21463,7 +24751,7 @@ function Ajustar-Lateral {
             $grupo = ($Script:Modo -ne 'simple' -and $Script:GruposTab.ContainsKey($nom))
             if ($grupo) { $ti.Uid = $(if ($denso) { '' } elseif ($compacto) { $(if ($nom -eq 'Mi PC') { '' } else { ' ' }) } else { [string]$Script:GruposTab[$nom] }) }
             $ti.Margin = New-Object System.Windows.Thickness(0, $(if ($denso -and $grupo -and $nom -ne 'Mi PC') { 8 } else { 0 }), 0, 0)
-            $ti.Padding = $(if ($denso) { [System.Windows.Thickness]::new(12, 4, 12, 4) } else { [System.Windows.Thickness]::new(12, 8, 12, 8) })
+            $ti.Padding = $(if ($denso) { [System.Windows.Thickness]::new(12, 4, 12, 4) } else { [System.Windows.Thickness]::new(12, 7, 12, 7) })
         } catch { }
     }
 }
@@ -21509,6 +24797,19 @@ function Preparar-PieLateral {
     if (-not $ver) { return }
     $Script:PieLateralListo = $true
     $ver.Text = ('Chauri Tune {0} · gratis y de código abierto' -f $Script:VersionScript)
+    $bcf = $t.Template.FindName('BtnConfigLateral', $t)
+    if ($bcf) {
+        $spf = [System.Windows.Controls.StackPanel]::new()
+        $spf.Orientation = [System.Windows.Controls.Orientation]::Horizontal
+        $gf = Nuevo-Glifo 0xE713 14 'BrTextoSuave'
+        $gf.Margin = [System.Windows.Thickness]::new(0, 1, 10, 0)
+        $txf = [System.Windows.Controls.TextBlock]::new()
+        $txf.Text = 'Configuración'
+        [void]$spf.Children.Add($gf); [void]$spf.Children.Add($txf)
+        $bcf.Content = $spf
+        $bcf.ToolTip = 'Idioma, tema, inicio con Windows, ícono junto al reloj, modo simulación y más'
+        $bcf.Add_Click({ Ir-Pestana 'Configuracion' })
+    }
     $ver.TextWrapping = [System.Windows.TextWrapping]::Wrap
     $bc = $t.Template.FindName('BtnComunidadLateral', $t)
     if ($bc -and $Script:LinkComunidad -match '^https://') {
@@ -21670,6 +24971,10 @@ function Deshacer-Ultima {
         }
         try { Remove-Item -LiteralPath $Script:RutaUltima -Force -ErrorAction SilentlyContinue } catch { }
         $Script:Ultima = $null
+        # Lo que "se había perdido" ya no tiene sentido después de deshacer
+        $Script:Perdidas = @()
+        try { $Script:Ctl.BtnMarcarPerdidas.Visibility = [System.Windows.Visibility]::Collapsed; $Script:Ctl.BtnVerPerdidas.Visibility = [System.Windows.Visibility]::Collapsed } catch { }
+        Anotar-Deshecho ((Cant $ids.Count 'se deshizo la optimización del {1:dd/MM HH:mm} (1 ajuste)' 'se deshizo la optimización del {1:dd/MM HH:mm} ({0} ajustes)') -f $ids.Count, $u.Fecha) $ids.Count
         Registrar 'Listo: la última optimización se deshizo. Reiniciá la PC para que todo vuelva a como estaba.' 'OK'
     }
     if ($Script:Ctl.Tabs) {
@@ -21723,7 +25028,7 @@ function Mostrar-Ultima {
     if (-not $Script:Ultima) { $c.BrdUltima.Visibility = [System.Windows.Visibility]::Collapsed; return }
     $u = $Script:Ultima
     $c.BrdUltima.Visibility = [System.Windows.Visibility]::Visible
-    $c.TxtUltima.Text = ('Última optimización: {0:dd/MM/yyyy} a las {0:HH:mm} · {1} cambios que podés deshacer con un clic. Si notás algo raro desde entonces (algo que no conecta, un juego que se cierra), deshacela.' -f $u.Fecha, $u.Ids.Count)
+    $c.TxtUltima.Text = ((Cant $u.Ids.Count 'Última optimización: {0:dd/MM/yyyy} a las {0:HH:mm} · 1 cambio que podés deshacer con un clic. Si notás algo raro desde entonces (algo que no conecta, un juego que se cierra), deshacela.' 'Última optimización: {0:dd/MM/yyyy} a las {0:HH:mm} · {1} cambios que podés deshacer con un clic. Si notás algo raro desde entonces (algo que no conecta, un juego que se cierra), deshacela.') -f $u.Fecha, $u.Ids.Count)
     $p = @(Problemas-DesdeUltima)
     if ($p.Count -gt 0) {
         $txt = ('Desde esa optimización Windows registró: {0}. Puede no tener relación (RAM con overclock, drivers, temperatura), pero si antes no te pasaba, probá deshacerla. En Salud > Chequeo de salud está el detalle.' -f ($p -join '; '))
@@ -21742,7 +25047,7 @@ function Mostrar-Ultima {
 # Salir del modo simulación desde el asistente (con su propia confirmación).
 function Salir-Simulacion {
     if (-not $Script:Simulacion) { return $true }
-    if (-not (Confirmar "Para optimizar de verdad hay que salir del modo simulación.`n`nAntes del primer cambio se ofrece crear un punto de restauración, y después podés deshacer todo con el botón ""Deshacer la última optimización"" de Mi PC.`n`n¿Continuar?")) { return $false }
+    if (-not (Confirmar "Para optimizar de verdad hay que salir del modo simulación.`n`nAntes del primer cambio se ofrece crear un punto de restauración, y después podés deshacer todo con el botón ""Deshacer la última optimización"" de Inicio.`n`n¿Continuar?")) { return $false }
     $Script:IgnorarSim = $true
     $Script:Ctl.ChkSim.IsChecked = $false
     $Script:IgnorarSim = $false
@@ -21752,7 +25057,8 @@ function Salir-Simulacion {
 }
 
 function Optimizar-Ahora {
-    Ejecutar-Ajustes $false -Directo
+    param([switch]$DesdeAsistente)
+    Ejecutar-Ajustes $false -Directo -DesdeAsistente:$DesdeAsistente
 }
 
 # =====================================================================
@@ -21910,11 +25216,17 @@ F5              Volver a revisar el estado de los ajustes
 F11             Pantalla completa (F11 o Esc para salir)
 Ctrl + 1 a 9    Ir a la pestaña 1 a 9 (de las que estás viendo)
 Ctrl + K        Buscar en todo Chauri Tune: pestañas, secciones, ajustes, programas y herramientas
-Ctrl + F        Buscar en la pestaña que estás viendo (Ajustes, Instalar, Desinstalar, Inicio o Servicios)
+Ctrl + F        Buscar en la pestaña que estás viendo (Ajustes, Instalar, Desinstalar, Arranque o Servicios)
 Ctrl + Enter    Aplicar los ajustes marcados (en la pestaña Ajustes)
 Ctrl + M        Cambiar entre modo simple y avanzado
-Ctrl + T        Cambiar el tema (claro, oscuro, medianoche)
+Ctrl + T        Pasar al tema siguiente
 Esc             Borrar la búsqueda en la que estás escribiendo
+
+Desde cualquier programa (con Chauri Tune abierto o junto al reloj):
+Ctrl + Alt + C  Panel rápido
+Ctrl + Alt + M  Monitor de recursos
+Ctrl + Alt + P  Reproductor de música
+Ctrl + Alt + R  Liberar la memoria RAM
 
 Línea de comandos (desde PowerShell como administrador, sin abrir la ventana):
 
@@ -22056,8 +25368,11 @@ Códigos de salida: 0 = bien, 1 = hubo errores, 2 = parámetros incorrectos.
 
 function Construir-MiPc {
     $panel = $Script:Ctl.PanelMiPc
-    [void]$panel.Children.Add((Nuevo-Titulo '4. Tu equipo (detectado)'))
-    foreach ($i in $Script:Hw.Info) {
+    [void]$panel.Children.Add((Nuevo-Titulo 'Tu equipo (detectado)'))
+    # En modo Simple, solo lo que cualquiera reconoce (el resto aparece en Avanzado)
+    $infoVer = @($Script:Hw.Info)
+    if ($Script:Modo -eq 'simple') { $infoVer = @($infoVer | Where-Object { @('Sistema', 'Procesador', 'Gráficos', 'Memoria RAM', 'Disco de Windows', 'Equipo') -contains [string]$_.E }) }
+    foreach ($i in $infoVer) {
         $fila = [System.Windows.Controls.DockPanel]::new()
         $fila.Margin = [System.Windows.Thickness]::new(0, 3, 0, 3)
         $gi = if ($Script:GlifosInfo.ContainsKey([string]$i.E)) { [int]$Script:GlifosInfo[[string]$i.E] } else { Glifo-Texto $i.E -Defecto 0xE946 }
@@ -22079,11 +25394,13 @@ function Construir-MiPc {
         $v = [System.Windows.Controls.TextBlock]::new()
         $v.Text = $i.V
         $v.TextWrapping = [System.Windows.TextWrapping]::Wrap
+        # Los datos van en el color de texto (el acento queda para títulos, botones y lo elegido)
+        $v.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
         [void]$fila.Children.Add($l)
         [void]$fila.Children.Add($v)
         [void]$panel.Children.Add($fila)
     }
-    [void]$panel.Children.Add((Nuevo-Titulo '5. Qué conviene revisar'))
+    [void]$panel.Children.Add((Nuevo-Titulo 'Qué conviene revisar'))
     if ($Script:Hw.Alertas.Count -eq 0) {
         $t = [System.Windows.Controls.TextBlock]::new()
         $t.Text = [string][char]0x2714 + '  No se detectaron puntos de atención. Igual repasá las guías de la pestaña "Guías y drivers".'
@@ -22413,7 +25730,7 @@ function Conectar-Eventos {
             $Script:IgnorarSim = $false
         }
     })
-    $c.BtnTema.Add_Click({ Aplicar-Tema (Siguiente-Tema); Guardar-Config })
+    $c.BtnTema.Add_Click({ try { Abrir-PaletaTemas } catch { Aplicar-Tema (Siguiente-Tema); Guardar-Config } })
     $c.BtnMinimizar.Add_Click({ $Script:Ventana.WindowState = [System.Windows.WindowState]::Minimized })
     $c.BtnCerrarVentana.Add_Click({ $Script:Ventana.Close() })
     $c.BtnPantallaCompleta.Add_Click({ Cambiar-PantallaCompleta })
@@ -22431,6 +25748,15 @@ function Conectar-Eventos {
     $c.BtnPartidaLista.Add_Click({ Armar-ListaPartida })
     $c.BtnPartidaIniciar.Add_Click({ try { Iniciar-ModoPartida } catch { Registrar ('Modo partida: {0}' -f $_.Exception.Message) 'ERROR' } })
     $c.BtnPartidaVolver.Add_Click({ Volver-ModoPartida })
+    foreach ($par in @(@('ChkSesPlan', 'Plan'), @('ChkSesHz', 'Hz'), @('ChkSesNotif', 'Notif'), @('ChkSesMem', 'Mem'), @('ChkSesFondo', 'Fondo'), @('ChkSesTimer', 'Timer'))) {
+        $cb = $c[$par[0]]
+        $cb.IsChecked = [bool]$Script:SesOpc[$par[1]]
+        $cb.Tag = $par[1]
+        $cb.Add_Click({ param($s2, $e2) $Script:SesOpc[[string]$s2.Tag] = ($s2.IsChecked -eq $true); Guardar-Config })
+    }
+    # El temporizador de 0,5 ms solo para todo el sistema en Windows 11
+    if ($Script:EsWin10) { $c.ChkSesTimer.Visibility = [System.Windows.Visibility]::Collapsed }
+    Actualizar-UiSesion
     $c.BtnBrilloDetectar.Add_Click({ Correr-Tarea 'Brillo de los monitores' { Detectar-Brillo } })
     $c.BtnAudioActualizar.Add_Click({ Cargar-PanelAudio })
     $c.BtnInicioActualizar.Add_Click({ Cargar-PanelInicio })
@@ -22461,11 +25787,7 @@ function Conectar-Eventos {
         Correr-Tarea 'Punto de restauración' { [void](Nuevo-PuntoRestauracion) }
     })
 
-    # --- Mi PC: perfiles ---
-    $c.BtnPerfilGaming.Add_Click({ Elegir-Perfil 'gaming' 'Gaming' })
-    $c.BtnPerfilProd.Add_Click({ Elegir-Perfil 'produccion' 'Producción y desarrollo' })
-    $c.BtnPerfilTrabajo.Add_Click({ Elegir-Perfil 'trabajo' 'Trabajo y oficina' })
-    $c.BtnPerfilBasico.Add_Click({ Elegir-Perfil 'basico' 'Básico y seguro' })
+    # --- Perfiles (se eligen en Ajustes) ---
     $c.BtnModo.Add_Click({ Cambiar-Modo })
     $c.BtnModoSimple.Add_Click({ if ($Script:Modo -ne 'simple') { Cambiar-Modo } })
     $c.BtnMasAj.Add_Click({ param($s, $e) Menu-MisPerfiles $s })
@@ -22517,7 +25839,6 @@ function Conectar-Eventos {
     $c.BtnExportarPerfil.Add_Click({ Exportar-Perfil })
     $c.BtnCargarSel.Add_Click({ Importar-Perfil })
 
-    $c.BtnIrGuia.Add_Click({ Generar-Guia-Pantalla; $Script:Ctl.Tabs.SelectedItem = $Script:Ctl.TabGuia })
     $c.BtnGuiaGenerar.Add_Click({ Generar-Guia-Pantalla })
     $c.BtnGuiaGuardar.Add_Click({ Guardar-Guia })
     $c.BtnGuiaPdf.Add_Click({ Guardar-GuiaPdf })
@@ -22568,7 +25889,10 @@ function Conectar-Eventos {
     $c.HdrSvcInicio.Add_MouseLeftButtonUp({ Menu-FiltroSvc 'Inicio' $Script:SvcTitulos['Inicio'] })
     $c.HdrSvcNota.Add_MouseLeftButtonUp({ Menu-FiltroSvc 'Nota' $Script:SvcTitulos['Nota'] })
     $c.ChkSvcAuto.Add_Unchecked({ Cargar-Servicios })
-    $c.LstSvc.Add_SelectionChanged({ Mostrar-DescServicio })
+    # Los botones de cambiar el servicio se habilitan recién cuando hay uno elegido
+    $Script:EstadoBotonesSvc = { $hay = ($null -ne $Script:Ctl.LstSvc.SelectedItem); foreach ($n in 'BtnSvcManual', 'BtnSvcDesactivar', 'BtnSvcAuto', 'BtnSvcRestaurar') { try { $Script:Ctl[$n].IsEnabled = $hay } catch { } } }
+    & $Script:EstadoBotonesSvc
+    $c.LstSvc.Add_SelectionChanged({ Mostrar-DescServicio; & $Script:EstadoBotonesSvc })
     $c.BtnSvcManual.Add_Click({ Cambiar-ServicioSel 'Manual' })
     $c.BtnSvcDesactivar.Add_Click({ Cambiar-ServicioSel 'Disabled' })
     $c.BtnSvcAuto.Add_Click({ Cambiar-ServicioSel 'Automatic' })
@@ -22581,10 +25905,20 @@ function Conectar-Eventos {
         $Script:Ctl.PanelSalud.Visibility = $(if ($verTexto) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible })
         Poner-TextoBoton $Script:Ctl.BtnSaludTexto $(if ($verTexto) { 'Ver como tarjetas' } else { 'Ver como texto' })
     })
-    $c.BtnBateria.Add_Click({ Informe-Bateria })
+    $c.BtnBateria.Add_Click({ Correr-Tarea 'Informe de la batería' { Informe-Bateria } })
     $c.BtnCopiarSalud.Add_Click({ try { [System.Windows.Clipboard]::SetText([string]$Script:Ctl.TxtSalud.Text); Registrar 'Informe de salud copiado al portapapeles.' 'INFO'; [void](Dialogo 'Listo: el informe quedó copiado. Pegalo con Ctrl + V donde quieras.' 'Chauri Tune' 'Ok') } catch { } })
     $c.BtnMonIniciar.Add_Click({ Iniciar-Monitor })
     # --- Monitor de recursos y memoria ---
+    $c.BtnRapRam.Add_Click({
+        $Script:TmpRap = ''
+        Correr-Tarea 'Liberar RAM' { $Script:TmpRap = Rapida-LiberarRam }
+        $Script:Ctl.TxtRapida.Text = [string]$Script:TmpRap
+    })
+    $c.BtnRapTemp.Add_Click({
+        $Script:TmpRap = ''
+        Correr-Tarea 'Borrar temporales' { $Script:TmpRap = Rapida-BorrarTemp }
+        $Script:Ctl.TxtRapida.Text = [string]$Script:TmpRap
+    })
     $c.BtnMonPausa.Add_Click({
         $Script:RecPausa = -not $Script:RecPausa
         Poner-TextoBoton $Script:Ctl.BtnMonPausa $(if ($Script:RecPausa) { 'Reanudar' } else { 'Pausar' })
@@ -22647,7 +25981,6 @@ function Conectar-Eventos {
     $c.BtnVigiaInstalar.Add_Click({ Correr-Tarea 'Modo juego fijo' { Instalar-Vigia } })
     $c.BtnVigiaQuitar.Add_Click({ Correr-Tarea 'Modo juego fijo' { Quitar-Vigia } })
     $c.ChkAuto.Add_Unchecked({ Detener-Auto })
-    $c.BtnActualizarTodo.Add_Click({ Correr-Tarea 'Actualizar todo' { Actualizar-Todo } })
 
     $c.BtnDesActualizar.Add_Click({ Correr-Tarea 'Lista de instalados' { Mostrar-Instalados -Recargar } })
     $c.BtnDesDesinstalar.Add_Click({ Correr-Tarea 'Desinstalar' { Desinstalar-Seleccionados } })
@@ -22683,9 +26016,14 @@ function Conectar-Eventos {
     $c.BtnEspacioAbrir.Add_Click({ $p = ([string]$Script:Ctl.TxtEspacioRuta.Text).Trim(); if ($p -and (Test-Path $p)) { Start-Process 'explorer.exe' $p } })
     $c.BtnTempMedir.Add_Click({
         $cs = @(Carpetas-TempElegidas)
-        if ($cs.Count -eq 0) { Aviso 'Marcá al menos una carpeta.'; return }
+        $nv = ($Script:Ctl.ChkTempNavegadores.IsChecked -eq $true)
+        if ($cs.Count -eq 0 -and -not $nv) { Aviso 'Marcá al menos una carpeta.'; return }
         $dd = Dias-TempElegidos
-        Correr-Tarea 'Medir temporales' { Seccion 'Archivos temporales'; Medir-Temporales -Carpetas $cs -Dias $dd }
+        Correr-Tarea 'Medir temporales' {
+            Seccion 'Archivos temporales'
+            if ($cs.Count -gt 0) { Medir-Temporales -Carpetas $cs -Dias $dd }
+            if ($nv) { Limpiar-CacheNavegadores -SoloMedir }
+        }
     })
     $c.BtnTempLimpiar.Add_Click({ Limpiar-TempAhora })
     $c.BtnAppsOptimizar.Add_Click({ Ejecutar-MisApps $false })
@@ -22732,6 +26070,13 @@ function Conectar-Eventos {
         else { Quitar-InicioWindows }
     })
     $c.ChkAtajo.IsChecked = $Script:AtajoPanel
+    $c.ChkAtajosExtra.IsChecked = (-not $Script:AtajosApagados)
+    $c.ChkAtajosExtra.Add_Click({
+        $on = ($Script:Ctl.ChkAtajosExtra.IsChecked -eq $true)
+        if ($on) { $Script:AtajosApagados = $false; Iniciar-Atajos; Registrar 'Atajos activados: Ctrl + Alt + M (monitor), Ctrl + Alt + P (reproductor) y Ctrl + Alt + R (liberar RAM).' 'OK' }
+        else { Quitar-Atajos; $Script:AtajosApagados = $true; Registrar 'Atajos de monitor, reproductor y RAM desactivados.' 'INFO' }
+        Guardar-Config
+    })
     $c.ChkAtajo.Add_Click({
         $Script:AtajoPanel = ($Script:Ctl.ChkAtajo.IsChecked -eq $true)
         if ($Script:AtajoPanel) { Iniciar-Atajo; if ($Script:Atajo) { Registrar 'Atajo activado: Ctrl + Alt + C abre el panel rápido.' 'OK' } } else { Detener-Atajo; Registrar 'Atajo de teclado desactivado.' 'INFO' }
@@ -22810,9 +26155,12 @@ function Conectar-Eventos {
         }
         if (-not $Script:Saliendo) {
             $modo = $Script:AlCerrar
+            # Si ya está junto al reloj (se eligió antes en esta sesión o arrancó ahí), cerrar la ventana solo la esconde:
+            # no se vuelve a preguntar. Para salir del todo: clic derecho en el ícono > Salir.
+            if (-not $modo -and $Script:Bandeja) { $modo = 'bandeja' }
             if (-not $modo) {
                 $activos = $(if ($Script:MonTimer -or $Script:AutoTimer -or $Script:MemAutoTimer -or $Script:BatTimer) { "`n`nAhora tenés funciones activas (monitor de temperaturas, modo juego automático, memoria o batería): junto al reloj siguen andando; si salís, se apagan." } else { '' })
-                $r = Dialogo ("¿Querés salir de Chauri Tune o dejarlo junto al reloj?`n`nJunto al reloj queda su ícono, casi sin usar recursos. Un clic abre el panel rápido: buscador, liberar memoria, modo partida, modo presentación, frecuencia de la pantalla, brillo y arreglos de problemas comunes. Doble clic vuelve a abrir la ventana." + $activos + "`n`nPara que no pregunte más, elegilo en Configuración > Al cerrar la ventana.") 'Chauri Tune' 'Pregunta' @('Dejar junto al reloj', 'Salir', 'Cancelar') -Cancelar 2
+                $r = Dialogo ("¿Querés salir de Chauri Tune o dejarlo junto al reloj?`n`nJunto al reloj queda su ícono, casi sin usar recursos. Un clic abre el panel rápido (liberar RAM, sonido, pantalla, modo partida, arreglos y más); doble clic vuelve a abrir la ventana." + $activos + "`n`nPara que no pregunte más, elegilo en Configuración > Al cerrar la ventana.") 'Chauri Tune' 'Pregunta' @('Dejar junto al reloj', 'Salir', 'Cancelar') -Cancelar 2
                 if ($r -ne 0 -and $r -ne 1) { $e.Cancel = $true; return }
                 $modo = $(if ($r -eq 0) { 'bandeja' } else { 'salir' })
             }
@@ -22825,7 +26173,7 @@ function Conectar-Eventos {
                 Programar-Compactar
                 if (-not $Script:GloboBandejaVisto) {
                     $Script:GloboBandejaVisto = $true
-                    try { $Script:AccionGlobo = $null; $Script:Bandeja.ShowBalloonTip(5000, 'Chauri Tune', 'Sigo acá, junto al reloj. Clic: panel rápido. Clic derecho: menú. Doble clic: abrir la ventana.', [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
+                    try { $Script:AccionGlobo = $null; if (Globo-Permitido) { $Script:Bandeja.ShowBalloonTip(5000, 'Chauri Tune', 'Sigo acá, junto al reloj. Clic: panel rápido. Clic derecho: menú. Doble clic: abrir la ventana.', [System.Windows.Forms.ToolTipIcon]::Info) } } catch { }
                 }
                 return
             }
@@ -22833,7 +26181,9 @@ function Conectar-Eventos {
         Guardar-Config
         try { Detener-MonitorRecursos } catch { }
         try { if ($Script:MonTimer) { $Script:MonTimer.Stop() } } catch { }
-        try { if ($Script:AutoTimer) { $Script:AutoTimer.Stop() }; Restaurar-PlanAuto } catch { }
+        try { if ($Script:AutoTimer) { $Script:AutoTimer.Stop() } } catch { }
+        # Si quedó una partida en curso (manual o automática), al salir se vuelve todo a como estaba.
+        try { if ($Script:Sesion) { [void](Terminar-Sesion) } } catch { }
         try { Detener-MemAuto } catch { }
         try { Detener-AvisoBateria } catch { }
     })
@@ -22841,7 +26191,7 @@ function Conectar-Eventos {
 
 # Íconos de Windows (Segoe Fluent Icons en Windows 11, Segoe MDL2 Assets como respaldo).
 $Script:IconosTab = @{
-    'Mi PC' = 0xE7F4; 'MiGuia' = 0xE7BC; 'Ajustes' = 0xE713; 'Historial' = 0xE81C; 'Instalar' = 0xE896; 'Desinstalar' = 0xE74D; 'MisApps' = 0xE71D
+    'Mi PC' = 0xE80F; 'MiGuia' = 0xE7BC; 'Ajustes' = 0xE713; 'Historial' = 0xE81C; 'Instalar' = 0xE896; 'Desinstalar' = 0xE74D; 'MisApps' = 0xE71D
     'Inicio' = 0xE768; 'Servicios' = 0xE912; 'Juegos' = 0xE7FC; 'Medir FPS' = 0xEC4A; 'Salud' = 0xE95E; 'Monitor' = 0xE9D2; 'Respaldo' = 0xE8F7
     'Herramientas' = 0xE90F; 'Guias' = 0xE897; 'Configuracion' = 0xE7EF
 }
@@ -22849,6 +26199,13 @@ $Script:IconosTab = @{
 function Poner-IconosPestanas {
     $fuente = [System.Windows.Media.FontFamily]::new('Segoe Fluent Icons, Segoe MDL2 Assets')
     foreach ($ti in @($Script:Ctl.Tabs.Items)) {
+        # La pestaña elegida pinta su nombre con el color del tema, y WPF le pasa ese color (y la negrita) a todo lo que
+        # hay adentro: los datos de la página salían del color de acento (en Cereza parecían errores). El contenido
+        # usa siempre el color de texto normal.
+        if ($ti.Content -is [System.Windows.FrameworkElement]) {
+            $ti.Content.SetResourceReference([System.Windows.Documents.TextElement]::ForegroundProperty, 'BrTexto')
+            $ti.Content.SetValue([System.Windows.Documents.TextElement]::FontWeightProperty, [System.Windows.FontWeights]::Normal)
+        }
         $txt = [string]$ti.Header
         if (-not $txt) { continue }
         # La clave interna es el Tag del XAML (no cambia con el idioma); el texto visible es el Header.
@@ -23002,27 +26359,34 @@ try {
         if ($Script:Ventana.MinHeight -gt $Script:Ventana.Height) { $Script:Ventana.MinHeight = $Script:Ventana.Height }
     } catch { }
     Restaurar-Ventana
+    try { $Script:Ventana.Add_SizeChanged({ Ajustar-BotonesEncabezado }) } catch { }
+    # Si se cambia la escala de Windows con Chauri Tune abierto, la ventana se vuelve a acomodar a la pantalla
+    try { $Script:Ventana.Add_DpiChanged({ Con-Retardo 'EncajarDpi' { Encajar-Ventana -Dpi } 400 }) } catch { }
+    # Al salir de maximizada vuelve a un tamaño que entra en la pantalla (el anterior pudo quedar grande si cambió la escala)
+    try { $Script:Ventana.Add_StateChanged({ if ($Script:Ventana.WindowState -eq [System.Windows.WindowState]::Normal) { Con-Retardo 'EncajarVentana' { Encajar-Ventana } 200 } }) } catch { }
+    try { Iniciar-Atajos } catch { }
+    try { Iniciar-AvisoDisco } catch { }
     try {
         $wa = [System.Windows.SystemParameters]::WorkArea
         $Script:PantallaChica = ($wa.Height -lt 900)
         if ($Script:PantallaChica -and -not $Script:CfgVentana) { $Script:Ventana.WindowState = [System.Windows.WindowState]::Maximized }
     } catch { $Script:PantallaChica = $false }
     foreach ($n in 'BtnPunto', 'BtnMinimizar', 'BtnCerrarVentana', 'PanelBotonesHeader', 'BtnPantallaCompleta', 'TxtIcoPantalla', 'ChkPuntoAuto', 'TxtSistema', 'Banner', 'ChkSim', 'TxtBanner', 'BtnTema', 'Tabs', 'PanelMiPc',
-                   'BtnPerfilGaming', 'BtnPerfilProd', 'BtnPerfilTrabajo', 'BtnPerfilBasico',
+                   
                    'BtnRec', 'BtnGaming', 'BtnProd', 'BtnTrabajo', 'BtnMin', 'BtnNada', 'BtnAplicar', 'BtnDeshacer',
                    'BtnGuardarSel', 'BtnCargarSel', 'BtnExportarPerfil', 'PanelMisPerfiles', 'TxtBuscarAj', 'PanelAjustes',
                    'BtnInstalar', 'BtnDesinstalar', 'BtnActualizar', 'BtnLimpiarInst',
                    'BtnPackBasico', 'BtnPackGaming', 'BtnPackProd', 'BtnPackTrabajo', 'TxtBuscarIn', 'PanelInstalar',
-                   'PanelAcc', 'PanelGuias', 'BtnIrGuia', 'BtnGuiaGenerar', 'BtnGuiaGuardar', 'BtnGuiaCopiar', 'TxtGuia', 'BtnGuiaPdf', 'BtnGuiaTexto', 'SvGuia', 'PanelGuia', 'TabAjustes', 'TabGuia',
+                   'PanelAcc', 'PanelGuias', 'BtnGuiaGenerar', 'BtnGuiaGuardar', 'BtnGuiaCopiar', 'TxtGuia', 'BtnGuiaPdf', 'BtnGuiaTexto', 'SvGuia', 'PanelGuia', 'TabAjustes', 'TabGuia',
                    'BtnJuegoElegir', 'TxtJuegoRuta', 'ChkJuegoGpu', 'ChkJuegoFso', 'ChkJuegoPrioridad', 'BtnJuegoAplicar', 'BtnJuegoQuitar', 'BtnJuegoListar', 'TxtJuegosLista', 'BtnDesmarcar', 'BtnDesBloat', 'BtnDesAv', 'BtnDesSinUso', 'BtnDesMasUso', 'CmbDesDias', 'BtnOcultosBuscar', 'BtnOcultosAplicar', 'BtnOcultosRestaurar', 'PanelOcultos', 'BtnDesWinget', 'BtnDesForzar', 'BtnDesOrdNombre', 'BtnDesOrdTamano', 'BtnDesOrdFecha', 'BtnRestosBuscar', 'BtnRestosBorrar', 'PanelRestos', 'BtnEspacioAnalizar', 'BtnEspacioSubir', 'BtnEspacioElegir', 'BtnEspacioAbrir', 'TxtEspacioRuta', 'TxtEspacioInfo', 'PanelEspacio', 'BtnEspacioGrandes', 'ChkLimVolcados', 'ChkLimInstDrivers', 'ChkLimRegistros', 'ChkLimDriversViejos', 'ChkLimPuntos', 'ChkLimWindowsViejo', 'BtnLimMedir', 'BtnLimLimpiar', 'BtnLimDescargas', 'TxtLimResumen',
-                   'ChkTempUsuario', 'ChkTempWindows', 'ChkTempTodo', 'BtnTempMedir', 'BtnTempLimpiar', 'BtnTempAbrir', 'BtnAppsOptimizar', 'BtnAppsDeshacer', 'BtnAppsMedir', 'BtnAppsActualizar', 'BtnAppsTodas', 'BtnAppsNav', 'BtnAppsCom', 'BtnAppsJuegos', 'BtnAppsMulti', 'BtnAppsTrabajo', 'BtnAppsOrdUso', 'BtnAppsOrdNombre', 'BtnAppsOrdCache', 'PanelMisApps', 'TxtAppsResumen',
+                   'ChkTempUsuario', 'ChkTempWindows', 'ChkTempNavegadores', 'ChkTempTodo', 'BtnTempMedir', 'BtnTempLimpiar', 'BtnTempAbrir', 'BtnAppsOptimizar', 'BtnAppsDeshacer', 'BtnAppsMedir', 'BtnAppsActualizar', 'BtnAppsTodas', 'BtnAppsNav', 'BtnAppsCom', 'BtnAppsJuegos', 'BtnAppsMulti', 'BtnAppsTrabajo', 'BtnAppsOrdUso', 'BtnAppsOrdNombre', 'BtnAppsOrdCache', 'PanelMisApps', 'TxtAppsResumen',
                    'BtnRedPing', 'BtnRedVelocidad', 'TxtRed', 'ChkProgLimpieza', 'ChkProgSalud', 'ChkProgActualizar', 'ChkProgRevision', 'ChkProgMensual', 'ChkProgPunto', 'ChkProgLimpiezaProf', 'ChkProgDisco', 'ChkProgTema', 'BtnProgGuardar', 'BtnMarcarPerdidas', 'BtnVerPerdidas', 'BtnCuidado', 'CmbAlCerrar', 'TxtDesBuscar', 'BtnDesDesinstalar', 'BtnDesActualizar', 'BtnDesTodos', 'BtnDesProgramas', 'BtnDesJuegos', 'BtnDesTienda', 'LstDes', 'TxtDesDetalle',
-                   'TxtMonCpu', 'TxtMonCpuDet', 'CnvMonCpu', 'TxtMonRam', 'TxtMonRamDet', 'CnvMonRam', 'TxtMonGpu', 'TxtMonGpuDet', 'CnvMonGpu', 'TxtMonDisco', 'TxtMonDiscoDet', 'CnvMonDisco', 'TxtMonRed', 'TxtMonRedDet', 'CnvMonRed', 'BtnMonPausa', 'TxtMonEstado', 'GrdMonMemoria', 'TxtMemUso', 'TxtMemMod', 'TxtMemEspera', 'TxtMemLibre', 'BtnMemEspera', 'BtnMemEsperaBaja', 'BtnMemConjuntos', 'BtnMemModificada', 'BtnMemAcceso', 'PanelPartida', 'BtnPartidaIniciar', 'BtnPartidaVolver', 'BtnPartidaLista', 'BtnBrilloDetectar', 'PanelBrillo', 'BtnAudioActualizar', 'PanelAudio', 'BtnBatRevisar', 'ChkBatAviso', 'ChkBatTarea', 'TxtBatLimite', 'PanelBaterias', 'ChkMemAuto', 'ChkMemSinJuego', 'ChkMemTarea', 'TxtMemRecom', 'BtnMemRecom', 'TxtMemAutoLibre', 'TxtMemAutoEspera', 'RbMonCpu', 'RbMonRam', 'RbMonIo', 'TxtMonProcesos', 'TxtMonRedProg',
-                   'BtnSalud', 'BtnBateria', 'BtnCopiarSalud', 'TxtSalud', 'PanelSalud', 'BtnSaludTexto', 'BtnMonIniciar', 'BtnMonDetener', 'TxtLimCpu', 'TxtLimGpu', 'TxtMonitor',
+                   'TxtMonCpu', 'TxtMonCpuDet', 'CnvMonCpu', 'TxtMonRam', 'TxtMonRamDet', 'CnvMonRam', 'TxtMonGpu', 'TxtMonGpuDet', 'CnvMonGpu', 'TxtMonDisco', 'TxtMonDiscoDet', 'CnvMonDisco', 'TxtMonRed', 'TxtMonRedDet', 'CnvMonRed', 'BtnMonPausa', 'TxtMonEstado', 'GrdMonMemoria', 'TxtMemUso', 'TxtMemMod', 'TxtMemEspera', 'TxtMemLibre', 'BtnMemEspera', 'BtnMemEsperaBaja', 'BtnMemConjuntos', 'BtnMemModificada', 'BtnMemAcceso', 'PanelPartida', 'BtnPartidaIniciar', 'BtnPartidaVolver', 'BtnPartidaLista', 'ChkSesPlan', 'ChkSesHz', 'ChkSesNotif', 'ChkSesMem', 'ChkSesFondo', 'ChkSesTimer', 'BtnBrilloDetectar', 'PanelBrillo', 'BtnAudioActualizar', 'PanelAudio', 'BtnBatRevisar', 'ChkBatAviso', 'ChkBatTarea', 'TxtBatLimite', 'PanelBaterias', 'ChkMemAuto', 'ChkMemSinJuego', 'ChkMemTarea', 'TxtMemRecom', 'BtnMemRecom', 'TxtMemAutoLibre', 'TxtMemAutoEspera', 'RbMonCpu', 'RbMonRam', 'RbMonIo', 'TxtMonProcesos', 'TxtMonRedProg',
+                   'BtnRapRam', 'BtnRapTemp', 'TxtRapida', 'TxtArranque', 'TxtHistDeshechos', 'ChkAtajosExtra', 'BtnSalud', 'BtnBateria', 'BtnCopiarSalud', 'TxtSalud', 'PanelSalud', 'BtnSaludTexto', 'BtnMonIniciar', 'BtnMonDetener', 'TxtLimCpu', 'TxtLimGpu', 'TxtMonitor',
                    'BtnRespElegir', 'TxtRespDestino', 'BtnRespTodo', 'ChkRespEscritorio', 'ChkRespDocumentos', 'ChkRespDescargas', 'ChkRespImagenes', 'ChkRespMusica',
                    'ChkRespVideos', 'ChkRespPartidas', 'ChkRespNavegadores', 'BtnRespArchivos', 'BtnRespProgramas', 'BtnRespReinstalar', 'BtnPerfilExportar', 'BtnPerfilImportar',
-                   'ChkAuto', 'ChkAutoPrioridad', 'ChkAutoPlan', 'ChkAutoAfinidad', 'BtnVigiaInstalar', 'BtnVigiaQuitar', 'TxtVigia', 'TxtAutoExtra', 'BtnActualizarTodo', 'BtnJuegosDetectar', 'BtnJuegosMarcar', 'BtnJuegosGpu', 'PanelMisJuegos', 'TxtJuegosRecom', 'BtnMarcarParcial', 'TxtContador', 'TxtAcumulado', 'ChkInicioWindows', 'ChkAtajo', 'ChkAvisosJuego', 'TxtVersionConfig', 'BtnVersionNueva', 'BtnDriverVideo', 'TxtEstadoMiPc', 'BtnEstado', 'BtnMarcarActivos', 'BtnSvcManual', 'BtnSvcDesactivar', 'BtnSvcAuto', 'BtnSvcRestaurar', 'BtnSvcActualizar', 'TxtSvcBuscar', 'ChkSvcAuto', 'LstSvc', 'TxtSvcDesc', 'HdrSvcEstado', 'HdrSvcInicio', 'HdrSvcNota',
-                   'PanelIrA', 'ChkSoloPerf', 'ChkSoloRec', 'RbEstTodos', 'RbEstEfecto', 'RbEstParte', 'RbEstSin', 'RbEstMarcados', 'BtnMarcarRec', 'ImgLogo', 'BtnAsistente', 'TxtAsistTitulo', 'TxtAsistDesc', 'BrdAsistente', 'BrdAsistIcono', 'TxtAsistIcono', 'TxtPaso1', 'FilaEstadoAj', 'BtnModo', 'TxtIntro', 'BrdUltima', 'TxtUltima', 'TxtProblemas', 'BtnOcultarProblemas', 'BtnDeshacerUltima', 'PanelMiPcAvanzado', 'PanelOrdenSugerido', 'PanelAntesDespues', 'BtnMedirAntes', 'BtnMedirDespues', 'BtnTarjeta', 'BtnInformeSoporte', 'BtnAutoprueba', 'BtnAccesoDirecto', 'BtnAperturaRapida', 'TxtApoyoTitulo', 'PanelApoyo', 'BtnPmInstalar', 'BtnPmBuscar', 'TxtPmEstado', 'BtnPmProcesos', 'TxtPmProceso',
+                   'ChkAuto', 'ChkAutoPrioridad', 'ChkAutoPlan', 'ChkAutoAfinidad', 'BtnVigiaInstalar', 'BtnVigiaQuitar', 'TxtVigia', 'TxtAutoExtra', 'BtnJuegosDetectar', 'BtnJuegosMarcar', 'BtnJuegosGpu', 'PanelMisJuegos', 'TxtJuegosRecom', 'BtnMarcarParcial', 'TxtContador', 'TxtAcumulado', 'ChkInicioWindows', 'ChkAtajo', 'ChkAvisosJuego', 'TxtVersionConfig', 'BtnVersionNueva', 'BtnDriverVideo', 'TxtEstadoMiPc', 'BtnEstado', 'BtnMarcarActivos', 'BtnSvcManual', 'BtnSvcDesactivar', 'BtnSvcAuto', 'BtnSvcRestaurar', 'BtnSvcActualizar', 'TxtSvcBuscar', 'ChkSvcAuto', 'LstSvc', 'TxtSvcDesc', 'HdrSvcEstado', 'HdrSvcInicio', 'HdrSvcNota',
+                   'PanelIrA', 'ChkSoloPerf', 'ChkSoloRec', 'RbEstTodos', 'RbEstEfecto', 'RbEstParte', 'RbEstSin', 'RbEstMarcados', 'BtnMarcarRec', 'ImgLogo', 'BtnAsistente', 'TxtAsistTitulo', 'TxtAsistDesc', 'BrdAsistente', 'BrdAsistIcono', 'TxtAsistIcono', 'TxtPaso1', 'FilaEstadoAj', 'BtnModo', 'TxtIntro', 'BrdUltima', 'TxtUltima', 'TxtProblemas', 'BtnOcultarProblemas', 'BtnDeshacerUltima', 'PanelAntesDespues', 'BtnMedirAntes', 'BtnMedirDespues', 'BtnTarjeta', 'BtnInformeSoporte', 'BtnAutoprueba', 'BtnAccesoDirecto', 'BtnAperturaRapida', 'TxtApoyoTitulo', 'PanelApoyo', 'BtnPmInstalar', 'BtnPmBuscar', 'TxtPmEstado', 'BtnPmProcesos', 'TxtPmProceso',
                    'LstPmProcesos', 'TxtPmDuracion', 'TxtPmEspera', 'TxtPmEtiqueta', 'BtnPmMedir', 'BtnPmCarpeta', 'BtnPmBorrar', 'TxtPmResultados', 'BtnInicioAplicar', 'BtnInicioActualizar', 'PanelInicio', 'RbInicioTodos', 'RbInicioActivos', 'RbInicioDesact', 'TxtBuscarInicio', 'PanelFeat', 'BtnFeat', 'PanelFix',
                    'Progreso', 'TxtLog', 'BtnCopiarLog', 'BtnLimpiarLog', 'ChkLogProblemas', 'BtnPlegarLog', 'TxtLogUltimo', 'BtnModoSimple', 'BtnModoAvanzado', 'BtnBuscarTodo', 'BtnMasAj', 'FilaLog', 'ColLog', 'SepLogV', 'SepLogH', 'BrdLog', 'BotonesLog',
                    'BtnDefCarpetas', 'BtnDefAbrir', 'CmbPausaWU', 'BtnPausaWU', 'BtnReanudarWU', 'TxtPausaWU', 'PanelHist', 'BtnHistActualizar', 'BtnHistDeshacerTodo', 'BtnHistDeshacerSel', 'BtnHistLimpiarSel', 'TxtHistResumen', 'TxtBuscarHist', 'RbHistTodos', 'RbHistDeshacer', 'RbHistHecho', 'RbHistSiempre', 'RbHistHoy', 'RbHistSemana', 'RbHistMes', 'PanelHistCat') {
@@ -23151,7 +26515,7 @@ try {
 
     Registrar ('Chauri Tune v{0}. Registro y respaldo en: {1}' -f $Script:VersionScript, $Script:Dir) 'INFO'
     if (-not $Script:Simulacion -and $Script:Modo -ne 'simple') { Registrar 'Modo simulación desactivado (como lo dejaste la última vez): los cambios se aplican de verdad. Para probar sin riesgo, marcá "Modo simulación" arriba.' 'AVISO' }
-    elseif ($Script:Modo -ne 'simple' -or -not $Script:ModoElegido) { Registrar 'Estás en modo simulación: podés probar todo sin riesgo. Empezá por la pestaña "Mi PC".' 'INFO' }
+    elseif ($Script:Modo -ne 'simple' -or -not $Script:ModoElegido) { Registrar 'Estás en modo simulación: podés probar todo sin riesgo. Empezá por la pestaña "Inicio".' 'INFO' }
     if ($Script:EstilosSimples) { Registrar 'No se pudieron cargar los estilos visuales avanzados: se usa la apariencia simple (todo funciona igual).' 'AVISO' }
     if ($Script:Build -gt $Script:BuildMaxProbada) {
         Registrar ('Tu compilación ({0}) es más nueva que la última contemplada por esta herramienta ({1}, Windows 11 26H2). Todo debería funcionar, pero probá primero en modo simulación.' -f $Script:Build, $Script:BuildMaxProbada) 'AVISO'
@@ -23201,6 +26565,7 @@ try {
             }
             Migrar-Tareas55 $Script:TareasArranque
             try { Corregir-RutasViejas $Script:TareasArranque } catch { }
+            if (-not $Autoprueba -and -not $Script:Simulacion) { try { Corregir-TareaTimer $Script:TareasArranque } catch { } }
             if (-not $Autoprueba -and -not $Script:Simulacion -and [int]$Script:TareasDisparos -lt 1) {
                 # Un rato después de abrir (consultar las tareas en detalle tarda): horarios escalonados para las de antes.
                 try {
@@ -23219,6 +26584,7 @@ try {
             try { foreach ($v in @(Get-ChildItem -LiteralPath $Script:Dir -Filter 'nativo-*.dll' -File -ErrorAction SilentlyContinue)) { if ($v.FullName -ne $Script:NativoDll) { try { Remove-Item -LiteralPath $v.FullName -Force -ErrorAction Stop } catch { } } } } catch { }
             try { Actualizar-BotonMemoria } catch { }
             if ($Script:AutoHzBateria -and -not $Autoprueba) { try { Iniciar-AutoHz } catch { } }
+            if (-not $Autoprueba) { try { [void](Recuperar-Sesion) } catch { } }
             if (Estado-ModoPresentacion) { Registrar 'El modo presentación sigue activo (escritorio sin íconos y sin notificaciones). Para apagarlo: panel rápido (clic en el ícono junto al reloj) > Salir de presentación, o Configuración > Modo presentación.' 'AVISO' }
             if ($Script:MemAuto -and -not $Autoprueba) { try { Iniciar-MemAuto } catch { } }
             if ($Script:BatAviso -and -not $Autoprueba) { try { Iniciar-AvisoBateria } catch { } }
@@ -23250,7 +26616,7 @@ try {
                 if ($VerPerdidas -and @($Script:Perdidas).Count -gt 0) { try { Detalle-Perdidas } catch { } }
                 try {
                     $nv = @(Revisar-InicioNuevo)
-                    if ($nv.Count -gt 0) { Registrar ('Desde la última vez se agregaron programas que arrancan con Windows: {0}. Si no los querés, desactivalos en la pestaña Inicio.' -f ($nv -join ', ')) 'AVISO' }
+                    if ($nv.Count -gt 0) { Registrar ('Desde la última vez se agregaron programas que arrancan con Windows: {0}. Si no los querés, desactivalos en la pestaña Arranque.' -f ($nv -join ', ')) 'AVISO' }
                 } catch { }
             }
             if ($Script:MostrarResultado -and -not $JuntoAlReloj) { try { Mostrar-AntesDespues; Mostrar-ResultadoOptimizacion } catch { } }
