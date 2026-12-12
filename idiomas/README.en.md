@@ -1,6 +1,6 @@
 ﻿# Chauri Tune (English)
 
-Free, open-source (GNU GPL v3) Windows optimizer, with no ads. Made by **Chauri**. Version {VERSION}.
+Free, open-source (GNU GPL v3) Windows optimizer and everyday toolkit, with no ads: optimize your PC to the max and keep a resource monitor, cleanup, a music player, audio and brightness controls at hand. Made by **Chauri**. Version {VERSION}.
 
 Community, help and new versions: **[Chauri Tune on Discord](https://discord.gg/ek6TN52VF)** (the community speaks Spanish).
 
@@ -10,7 +10,7 @@ Chauri Tune leaves Windows 10 and 11 optimized right after a fresh install, and 
 
 1. Extract the whole .zip into a folder (do not run it from inside the .zip).
 2. Double-click **Iniciar-ChauriTune.bat** ("Start Chauri Tune"). Windows asks for administrator permission, because it changes system settings.
-3. Start with the **My PC** tab: answer a few questions and optimize with one button, or choose a profile and review everything in **Tweaks** before applying.
+3. Start with the **Home** tab: answer a few questions and optimize with one button, or choose a profile in **Tweaks** and review everything before applying.
 
 It opens in **simulation mode** the first time: you can try everything without changing anything. Before the first real change it offers to create a restore point.
 
