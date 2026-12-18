@@ -76,6 +76,11 @@
  },
  {
   "c": "s",
+  "es": "Ya hay otra versión de Chauri Tune abierta (en una ventana o junto al reloj).{0}{0}¿La cierro y abro esta versión ({1})? Si justo estaba aplicando algo, elegí No, esperá a que termine y cerrala desde su ícono > Salir.",
+  "en": "Another version of Chauri Tune is already open (in a window or next to the clock).{0}{0}Close it and open this version ({1})? If it was in the middle of applying something, choose No, wait for it to finish and close it from its icon > Exit."
+ },
+ {
+  "c": "s",
   "es": "Al iniciar Windows se abre directo junto al reloj, sin pantalla de carga",
   "en": "At Windows startup it opens straight next to the clock, without the loading screen"
  },
@@ -93,11 +98,6 @@
   "c": "s",
   "es": "pantalla de carga",
   "en": "loading screen"
- },
- {
-  "c": "s",
-  "es": "Ya hay otra versión de Chauri Tune abierta (en una ventana o junto al reloj).{0}{0}¿La cierro y abro esta versión ({1})? Si justo estaba aplicando algo, elegí No, esperá a que termine y cerrala desde su ícono > Salir.",
-  "en": "Another version of Chauri Tune is already open (in a window or next to the clock).{0}{0}Close it and open this version ({1})? If it was in the middle of applying something, choose No, wait for it to finish and close it from its icon > Exit."
  },
  {
   "c": "s",
@@ -441,41 +441,6 @@
  },
  {
   "c": "s",
-  "es": "No se encontró caché de Discord, Steam, EA app ni Epic Games en esta PC.",
-  "en": "No Discord, Steam, EA app or Epic Games cache was found on this PC."
- },
- {
-  "c": "s",
-  "es": "{0}: ~{1} MB de caché.",
-  "en": "{0}: ~{1} MB of cache."
- },
- {
-  "c": "s",
-  "es": "{0} está abierto: se saltea. Cerralo (también desde el ícono junto al reloj) y volvé a tocar \"Limpiar caché de apps\".",
-  "en": "{0} is open: skipped. Close it (also from its icon next to the clock) and click \"Clean app cache\" again."
- },
- {
-  "c": "s",
-  "es": "Se borraría la caché de {0} (~{1} MB).",
-  "en": "The {0} cache would be deleted (~{1} MB)."
- },
- {
-  "c": "s",
-  "es": "{0}: se liberaron ~{1} MB.",
-  "en": "{0}: ~{1} MB freed."
- },
- {
-  "c": "s",
-  "es": "En total: ~{0} MB que se pueden liberar.",
-  "en": "In total: ~{0} MB can be freed."
- },
- {
-  "c": "s",
-  "es": "Listo: se liberaron ~{0} MB en total.",
-  "en": "Done: ~{0} MB freed in total."
- },
- {
-  "c": "s",
   "es": "El overlay y sus widgets se guardan en tu cuenta de Discord, no en la PC: apagalos desde Discord, en Configuración de usuario > Overlay del juego (ahí también están los widgets).",
   "en": "The overlay and its widgets are saved in your Discord account, not on the PC: turn them off in Discord, under User Settings > Game Overlay (the widgets are there too)."
  },
@@ -763,6 +728,11 @@
   "c": "s",
   "es": "{0} está abierto: se saltea la caché. Cerralo (también desde el ícono junto al reloj) y volvé a intentar.",
   "en": "{0} is open: the cache is skipped. Close it (also from its icon next to the clock) and try again."
+ },
+ {
+  "c": "s",
+  "es": "Se borraría la caché de {0} (~{1} MB).",
+  "en": "The {0} cache would be deleted (~{1} MB)."
  },
  {
   "c": "s",
@@ -1168,26 +1138,6 @@
   "c": "s",
   "es": "No se pudo leer el perfil: {0}",
   "en": "Could not read the profile: {0}"
- },
- {
-  "c": "s",
-  "es": "Selección de Chauri Tune (*.json)|*.json",
-  "en": "Chauri Tune selection (*.json)|*.json"
- },
- {
-  "c": "s",
-  "es": "Selección guardada en {0}",
-  "en": "Selection saved to {0}"
- },
- {
-  "c": "s",
-  "es": "Selección cargada desde {0}",
-  "en": "Selection loaded from {0}"
- },
- {
-  "c": "s",
-  "es": "No se pudo leer la selección: {0}",
-  "en": "Could not read the selection: {0}"
  },
  {
   "c": "d",
@@ -11556,16 +11506,6 @@
  },
  {
   "c": "s",
-  "es": "Brillo de los monitores",
-  "en": "Monitor brightness"
- },
- {
-  "c": "s",
-  "es": "Ningún monitor permite cambiar el brillo desde Windows (en los externos hay que activar DDC/CI en su menú).",
-  "en": "No monitor allows changing brightness from Windows (on external ones, turn on DDC/CI in their menu)."
- },
- {
-  "c": "s",
   "es": "Partida terminada: volvió todo a como estaba ({0}).",
   "en": "Match over: everything is back the way it was ({0})."
  },
@@ -12056,8 +11996,18 @@
  },
  {
   "c": "s",
-  "es": "Elegir qué mosaicos mostrar y en qué orden (también podés arrastrarlos directo en el panel)",
-  "en": "Choose which tiles to show and in what order (you can also drag them right in the panel)"
+  "es": "{0} (es el que tenés)",
+  "en": "{0} (current)"
+ },
+ {
+  "c": "s",
+  "es": "Elegir qué mosaicos mostrar y en qué orden (en el panel también podés arrastrar uno sobre otro para intercambiarlos)",
+  "en": "Choose which tiles to show and in what order (in the panel you can also drag one onto another to swap them)"
+ },
+ {
+  "c": "s",
+  "es": "Cambiar el tema (colores) de Chauri Tune",
+  "en": "Change the Chauri Tune theme (colors)"
  },
  {
   "c": "s",
@@ -12221,11 +12171,6 @@
  },
  {
   "c": "s",
-  "es": "Tu pantalla tiene una sola frecuencia.",
-  "en": "Your display has a single refresh rate."
- },
- {
-  "c": "s",
   "es": "Energía",
   "en": "Power"
  },
@@ -12251,11 +12196,6 @@
  },
  {
   "c": "s",
-  "es": "Hay un solo plan de energía.",
-  "en": "There is only one power plan."
- },
- {
-  "c": "s",
   "es": "Brillo",
   "en": "Brightness"
  },
@@ -12263,11 +12203,6 @@
   "c": "s",
   "es": "Brillo de la pantalla (notebook o monitor compatible con DDC/CI)",
   "en": "Display brightness (laptop or DDC/CI-compatible monitor)"
- },
- {
-  "c": "s",
-  "es": "Tu monitor no permite cambiar el brillo desde Windows (en los externos hace falta DDC/CI).",
-  "en": "Your monitor does not allow changing brightness from Windows (external ones need DDC/CI)."
  },
  {
   "c": "s",
@@ -12301,11 +12236,6 @@
  },
  {
   "c": "s",
-  "es": "No hay salidas de audio conectadas.",
-  "en": "No audio outputs connected."
- },
- {
-  "c": "s",
   "es": "Micrófono",
   "en": "Microphone"
  },
@@ -12333,11 +12263,6 @@
   "c": "s",
   "es": "Windows no dejó cambiar el micrófono.",
   "en": "Windows did not allow changing the microphone."
- },
- {
-  "c": "s",
-  "es": "No hay micrófonos conectados.",
-  "en": "No microphones connected."
  },
  {
   "c": "s",
@@ -12468,6 +12393,31 @@
   "c": "s",
   "es": "Arrastrá para cambiar el orden",
   "en": "Drag to change the order"
+ },
+ {
+  "c": "s",
+  "es": "Tu pantalla tiene una sola frecuencia.",
+  "en": "Your display has a single refresh rate."
+ },
+ {
+  "c": "s",
+  "es": "Hay un solo plan de energía.",
+  "en": "There is only one power plan."
+ },
+ {
+  "c": "s",
+  "es": "Tu monitor no permite cambiar el brillo desde Windows (en los externos hace falta DDC/CI).",
+  "en": "Your monitor does not allow changing brightness from Windows (external ones need DDC/CI)."
+ },
+ {
+  "c": "s",
+  "es": "No hay salidas de audio conectadas.",
+  "en": "No audio outputs connected."
+ },
+ {
+  "c": "s",
+  "es": "No hay micrófonos conectados.",
+  "en": "No microphones connected."
  },
  {
   "c": "s",
@@ -13241,8 +13191,8 @@
  },
  {
   "c": "h",
-  "es": "Qué conviene según tu disco:\r\n\r\n- HDD (mecánico): es lo más lento. Windows tarda mucho en arrancar y los juegos en cargar. Lo ideal es pasar Windows y los juegos a un SSD. Si no se puede: no desactives SysMain (Superfetch) ni el Inicio rápido, apagá la indexación, desmarcá programas de la pestaña Inicio y desfragmentá de vez en cuando (Configuración > Optimizar unidades).\r\n- SSD SATA: una mejora enorme frente al HDD. Dejá 15 a 20 % libre, verificá que el TRIM esté activo y no lo desfragmentes. Ideal para Windows y juegos.\r\n- SSD NVMe (M.2): el más rápido. Dejá 15 a 20 % libre y verificá el TRIM. Instalá ahí los juegos más exigentes; DirectStorage rinde mejor en NVMe. Mirá que el SSD tenga buena temperatura (un disipador ayuda).\r\n- Mezcla de discos: Windows y los juegos que más cargan en el más rápido; videos, fotos y copias de seguridad en el HDD.\r\n- Archivo de paginación: dejalo administrado por el sistema, preferentemente en el SSD.\r\n\r\nEl perfil que elijas en la pestaña Ajustes detecta el tipo de disco de Windows y marca solo los ajustes que le corresponden.",
-  "en": "What is best depending on your drive:\n\n- HDD (mechanical): the slowest. Windows takes a long time to start and games to load. Ideally, move Windows and games to an SSD. If you cannot: do not disable SysMain (Superfetch) or Fast Startup, turn off indexing, uncheck programs in the Startup tab and defragment every now and then (Settings > Optimize drives).\n- SATA SSD: a huge improvement over an HDD. Leave 15 to 20 % free, check that TRIM is on and do not defragment it. Ideal for Windows and games.\n- NVMe SSD (M.2): the fastest. Leave 15 to 20 % free and check TRIM. Install the most demanding games there; DirectStorage performs better on NVMe. Make sure the SSD stays at a good temperature (a heatsink helps).\n- Mix of drives: Windows and the games that load the most on the fastest one; videos, photos and backups on the HDD.\n- Page file: leave it managed by the system, preferably on the SSD.\n\nThe profile you choose in the Home tab detects the Windows drive type and checks only the tweaks that match it."
+  "es": "Qué conviene según tu disco:\r\n\r\n- HDD (mecánico): es lo más lento. Windows tarda mucho en arrancar y los juegos en cargar. Lo ideal es pasar Windows y los juegos a un SSD. Si no se puede: no desactives SysMain (Superfetch) ni el Inicio rápido, apagá la indexación, desmarcá programas de la pestaña Arranque y desfragmentá de vez en cuando (Configuración > Optimizar unidades).\r\n- SSD SATA: una mejora enorme frente al HDD. Dejá 15 a 20 % libre, verificá que el TRIM esté activo y no lo desfragmentes. Ideal para Windows y juegos.\r\n- SSD NVMe (M.2): el más rápido. Dejá 15 a 20 % libre y verificá el TRIM. Instalá ahí los juegos más exigentes; DirectStorage rinde mejor en NVMe. Mirá que el SSD tenga buena temperatura (un disipador ayuda).\r\n- Mezcla de discos: Windows y los juegos que más cargan en el más rápido; videos, fotos y copias de seguridad en el HDD.\r\n- Archivo de paginación: dejalo administrado por el sistema, preferentemente en el SSD.\r\n\r\nEl perfil que elijas en la pestaña Ajustes detecta el tipo de disco de Windows y marca solo los ajustes que le corresponden.",
+  "en": "What is best depending on your drive:\n\n- HDD (mechanical): the slowest. Windows takes a long time to start and games to load. Ideally, move Windows and games to an SSD. If you cannot: do not disable SysMain (Superfetch) or Fast Startup, turn off indexing, uncheck programs in the Startup tab and defragment every now and then (Settings > Optimize drives).\n- SATA SSD: a huge improvement over an HDD. Leave 15 to 20 % free, check that TRIM is on and do not defragment it. Ideal for Windows and games.\n- NVMe SSD (M.2): the fastest. Leave 15 to 20 % free and check TRIM. Install the most demanding games there; DirectStorage performs better on NVMe. Make sure the SSD stays at a good temperature (a heatsink helps).\n- Mix of drives: Windows and the games that load the most on the fastest one; videos, photos and backups on the HDD.\n- Page file: leave it managed by the system, preferably on the SSD.\n\nThe profile you choose in the Tweaks tab detects the Windows drive type and checks only the tweaks that match it."
  },
  {
   "c": "s",
@@ -13571,6 +13521,11 @@
  },
  {
   "c": "x",
+  "es": "&#xE721;",
+  "en": "&#xE721;"
+ },
+ {
+  "c": "x",
   "es": "Modo",
   "en": "Mode"
  },
@@ -13648,11 +13603,6 @@
   "c": "x",
   "es": "Ctrl + K",
   "en": "Ctrl + K"
- },
- {
-  "c": "x",
-  "es": "&#xE721;",
-  "en": "&#xE721;"
  },
  {
   "c": "x",
@@ -14096,13 +14046,13 @@
  },
  {
   "c": "x",
-  "es": "Buscar:",
-  "en": "Search:"
+  "es": "Por nombre del ajuste, servicio, tarea o clave del registro (Esc borra la búsqueda)",
+  "en": "By tweak name, service, task or registry key (Esc clears the search)"
  },
  {
   "c": "x",
-  "es": "Por nombre del ajuste, servicio, tarea o clave del registro (Esc borra la búsqueda)",
-  "en": "By tweak name, service, task or registry key (Esc clears the search)"
+  "es": "Buscar:",
+  "en": "Search:"
  },
  {
   "c": "x",
@@ -15796,6 +15746,16 @@
  },
  {
   "c": "x",
+  "es": "Un acceso directo que abre Chauri Tune solo junto al reloj, sin la ventana. Si ya está abierto, abre el panel rápido.",
+  "en": "A shortcut that opens Chauri Tune only next to the clock, without the window. If it is already open, it opens the quick panel."
+ },
+ {
+  "c": "x",
+  "es": "Crear acceso directo junto al reloj",
+  "en": "Create next-to-the-clock shortcut"
+ },
+ {
+  "c": "x",
   "es": "Que Windows pida permiso de administrador una sola vez, y no cada vez que abrís Chauri Tune",
   "en": "Have Windows ask for administrator permission only once, and not every time you open Chauri Tune"
  },
@@ -17001,8 +16961,18 @@
  },
  {
   "c": "s",
+  "es": "No se pudo dibujar el ícono del acceso directo junto al reloj (se usa el común): {0}",
+  "en": "Could not draw the next-to-the-clock shortcut icon (using the regular one): {0}"
+ },
+ {
+  "c": "s",
   "es": "No se pudo poner la identidad de la barra de tareas al acceso directo: {0}",
   "en": "Could not set the taskbar identity on the shortcut: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Abrir Chauri Tune junto al reloj",
+  "en": "Open Chauri Tune next to the clock"
  },
  {
   "c": "s",
@@ -17163,6 +17133,46 @@
   "c": "s",
   "es": "No se pudo crear el acceso directo: {0}",
   "en": "Could not create the shortcut: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Chauri Tune (junto al reloj).lnk",
+  "en": "Chauri Tune (next to the clock).lnk"
+ },
+ {
+  "c": "s",
+  "es": "Se crearía el acceso directo \"Chauri Tune (junto al reloj)\" en el Escritorio.",
+  "en": "The \"Chauri Tune (next to the clock)\" shortcut would be created on the Desktop."
+ },
+ {
+  "c": "s",
+  "es": "No encuentro ChauriTune.ps1 en la carpeta de Chauri Tune, así que no puedo crear el acceso directo.",
+  "en": "I can't find ChauriTune.ps1 in the Chauri Tune folder, so I can't create the shortcut."
+ },
+ {
+  "c": "s",
+  "es": "Abre Chauri Tune junto al reloj (sin la ventana) con permisos de administrador y sin el cartel de Windows. La crea Chauri Tune (Configuración).",
+  "en": "Opens Chauri Tune next to the clock (without the window) with administrator rights and without the Windows prompt. Created by Chauri Tune (Settings)."
+ },
+ {
+  "c": "s",
+  "es": "Chauri Tune junto al reloj: abre solo el ícono y el panel rápido, sin la ventana.",
+  "en": "Chauri Tune next to the clock: opens only the icon and the quick panel, without the window."
+ },
+ {
+  "c": "s",
+  "es": "Listo: quedó el acceso directo \"Chauri Tune (junto al reloj)\" en tu Escritorio, con un relojito en el ícono. Abre Chauri Tune solo junto al reloj; si ya está abierto, muestra el panel rápido. Lo podés anclar a la barra de tareas o al menú Inicio.",
+  "en": "Done: the \"Chauri Tune (next to the clock)\" shortcut is on your Desktop, with a little clock on its icon. It opens Chauri Tune only next to the clock; if it is already open, it shows the quick panel. You can pin it to the taskbar or the Start menu."
+ },
+ {
+  "c": "d",
+  "es": "`n`nWindows va a pedir permiso cada vez. Para que no lo pida, activá \"\"Abrir sin pedir permiso cada vez\"\" (acá mismo, en Configuración).",
+  "en": "`n`nWindows will ask for permission every time. To stop that, turn on \"\"Open without asking permission every time\"\" (right here, in Settings)."
+ },
+ {
+  "c": "s",
+  "es": "No se pudo crear el acceso directo junto al reloj: {0}",
+  "en": "Could not create the next-to-the-clock shortcut: {0}"
  },
  {
   "c": "s",
@@ -18031,6 +18041,16 @@
  },
  {
   "c": "s",
+  "es": "Buscar en todo",
+  "en": "Search everything"
+ },
+ {
+  "c": "s",
+  "es": "Buscar en todo Chauri Tune: ajustes, programas, herramientas...",
+  "en": "Search all of Chauri Tune: tweaks, apps, tools..."
+ },
+ {
+  "c": "s",
   "es": "Mostrar los nombres del menú (también podés arrastrar su borde derecho)",
   "en": "Show menu names (you can also drag its right edge)"
  },
@@ -18193,11 +18213,6 @@
   "c": "s",
   "es": "Desde esa optimización Windows registró: {0}. Puede no tener relación (RAM con overclock, drivers, temperatura), pero si antes no te pasaba, probá deshacerla. En Salud > Chequeo de salud está el detalle.",
   "en": "Since that optimization Windows recorded: {0}. It may be unrelated (overclocked RAM, drivers, temperature), but if it did not happen to you before, try undoing it. The details are in Health > PC health check."
- },
- {
-  "c": "d",
-  "es": "Para optimizar de verdad hay que salir del modo simulación.`n`nAntes del primer cambio se ofrece crear un punto de restauración, y después podés deshacer todo con el botón \"\"Deshacer la última optimización\"\" de Inicio.`n`n¿Continuar?",
-  "en": "To really optimize you have to leave simulation mode.`n`nBefore the first change you are offered a restore point, and afterwards you can undo everything with the \"\"Undo the last optimization\"\" button in Home.`n`nContinue?"
  },
  {
   "c": "s",
@@ -18576,6 +18591,11 @@
  },
  {
   "c": "s",
+  "es": " para tu PC",
+  "en": " for your PC"
+ },
+ {
+  "c": "s",
   "es": "Impacto en FPS: alto",
   "en": "FPS impact: high"
  },
@@ -18651,11 +18671,6 @@
  },
  {
   "c": "s",
-  "es": " para tu PC",
-  "en": " for your PC"
- },
- {
-  "c": "s",
   "es": " ({0} recomendados ya estaban en efecto y no se marcaron)",
   "en": " ({0} recommended ones were already active and were not checked)"
  },
@@ -18673,11 +18688,6 @@
   "c": "s",
   "es": "Se marcaron {0} ajustes recomendados para tu equipo{1}. Los que dicen \"Recomendado si...\" elegilos vos según lo que uses.",
   "en": "{0} recommended tweaks for your PC were checked{1}. Choose the \"Recommended if...\" ones yourself based on what you use."
- },
- {
-  "c": "s",
-  "es": "Perfil \"{0}\" marcado según tu hardware. Revisá la lista y tocá \"Aplicar seleccionados\".",
-  "en": "Profile \"{0}\" checked based on your hardware. Review the list and click \"Apply selected\"."
  },
  {
   "c": "s",
@@ -18703,6 +18713,11 @@
   "c": "s",
   "es": "Aviso de batería baja activado: Chauri Tune revisa cada 10 minutos (mientras está abierto) y avisa si un dispositivo baja del {0} %.",
   "en": "Low battery alert on: Chauri Tune checks every 10 minutes (while it is open) and alerts if a device drops below {0} %."
+ },
+ {
+  "c": "s",
+  "es": "Brillo de los monitores",
+  "en": "Monitor brightness"
  },
  {
   "c": "s",
@@ -18986,16 +19001,6 @@
  },
  {
   "c": "s",
-  "es": "Chauri Tune funciona en Windows 11 y en Windows 10 versión 1809 o posterior (incluida la LTSC 2019). Actualizá Windows desde Windows Update y volvé a abrirlo.",
-  "en": "Chauri Tune works on Windows 11 and on Windows 10 version 1809 or later (including LTSC 2019). Update Windows from Windows Update and open it again."
- },
- {
-  "c": "s",
-  "es": "hasta aca",
-  "en": "hasta aca"
- },
- {
-  "c": "s",
   "es": "Detectando procesador, placa de video, memoria y discos...",
   "en": "Detecting processor, graphics card, memory and disks..."
  },
@@ -19091,12 +19096,32 @@
  },
  {
   "c": "s",
-  "es": "Error inesperado (Chauri Tune sigue abierto): {0}",
-  "en": "Unexpected error (Chauri Tune is still open): {0}"
+  "es": "Error al terminar de cargar Chauri Tune: {0}",
+  "en": "Error while finishing loading Chauri Tune: {0}"
  },
  {
   "c": "s",
   "es": "Error al iniciar Chauri Tune:",
   "en": "Error starting Chauri Tune:"
+ },
+ {
+  "c": "s",
+  "es": "{0:HH:mm:ss} [INFO] Junto al reloj: ícono listo a los {1:N1} s; la ventana termina de cargar en segundo plano.",
+  "en": "{0:HH:mm:ss} [INFO] Next to the clock: icon ready at {1:N1} s; the window finishes loading in the background."
+ },
+ {
+  "c": "s",
+  "es": "Chauri Tune funciona en Windows 11 y en Windows 10 versión 1809 o posterior (incluida la LTSC 2019). Actualizá Windows desde Windows Update y volvé a abrirlo.",
+  "en": "Chauri Tune works on Windows 11 and on Windows 10 version 1809 or later (including LTSC 2019). Update Windows from Windows Update and open it again."
+ },
+ {
+  "c": "s",
+  "es": "hasta aca",
+  "en": "hasta aca"
+ },
+ {
+  "c": "s",
+  "es": "Error inesperado (Chauri Tune sigue abierto): {0}",
+  "en": "Unexpected error (Chauri Tune is still open): {0}"
  }
 ]

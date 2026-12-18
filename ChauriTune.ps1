@@ -17,7 +17,7 @@
       Instalar        Programas con winget, con packs (básico, gaming, producción, trabajo).
       Guías y drivers Tutoriales de BIOS (XMP/EXPO, Resizable BAR, virtualización...), drivers y configuración de GPU/CPU.
       Mi guía         Guía personalizada paso a paso según TU hardware (se puede guardar como TXT).
-      Inicio          Programas que arrancan con Windows (activar / desactivar).
+      Arranque        Programas que arrancan con Windows (activar / desactivar).
       Servicios       Todos los servicios de Windows: manual, desactivado o automático, con los esenciales protegidos.
       Juegos          GPU de alto rendimiento y pantalla completa para un juego en particular.
       Medir FPS       Mide FPS, 1 % low y tirones con PresentMon y compara antes contra después.
@@ -50,6 +50,7 @@ param(
 )
 $Script:EsConsola = [bool]($Perfil -or $Ids -or $Listar -or $DeshacerUltima -or $Ayuda)
 
+#region ARRANQUE: ELEVACIÓN Y CARGA DE WPF
 $ErrorActionPreference = 'Stop'
 
 # --- Auto-elevación (y relanzar en Windows PowerShell 5.1 en modo STA, necesario para la ventana) ---
@@ -91,7 +92,9 @@ function Cargar-Wpf {
 }
 if (-not $Script:SinVentana) { Cargar-Wpf }
 $PSDefaultParameterValues['Get-CimInstance:OperationTimeoutSec'] = 20
+#endregion
 
+#region CARPETA DE DATOS, CONSULTAS PREVIAS Y TIEMPOS DE ARRANQUE
 # --- Carpeta de datos (registro, respaldo de valores originales y configuración) ---
 # Hasta la versión 7.7 se llamaba "OptimizadorChauri". Al abrir la ventana se renombra (Migrar-CarpetaDatos); mientras
 # tanto, o si no se pudo, se sigue usando la vieja. Las tareas de Windows siguen en la carpeta \OptimizadorChauri\ del Programador.
@@ -271,7 +274,9 @@ function Marca-Detalle {
     [void]$Script:DetalleArranque.Add(('{0} {1:N0}' -f $Nombre, ($ms - $Script:UltimaMarca)))
     $Script:UltimaMarca = $ms
 }
+#endregion
 
+#region CÓDIGO NATIVO EN C# (se compila una vez y queda guardado)
 # --- Pantalla de carga temprana: aparece en un segundo, mientras se carga el resto del programa ---
 $Script:IdApp = 'Chauri.ChauriTune'
 # Funciones de Windows que no trae PowerShell: ocultar la consola, la identidad en la barra de tareas
@@ -989,6 +994,17 @@ namespace Nativo {
             } catch { }
             try { SetProcessWorkingSetSize(GetCurrentProcess(), new IntPtr(-1), new IntPtr(-1)); } catch { }
         }
+        // Solo devuelve a Windows las páginas que no se están usando (sin pasar el recolector): casi no gasta procesador.
+        public static void Recortar() {
+            try { SetProcessWorkingSetSize(GetCurrentProcess(), new IntPtr(-1), new IntPtr(-1)); } catch { }
+        }
+        // Memoria propia en uso (conjunto de trabajo), sin armar un objeto Process cada vez.
+        public static long Propia() {
+            try { PMC c = new PMC(); c.cb = (uint)Marshal.SizeOf(typeof(PMC)); if (GetProcessMemoryInfo(GetCurrentProcess(), ref c, c.cb)) return (long)c.WorkingSetSize; } catch { }
+            return 0;
+        }
+        [StructLayout(LayoutKind.Sequential)] struct PMC { public uint cb; public uint PageFaultCount; public UIntPtr PeakWorkingSetSize; public UIntPtr WorkingSetSize; public UIntPtr QuotaPeakPagedPoolUsage; public UIntPtr QuotaPagedPoolUsage; public UIntPtr QuotaPeakNonPagedPoolUsage; public UIntPtr QuotaNonPagedPoolUsage; public UIntPtr PagefileUsage; public UIntPtr PeakPagefileUsage; }
+        [DllImport("psapi.dll")] static extern bool GetProcessMemoryInfo(IntPtr p, ref PMC c, uint cb);
         [StructLayout(LayoutKind.Sequential)] struct LUID { public uint Low; public int High; }
         [StructLayout(LayoutKind.Sequential)] struct TOKPRIV { public int Count; public LUID Luid; public int Attr; }
         [StructLayout(LayoutKind.Sequential)] struct MEMST { public uint Length; public uint Load; public ulong Total; public ulong Avail; public ulong TotPage; public ulong AvPage; public ulong TotVirt; public ulong AvVirt; public ulong AvExt; }
@@ -1203,6 +1219,135 @@ namespace Nativo {
             return res;
         }
     }
+    // Revisión del estado de los ajustes: las lecturas de registro y de servicios de todos los ajustes, de una sola vez
+    // (antes eran cientos de lecturas sueltas desde PowerShell). Solo lee: la comparación y los textos siguen en
+    // PowerShell (Evaluar-Ajuste), igual que antes. Lo que no se puede leer acá queda marcado y PowerShell lo lee como siempre.
+    public static class Estado {
+        // Por cada pedido: 0 = no se pudo leer acá, 1 = la clave o el valor no existen, 2 = existe (valor en valores[i]).
+        public static int[] Registro(string[] rutas, string[] nombres, out object[] valores) {
+            int n = rutas.Length;
+            int[] est = new int[n];
+            valores = new object[n];
+            System.Collections.Generic.Dictionary<string, Microsoft.Win32.RegistryKey> claves = new System.Collections.Generic.Dictionary<string, Microsoft.Win32.RegistryKey>(StringComparer.OrdinalIgnoreCase);
+            System.Collections.Generic.Dictionary<string, string[]> nombresDe = new System.Collections.Generic.Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+            System.Collections.Generic.HashSet<string> fallidas = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try {
+                for (int i = 0; i < n; i++) {
+                    try {
+                        string ruta = rutas[i];
+                        if (ruta == null || fallidas.Contains(ruta)) continue;
+                        Microsoft.Win32.RegistryKey k;
+                        if (!claves.TryGetValue(ruta, out k)) {
+                            int p = ruta.IndexOf('\\');
+                            if (p < 0) { fallidas.Add(ruta); continue; }
+                            string h = ruta.Substring(0, p);
+                            Microsoft.Win32.RegistryHive colmena;
+                            if (h == "HKCU") colmena = Microsoft.Win32.RegistryHive.CurrentUser;
+                            else if (h == "HKLM") colmena = Microsoft.Win32.RegistryHive.LocalMachine;
+                            else if (h == "HKU") colmena = Microsoft.Win32.RegistryHive.Users;
+                            else { fallidas.Add(ruta); continue; }
+                            try {
+                                using (Microsoft.Win32.RegistryKey b = Microsoft.Win32.RegistryKey.OpenBaseKey(colmena, Microsoft.Win32.RegistryView.Registry64)) { k = b.OpenSubKey(ruta.Substring(p + 1)); }
+                            } catch { fallidas.Add(ruta); continue; }
+                            claves[ruta] = k;
+                        }
+                        if (k == null) { est[i] = 1; continue; }
+                        string[] vn;
+                        if (!nombresDe.TryGetValue(ruta, out vn)) { vn = k.GetValueNames(); nombresDe[ruta] = vn; }
+                        string nom = string.Equals(nombres[i], "(default)", StringComparison.OrdinalIgnoreCase) ? "" : (nombres[i] ?? "");
+                        bool hay = false;
+                        foreach (string x in vn) { if (string.Compare(x, nom, StringComparison.InvariantCultureIgnoreCase) == 0) { hay = true; break; } }
+                        if (!hay) { est[i] = 1; continue; }
+                        valores[i] = k.GetValue(nom, null, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames);
+                        est[i] = 2;
+                    } catch { est[i] = 0; valores[i] = null; }
+                }
+            } finally {
+                foreach (Microsoft.Win32.RegistryKey k in claves.Values) { if (k != null) k.Close(); }
+            }
+            return est;
+        }
+        // Por cada nombre (o patrón con *): los servicios que coinciden y su valor "Start", en el orden del registro (los que
+        // no tienen "Start" no cuentan, como en PowerShell). Lo que no se pudo leer acá queda en null.
+        public static int[][] Servicios(string[] nombres, out string[][] hallados) {
+            int n = nombres.Length;
+            int[][] r = new int[n][];
+            hallados = new string[n][];
+            Microsoft.Win32.RegistryKey s = null;
+            string[] todos = null;
+            try {
+                s = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services");
+                for (int i = 0; i < n; i++) {
+                    try {
+                        string nom = nombres[i] ?? "";
+                        System.Collections.Generic.List<string> cand = new System.Collections.Generic.List<string>();
+                        if (nom.IndexOf('*') >= 0) {
+                            if (nom.IndexOf('?') >= 0 || nom.IndexOf('[') >= 0 || nom.IndexOf(']') >= 0 || s == null) continue;
+                            if (todos == null) todos = s.GetSubKeyNames();
+                            System.Text.RegularExpressions.Regex re = new System.Text.RegularExpressions.Regex("^" + System.Text.RegularExpressions.Regex.Escape(nom).Replace("\\*", ".*") + "$", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+                            foreach (string x in todos) { if (re.IsMatch(x)) cand.Add(x); }
+                        } else {
+                            cand.Add(nom);
+                        }
+                        System.Collections.Generic.List<int> ini = new System.Collections.Generic.List<int>();
+                        System.Collections.Generic.List<string> ok = new System.Collections.Generic.List<string>();
+                        bool raro = false;
+                        foreach (string c in cand) {
+                            Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + c);
+                            if (k == null) continue;
+                            object v;
+                            try { v = k.GetValue("Start", null); } finally { k.Close(); }
+                            if (v == null) continue;
+                            if (!(v is int)) { raro = true; break; }
+                            ini.Add((int)v); ok.Add(c);
+                        }
+                        if (raro) continue;
+                        r[i] = ini.ToArray(); hallados[i] = ok.ToArray();
+                    } catch { r[i] = null; hallados[i] = null; }
+                }
+            } finally { if (s != null) s.Close(); }
+            return r;
+        }
+    }
+}
+// Colores del menÃº del Ã­cono junto al reloj (WinForms): va en su propio namespace para no mezclar nombres con Nativo.
+namespace ChauriTune {
+    using System.Drawing;
+    using System.Windows.Forms;
+    public class ColoresMenu : ProfessionalColorTable {
+        private Color f, h, b;
+        public ColoresMenu(Color fondo, Color hover, Color borde) { f = fondo; h = hover; b = borde; UseSystemColors = false; }
+        public override Color MenuItemSelected { get { return h; } }
+        public override Color MenuItemSelectedGradientBegin { get { return h; } }
+        public override Color MenuItemSelectedGradientEnd { get { return h; } }
+        public override Color MenuItemPressedGradientBegin { get { return h; } }
+        public override Color MenuItemPressedGradientEnd { get { return h; } }
+        public override Color MenuItemPressedGradientMiddle { get { return h; } }
+        public override Color CheckBackground { get { return h; } }
+        public override Color CheckSelectedBackground { get { return h; } }
+        public override Color CheckPressedBackground { get { return h; } }
+        public override Color ButtonSelectedBorder { get { return h; } }
+        public override Color MenuItemBorder { get { return h; } }
+        public override Color MenuBorder { get { return b; } }
+        public override Color ToolStripDropDownBackground { get { return f; } }
+        public override Color ImageMarginGradientBegin { get { return f; } }
+        public override Color ImageMarginGradientMiddle { get { return f; } }
+        public override Color ImageMarginGradientEnd { get { return f; } }
+        public override Color SeparatorDark { get { return b; } }
+        public override Color SeparatorLight { get { return f; } }
+    }
+    public class RendererMenu : ToolStripProfessionalRenderer {
+        private Color t, d, h;
+        public RendererMenu(Color fondo, Color hover, Color borde, Color texto, Color apagado) : base(new ColoresMenu(fondo, hover, borde)) { t = texto; d = apagado; h = hover; RoundedEdges = false; }
+        // El renglón elegido (o con su submenú abierto) se pinta a mano: Windows usa un celeste claro en algunos estados.
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e) {
+            if ((e.Item.Selected || e.Item.Pressed) && e.Item.Enabled) {
+                using (SolidBrush b = new SolidBrush(h)) { e.Graphics.FillRectangle(b, new Rectangle(2, 0, e.Item.Width - 4, e.Item.Height)); }
+            } else { base.OnRenderMenuItemBackground(e); }
+        }
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) { e.TextColor = e.Item.Enabled ? t : d; base.OnRenderItemText(e); }
+        protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e) { e.ArrowColor = t; base.OnRenderArrow(e); }
+    }
 }
 "@
 
@@ -1243,14 +1388,16 @@ function Cargar-CodigoNativo {
             }
             try { [IO.File]::Delete($dll) } catch { }
         } elseif (([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-            try { Add-Type -TypeDefinition $Script:CodigoNativo -OutputAssembly $dll -OutputType Library -ErrorAction Stop } catch { try { [IO.File]::Delete($dll) } catch { } }
+            try { Add-Type -TypeDefinition $Script:CodigoNativo -ReferencedAssemblies System.Windows.Forms, System.Drawing -OutputAssembly $dll -OutputType Library -ErrorAction Stop } catch { try { [IO.File]::Delete($dll) } catch { } }
             if (-not ('Nativo.Recursos' -as [type]) -and [IO.File]::Exists($dll) -and (Dll-NativoConfiable $dll)) { try { Add-Type -Path $dll -ErrorAction Stop } catch { } }
             if ('Nativo.Recursos' -as [type]) { return }
         }
     } catch { }
-    if (-not ('Nativo.Recursos' -as [type])) { Add-Type -TypeDefinition $Script:CodigoNativo }
+    if (-not ('Nativo.Recursos' -as [type])) { Add-Type -TypeDefinition $Script:CodigoNativo -ReferencedAssemblies System.Windows.Forms, System.Drawing }
 }
+#endregion
 
+#region MODOS SIN VENTANA: LIBERAR MEMORIA Y VIGÍAS DE FONDO
 # --- "Liberar memoria" (acceso directo del Escritorio): vacía la memoria en espera y se cierra, sin ventana ---
 if ($LiberarMemoria) {
     $msg = ''
@@ -1394,7 +1541,9 @@ if ($VigilarBateria) {
         Start-Sleep -Seconds 600
     }
 }
+#endregion
 
+#region ÍCONOS DE CHAURI TUNE (dentro del script, sin internet)
 # Ícono de Chauri Tune (una "C" blanca que también es un velocímetro, con la aguja verde arriba), guardado como .ico en base64:
 # 256, 48, 32, 24 y 16 px (los dos más chicos van simplificados para que se lean). Va adentro del script para no depender de archivos aparte.
 $Script:IconoB64 = @'
@@ -2465,7 +2614,9 @@ XyT0Wf3ZjX7uxjXmkqbN3IKyruF/HwKAkOCVsRCKwCHv9yxhz2tvx9Qt4Q8J3IypCyCQ1a48MCgjyFmB
 EPS5uMd0qEhou0F59ygjgP4xeX93cqykrvXDbAn+nAEAUpdBoGzbQ0KSJTidHFsEACE6WAX2YKdOBSnv+DLgwNTJsXnnzIhmW/iR/j8Uuk5Yz8PQcAAAAABJ
 RU5ErkJggg==
 '@
+#endregion
 
+#region PANTALLA DE CARGA Y CONSULTAS EN PARALELO
 $Script:Splash = $null
 # Con la ventana (nunca en tareas de fondo ni por línea de comandos): la carpeta de datos pasa a llamarse "ChauriTune".
 # Va antes de todo lo que la usa (la parte en C# se carga desde ahí).
@@ -2478,103 +2629,8 @@ if (-not ($Perfil -or $Ids -or $Listar -or $DeshacerUltima -or $Ayuda -or $Desha
         [void][Nativo.Barra]::SetCurrentProcessExplicitAppUserModelID($Script:IdApp)
         [void][Nativo.Consola]::ShowWindow([Nativo.Consola]::GetConsoleWindow(), 0)
     } catch { }
-    try {
-        if ($JuntoAlReloj) { throw 'Al iniciar Windows se abre directo junto al reloj, sin pantalla de carga' }
-        $sw0 = New-Object System.Windows.Window
-        $sw0.WindowStyle = [System.Windows.WindowStyle]::None
-        $sw0.AllowsTransparency = $true
-        $sw0.Background = [System.Windows.Media.Brushes]::Transparent
-        $sw0.ResizeMode = [System.Windows.ResizeMode]::NoResize
-        $sw0.WindowStartupLocation = [System.Windows.WindowStartupLocation]::CenterScreen
-        $sw0.SizeToContent = [System.Windows.SizeToContent]::Height
-        $sw0.Width = 460
-        $sw0.Title = 'Chauri Tune'
-        $sw0.Topmost = $true
-        $pin0 = { param($c) [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.ColorConverter]::ConvertFromString($c)) }
-        # La pantalla de carga usa el tema con el que se cerró Chauri Tune; la primera vez, el que va con los colores de Windows.
-        $tema0 = $null
-        try {
-            $cf0 = Join-Path (Carpeta-Datos) 'config.json'
-            if (Test-Path -LiteralPath $cf0) {
-                $c0 = Get-Content -LiteralPath $cf0 -Raw -Encoding UTF8 | ConvertFrom-Json
-                if ([string]$c0.Tema -in 'Claro', 'Oscuro', 'Medianoche', 'Neon', 'Rosa', 'Negro', 'Esmeralda', 'Turquesa', 'Cereza', 'Atardecer') { $tema0 = [string]$c0.Tema }
-                elseif ($null -ne $c0.Oscuro) { $tema0 = $(if ([bool]$c0.Oscuro) { 'Oscuro' } else { 'Claro' }) }
-            }
-        } catch { }
-        if (-not $tema0) { $tema0 = Tema-SegunWindows }
-        $logo0 = $null
-        try {
-            # Con el ícono del color del tema si ya está armado (se arma la primera vez que se elige el tema); si no, el original.
-            $ico0 = Join-Path (Carpeta-Datos) ('chauritune-icono-6-' + ([string]$tema0).ToLowerInvariant() + '.ico')
-            if (Test-Path -LiteralPath $ico0) { $ms0 = New-Object IO.MemoryStream (, [IO.File]::ReadAllBytes($ico0)) }
-            else { $ms0 = New-Object IO.MemoryStream (, [Convert]::FromBase64String(($Script:IconoB64 -replace '\s', ''))) }
-            $fr0 = [System.Windows.Media.Imaging.BitmapDecoder]::Create($ms0, [System.Windows.Media.Imaging.BitmapCreateOptions]::None, [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad).Frames
-            $sw0.Icon = $fr0[0]
-            # El logo también va en la pantalla de carga, al lado del nombre (el cuadro más grande del ícono).
-            $logo0 = @($fr0 | Sort-Object { $_.PixelWidth } -Descending)[0]
-        } catch { }
-        $col0 = @{
-            Claro      = @{ F = '#FFFFFF'; B = '#D0D0D0'; T = '#1F1F1F'; A = '#0067C0'; S = '#5A5A5A'; P = '#E6E6E6' }
-            Oscuro     = @{ F = '#25272C'; B = '#3A3D44'; T = '#E3E6EA'; A = '#7AA7DB'; S = '#8D949E'; P = '#3A3D44' }
-            Medianoche = @{ F = '#131B2E'; B = '#25314B'; T = '#C9D3E6'; A = '#6F8FCF'; S = '#78808F'; P = '#25314B' }
-            Neon       = @{ F = '#190F28'; B = '#3E2663'; T = '#E9E6EF'; A = '#B86BFF'; S = '#A39CB0'; P = '#2D1C47' }
-            Rosa       = @{ F = '#22111C'; B = '#4A2440'; T = '#EEE7EB'; A = '#FF6EC7'; S = '#ABA0A7'; P = '#3A1C31' }
-            Negro      = @{ F = '#0D0D0F'; B = '#27272A'; T = '#E4E4E7'; A = '#E4E4E7'; S = '#8B8B93'; P = '#202024' }
-            Esmeralda  = @{ F = '#14201C'; B = '#284036'; T = '#E4EAE7'; A = '#3DDC97'; S = '#9AA7A1'; P = '#223830' }
-            Turquesa   = @{ F = '#111E24'; B = '#24404A'; T = '#E3E9EB'; A = '#2FD4E0'; S = '#97A5A9'; P = '#1E3640' }
-            Cereza     = @{ F = '#211216'; B = '#46242C'; T = '#EDE7E8'; A = '#FF4D6D'; S = '#A99FA1'; P = '#381D24' }
-            Atardecer  = @{ F = '#211810'; B = '#463322'; T = '#EEE9E3'; A = '#FF9F45'; S = '#ABA196'; P = '#382A1C' }
-        }[$tema0]
-        $b0 = [System.Windows.Controls.Border]::new()
-        $b0.Background = & $pin0 $col0.F; $b0.BorderBrush = & $pin0 $col0.B
-        $b0.BorderThickness = [System.Windows.Thickness]::new(1)
-        $b0.CornerRadius = [System.Windows.CornerRadius]::new(12)
-        $b0.Padding = [System.Windows.Thickness]::new(26, 22, 26, 22)
-        $sp0 = [System.Windows.Controls.StackPanel]::new()
-        $t0 = [System.Windows.Controls.TextBlock]::new()
-        $t0.FontFamily = [System.Windows.Media.FontFamily]::new('Segoe UI')
-        $r0a = [System.Windows.Documents.Run]::new('Chauri ')
-        $r0a.FontSize = 24; $r0a.FontWeight = [System.Windows.FontWeights]::SemiBold; $r0a.Foreground = & $pin0 $col0.T
-        $r0b = [System.Windows.Documents.Run]::new('Tune')
-        $r0b.FontSize = 24; $r0b.Foreground = & $pin0 $col0.A
-        $t0.Inlines.Add($r0a); $t0.Inlines.Add($r0b)
-        $t0.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
-        $cab0 = [System.Windows.Controls.StackPanel]::new()
-        $cab0.Orientation = [System.Windows.Controls.Orientation]::Horizontal
-        if ($logo0) {
-            $im0 = [System.Windows.Controls.Image]::new()
-            $im0.Source = $logo0; $im0.Width = 40; $im0.Height = 40
-            $im0.Margin = [System.Windows.Thickness]::new(0, 0, 12, 0)
-            [System.Windows.Media.RenderOptions]::SetBitmapScalingMode($im0, [System.Windows.Media.BitmapScalingMode]::HighQuality)
-            [void]$cab0.Children.Add($im0)
-        }
-        [void]$cab0.Children.Add($t0)
-        $Script:TxtSplash = [System.Windows.Controls.TextBlock]::new()
-        $Script:TxtSplash.Text = 'Cargando el programa...'
-        $Script:TxtSplash.FontSize = 13; $Script:TxtSplash.Foreground = & $pin0 $col0.T
-        $Script:TxtSplash.TextWrapping = [System.Windows.TextWrapping]::Wrap
-        $Script:TxtSplash.Margin = [System.Windows.Thickness]::new(0, 18, 0, 0)
-        $Script:BarraSplash = [System.Windows.Controls.ProgressBar]::new()
-        $Script:BarraSplash.Height = 4; $Script:BarraSplash.Minimum = 0; $Script:BarraSplash.Maximum = 100; $Script:BarraSplash.Value = 2
-        $Script:BarraSplash.Foreground = & $pin0 $col0.A; $Script:BarraSplash.Background = & $pin0 $col0.P
-        $Script:BarraSplash.BorderThickness = [System.Windows.Thickness]::new(0)
-        $Script:BarraSplash.Margin = [System.Windows.Thickness]::new(0, 10, 0, 0)
-        $tsub0 = [System.Windows.Controls.TextBlock]::new()
-        $tsub0.Text = 'Tarda unos segundos: revisamos tu equipo para recomendarte solo lo que le sirve. No se cambia nada sin que lo confirmes.'
-        $tsub0.FontSize = 11.5; $tsub0.Foreground = & $pin0 $col0.S
-        $tsub0.TextWrapping = [System.Windows.TextWrapping]::Wrap
-        $tsub0.Margin = [System.Windows.Thickness]::new(0, 10, 0, 0)
-        [void]$sp0.Children.Add($cab0); [void]$sp0.Children.Add($Script:TxtSplash); [void]$sp0.Children.Add($Script:BarraSplash); [void]$sp0.Children.Add($tsub0)
-        $b0.Child = $sp0
-        $sw0.Content = $b0
-        $sw0.Show()
-        $sw0.Dispatcher.Invoke([Action]{}, [System.Windows.Threading.DispatcherPriority]::Background)
-        $Script:Splash = $sw0
-    } catch { $Script:Splash = $null }
 }
-Marca-Tiempo 'pantalla de carga'
-
-# Con la pantalla de carga ya a la vista, se largan las consultas en paralelo.
+# Las consultas lentas a Windows se largan antes de armar la pantalla de carga: mientras se dibuja, ya van avanzando.
 if (-not ($Perfil -or $Ids -or $Listar -or $DeshacerUltima -or $Ayuda -or $DeshacerTodo -or $Tarea -or $Autoprueba)) {
     # Una sola ventana a la vez: si Chauri Tune ya está abierto (o esperando junto al reloj), se le pide que se
     # muestre y esta copia termina. Así nunca hay dos copias escribiendo el mismo respaldo ni dos íconos en la bandeja.
@@ -2607,7 +2663,11 @@ if (-not ($Perfil -or $Ids -or $Listar -or $DeshacerUltima -or $Ayuda -or $Desha
                 }
                 try { if ($libre -and $Script:Splash) { $Script:Splash.Show() } } catch { }
             }
-            if (-not $libre) { [void]$Script:EventoMostrar.Set(); exit 0 }
+            if (-not $libre) {
+                # Desde el acceso directo "junto al reloj": la que está abierta muestra el panel rápido, no la ventana
+                if ($JuntoAlReloj) { try { [IO.File]::WriteAllText((Join-Path (Carpeta-Datos) 'abrir-panel.flag'), '1') } catch { } }
+                [void]$Script:EventoMostrar.Set(); exit 0
+            }
         }
     } catch { }
     try {
@@ -2724,9 +2784,105 @@ if (-not $Script:SinVentana) { try {
     $Script:LicAsync = $Script:LicPs.BeginInvoke()
 } catch { $Script:LicPs = $null } }
 
-# =====================================================================
-#  ESTADO GLOBAL
-# =====================================================================
+if (-not ($Perfil -or $Ids -or $Listar -or $DeshacerUltima -or $Ayuda -or $DeshacerTodo -or $Tarea)) {
+    try {
+        if ($JuntoAlReloj) { throw 'Al iniciar Windows se abre directo junto al reloj, sin pantalla de carga' }
+        $sw0 = New-Object System.Windows.Window
+        $sw0.WindowStyle = [System.Windows.WindowStyle]::None
+        $sw0.AllowsTransparency = $true
+        $sw0.Background = [System.Windows.Media.Brushes]::Transparent
+        $sw0.ResizeMode = [System.Windows.ResizeMode]::NoResize
+        $sw0.WindowStartupLocation = [System.Windows.WindowStartupLocation]::CenterScreen
+        $sw0.SizeToContent = [System.Windows.SizeToContent]::Height
+        $sw0.Width = 460
+        $sw0.Title = 'Chauri Tune'
+        $sw0.Topmost = $true
+        $pin0 = { param($c) [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.ColorConverter]::ConvertFromString($c)) }
+        # La pantalla de carga usa el tema con el que se cerró Chauri Tune; la primera vez, el que va con los colores de Windows.
+        $tema0 = $null
+        try {
+            $cf0 = Join-Path (Carpeta-Datos) 'config.json'
+            if (Test-Path -LiteralPath $cf0) {
+                $c0 = Get-Content -LiteralPath $cf0 -Raw -Encoding UTF8 | ConvertFrom-Json
+                if ([string]$c0.Tema -in 'Claro', 'Oscuro', 'Medianoche', 'Neon', 'Rosa', 'Negro', 'Esmeralda', 'Turquesa', 'Cereza', 'Atardecer') { $tema0 = [string]$c0.Tema }
+                elseif ($null -ne $c0.Oscuro) { $tema0 = $(if ([bool]$c0.Oscuro) { 'Oscuro' } else { 'Claro' }) }
+            }
+        } catch { }
+        if (-not $tema0) { $tema0 = Tema-SegunWindows }
+        $logo0 = $null
+        try {
+            # Con el ícono del color del tema si ya está armado (se arma la primera vez que se elige el tema); si no, el original.
+            $ico0 = Join-Path (Carpeta-Datos) ('chauritune-icono-6-' + ([string]$tema0).ToLowerInvariant() + '.ico')
+            if (Test-Path -LiteralPath $ico0) { $ms0 = New-Object IO.MemoryStream (, [IO.File]::ReadAllBytes($ico0)) }
+            else { $ms0 = New-Object IO.MemoryStream (, [Convert]::FromBase64String(($Script:IconoB64 -replace '\s', ''))) }
+            $fr0 = [System.Windows.Media.Imaging.BitmapDecoder]::Create($ms0, [System.Windows.Media.Imaging.BitmapCreateOptions]::None, [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad).Frames
+            $sw0.Icon = $fr0[0]
+            # El logo también va en la pantalla de carga, al lado del nombre (el cuadro más grande del ícono).
+            $logo0 = @($fr0 | Sort-Object { $_.PixelWidth } -Descending)[0]
+        } catch { }
+        $col0 = @{
+            Claro      = @{ F = '#FFFFFF'; B = '#D0D0D0'; T = '#1F1F1F'; A = '#0067C0'; S = '#5A5A5A'; P = '#E6E6E6' }
+            Oscuro     = @{ F = '#25272C'; B = '#3A3D44'; T = '#E3E6EA'; A = '#7AA7DB'; S = '#8D949E'; P = '#3A3D44' }
+            Medianoche = @{ F = '#131B2E'; B = '#25314B'; T = '#C9D3E6'; A = '#6F8FCF'; S = '#78808F'; P = '#25314B' }
+            Neon       = @{ F = '#190F28'; B = '#3E2663'; T = '#E9E6EF'; A = '#B86BFF'; S = '#A39CB0'; P = '#2D1C47' }
+            Rosa       = @{ F = '#22111C'; B = '#4A2440'; T = '#EEE7EB'; A = '#FF6EC7'; S = '#ABA0A7'; P = '#3A1C31' }
+            Negro      = @{ F = '#0D0D0F'; B = '#27272A'; T = '#E4E4E7'; A = '#E4E4E7'; S = '#8B8B93'; P = '#202024' }
+            Esmeralda  = @{ F = '#14201C'; B = '#284036'; T = '#E4EAE7'; A = '#3DDC97'; S = '#9AA7A1'; P = '#223830' }
+            Turquesa   = @{ F = '#111E24'; B = '#24404A'; T = '#E3E9EB'; A = '#2FD4E0'; S = '#97A5A9'; P = '#1E3640' }
+            Cereza     = @{ F = '#211216'; B = '#46242C'; T = '#EDE7E8'; A = '#FF4D6D'; S = '#A99FA1'; P = '#381D24' }
+            Atardecer  = @{ F = '#211810'; B = '#463322'; T = '#EEE9E3'; A = '#FF9F45'; S = '#ABA196'; P = '#382A1C' }
+        }[$tema0]
+        $b0 = [System.Windows.Controls.Border]::new()
+        $b0.Background = & $pin0 $col0.F; $b0.BorderBrush = & $pin0 $col0.B
+        $b0.BorderThickness = [System.Windows.Thickness]::new(1)
+        $b0.CornerRadius = [System.Windows.CornerRadius]::new(12)
+        $b0.Padding = [System.Windows.Thickness]::new(26, 22, 26, 22)
+        $sp0 = [System.Windows.Controls.StackPanel]::new()
+        $t0 = [System.Windows.Controls.TextBlock]::new()
+        $t0.FontFamily = [System.Windows.Media.FontFamily]::new('Segoe UI')
+        $r0a = [System.Windows.Documents.Run]::new('Chauri ')
+        $r0a.FontSize = 24; $r0a.FontWeight = [System.Windows.FontWeights]::SemiBold; $r0a.Foreground = & $pin0 $col0.T
+        $r0b = [System.Windows.Documents.Run]::new('Tune')
+        $r0b.FontSize = 24; $r0b.Foreground = & $pin0 $col0.A
+        $t0.Inlines.Add($r0a); $t0.Inlines.Add($r0b)
+        $t0.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+        $cab0 = [System.Windows.Controls.StackPanel]::new()
+        $cab0.Orientation = [System.Windows.Controls.Orientation]::Horizontal
+        if ($logo0) {
+            $im0 = [System.Windows.Controls.Image]::new()
+            $im0.Source = $logo0; $im0.Width = 40; $im0.Height = 40
+            $im0.Margin = [System.Windows.Thickness]::new(0, 0, 12, 0)
+            [System.Windows.Media.RenderOptions]::SetBitmapScalingMode($im0, [System.Windows.Media.BitmapScalingMode]::HighQuality)
+            [void]$cab0.Children.Add($im0)
+        }
+        [void]$cab0.Children.Add($t0)
+        $Script:TxtSplash = [System.Windows.Controls.TextBlock]::new()
+        $Script:TxtSplash.Text = 'Cargando el programa...'
+        $Script:TxtSplash.FontSize = 13; $Script:TxtSplash.Foreground = & $pin0 $col0.T
+        $Script:TxtSplash.TextWrapping = [System.Windows.TextWrapping]::Wrap
+        $Script:TxtSplash.Margin = [System.Windows.Thickness]::new(0, 18, 0, 0)
+        $Script:BarraSplash = [System.Windows.Controls.ProgressBar]::new()
+        $Script:BarraSplash.Height = 4; $Script:BarraSplash.Minimum = 0; $Script:BarraSplash.Maximum = 100; $Script:BarraSplash.Value = 2
+        $Script:BarraSplash.Foreground = & $pin0 $col0.A; $Script:BarraSplash.Background = & $pin0 $col0.P
+        $Script:BarraSplash.BorderThickness = [System.Windows.Thickness]::new(0)
+        $Script:BarraSplash.Margin = [System.Windows.Thickness]::new(0, 10, 0, 0)
+        $tsub0 = [System.Windows.Controls.TextBlock]::new()
+        $tsub0.Text = 'Tarda unos segundos: revisamos tu equipo para recomendarte solo lo que le sirve. No se cambia nada sin que lo confirmes.'
+        $tsub0.FontSize = 11.5; $tsub0.Foreground = & $pin0 $col0.S
+        $tsub0.TextWrapping = [System.Windows.TextWrapping]::Wrap
+        $tsub0.Margin = [System.Windows.Thickness]::new(0, 10, 0, 0)
+        [void]$sp0.Children.Add($cab0); [void]$sp0.Children.Add($Script:TxtSplash); [void]$sp0.Children.Add($Script:BarraSplash); [void]$sp0.Children.Add($tsub0)
+        $b0.Child = $sp0
+        $sw0.Content = $b0
+        $sw0.Show()
+        $sw0.Dispatcher.Invoke([Action]{}, [System.Windows.Threading.DispatcherPriority]::Background)
+        $Script:Splash = $sw0
+    } catch { $Script:Splash = $null }
+}
+Marca-Tiempo 'pantalla de carga'
+#endregion
+
+#region ESTADO GLOBAL
 $Script:VersionScript   = '8.0'
 $Script:ErroresLog      = 0
 # Ajustes retirados que todavía pueden estar aplicados por una versión anterior.
@@ -2804,19 +2960,63 @@ $Script:ErrorEstilos     = ''
 $Script:RutaConfig      = Join-Path $Script:Dir 'config.json'
 $Script:FiltroAj        = @()
 $Script:HdrAj           = @{}
+$Script:AjPendientes    = $null    # tarjetas de ajustes que falta completar (Rellenar-Ajustes)
+$Script:AjustesListos   = $true    # $false mientras haya tarjetas de ajustes sin completar
 $Script:FiltroIn        = @()
 $Script:HdrIn           = @{}
 $Script:Temas = @{
-    Claro      = @{ BrFondo = '#F3F3F3'; BrPanel = '#FFFFFF'; BrTab = '#E6E6E6'; BrTexto = '#1F1F1F'; BrTextoSuave = '#5A5A5A'; BrBorde = '#D0D0D0'; BrAcento = '#0067C0'; BrBotonGris = '#DADADA'; BrTextoBotonGris = '#202020'; BrOk = '#107C10'; BrAviso = '#B45309'; BrError = '#C42B1C'; BrBannerSim = '#FFF4CE'; BrBannerReal = '#FDE7E9'; BrHeader = '#E4EAF2'; BrHeaderTexto = '#1C2735'; BrHeaderSub = '#4D5D72'; BrHeaderAcento = '#0067C0'; BrHeaderBoton = '#D2DBE7'; BrSel = '#CCE4F7'; BrBoton = '#0067C0'; BrTextoBoton = '#FFFFFF' }
-    Oscuro     = @{ BrFondo = '#1C1D21'; BrPanel = '#25272C'; BrTab = '#2F3238'; BrTexto = '#C7CBD1'; BrTextoSuave = '#8D949E'; BrBorde = '#3A3D44'; BrAcento = '#7AA7DB'; BrBotonGris = '#3A3D44'; BrTextoBotonGris = '#C7CBD1'; BrOk = '#7DBE8A'; BrAviso = '#D9A441'; BrError = '#E07A7A'; BrBannerSim = '#3A3420'; BrBannerReal = '#3D2528'; BrHeader = '#20232A'; BrHeaderTexto = '#AEB7C4'; BrHeaderSub = '#7F8896'; BrHeaderAcento = '#7AA7DB'; BrHeaderBoton = '#323843'; BrSel = '#2D4258'; BrBoton = '#0D0E11'; BrTextoBoton = '#FFFFFF' }
-    Medianoche = @{ BrFondo = '#0D1322'; BrPanel = '#131B2E'; BrTab = '#1A243B'; BrTexto = '#B9C3D6'; BrTextoSuave = '#78808F'; BrBorde = '#25314B'; BrAcento = '#6F8FCF'; BrBotonGris = '#25314B'; BrTextoBotonGris = '#B9C3D6'; BrOk = '#6FAF7E'; BrAviso = '#C79A3E'; BrError = '#D27077'; BrBannerSim = '#2D2A1D'; BrBannerReal = '#2E2026'; BrHeader = '#0A101D'; BrHeaderTexto = '#98A3B4'; BrHeaderSub = '#6E7787'; BrHeaderAcento = '#6F8FCF'; BrHeaderBoton = '#1A243B'; BrSel = '#1E3157'; BrBoton = '#05060A'; BrTextoBoton = '#FFFFFF' }
-    Neon       = @{ BrFondo = '#110A1B'; BrPanel = '#190F28'; BrTab = '#241539'; BrTexto = '#E9E6EF'; BrTextoSuave = '#A39CB0'; BrBorde = '#3E2663'; BrAcento = '#B86BFF'; BrBotonGris = '#2D1C47'; BrTextoBotonGris = '#E9E6EF'; BrOk = '#5EE6A8'; BrAviso = '#FFC857'; BrError = '#FF5C8A'; BrBannerSim = '#2E2614'; BrBannerReal = '#3A1430'; BrHeader = '#150C23'; BrHeaderTexto = '#DCC8FF'; BrHeaderSub = '#9579C4'; BrHeaderAcento = '#C77DFF'; BrHeaderBoton = '#2C1A47'; BrSel = '#41206E'; BrBoton = '#8A3FFC'; BrTextoBoton = '#FFFFFF' }
-    Rosa       = @{ BrFondo = '#170B13'; BrPanel = '#22111C'; BrTab = '#2E1726'; BrTexto = '#EEE7EB'; BrTextoSuave = '#ABA0A7'; BrBorde = '#4A2440'; BrAcento = '#FF6EC7'; BrBotonGris = '#3A1C31'; BrTextoBotonGris = '#EEE7EB'; BrOk = '#5FE3A1'; BrAviso = '#FFC857'; BrError = '#FF5C5C'; BrBannerSim = '#2E2614'; BrBannerReal = '#3D1424'; BrHeader = '#1B0D17'; BrHeaderTexto = '#EBCBE0'; BrHeaderSub = '#A57C96'; BrHeaderAcento = '#FF6EC7'; BrHeaderBoton = '#33182B'; BrSel = '#4D1D3E'; BrBoton = '#E0389E'; BrTextoBoton = '#FFFFFF' }
-    Negro      = @{ BrFondo = '#000000'; BrPanel = '#0D0D0F'; BrTab = '#18181B'; BrTexto = '#E4E4E7'; BrTextoSuave = '#8B8B93'; BrBorde = '#27272A'; BrAcento = '#E4E4E7'; BrBotonGris = '#202024'; BrTextoBotonGris = '#E4E4E7'; BrOk = '#6FCF8E'; BrAviso = '#E8B04B'; BrError = '#F07178'; BrBannerSim = '#2A2414'; BrBannerReal = '#2E1418'; BrHeader = '#000000'; BrHeaderTexto = '#D4D4D8'; BrHeaderSub = '#7A7A82'; BrHeaderAcento = '#FFFFFF'; BrHeaderBoton = '#1C1C20'; BrSel = '#2A2A2E'; BrBoton = '#F2F2F3'; BrTextoBoton = '#000000' }
-    Esmeralda  = @{ BrFondo = '#0E1714'; BrPanel = '#14201C'; BrTab = '#1B2C26'; BrTexto = '#E4EAE7'; BrTextoSuave = '#9AA7A1'; BrBorde = '#284036'; BrAcento = '#3DDC97'; BrBotonGris = '#223830'; BrTextoBotonGris = '#E4EAE7'; BrOk = '#5FE3A1'; BrAviso = '#E6B85C'; BrError = '#F07A7A'; BrBannerSim = '#2B2A16'; BrBannerReal = '#33191C'; BrHeader = '#101B17'; BrHeaderTexto = '#C2DDD0'; BrHeaderSub = '#7C9A8D'; BrHeaderAcento = '#3DDC97'; BrHeaderBoton = '#1F332B'; BrSel = '#1C4434'; BrBoton = '#119E66'; BrTextoBoton = '#FFFFFF' }
-    Turquesa   = @{ BrFondo = '#0B1519'; BrPanel = '#111E24'; BrTab = '#182B33'; BrTexto = '#E3E9EB'; BrTextoSuave = '#97A5A9'; BrBorde = '#24404A'; BrAcento = '#2FD4E0'; BrBotonGris = '#1E3640'; BrTextoBotonGris = '#E3E9EB'; BrOk = '#5FE3A1'; BrAviso = '#E6B85C'; BrError = '#F07A7A'; BrBannerSim = '#2A2916'; BrBannerReal = '#32191E'; BrHeader = '#0E1A1F'; BrHeaderTexto = '#BFDCE4'; BrHeaderSub = '#7896A0'; BrHeaderAcento = '#2FD4E0'; BrHeaderBoton = '#1B313A'; BrSel = '#16424C'; BrBoton = '#0E8FA0'; BrTextoBoton = '#FFFFFF' }
-    Cereza     = @{ BrFondo = '#170C0F'; BrPanel = '#211216'; BrTab = '#2D181E'; BrTexto = '#EDE7E8'; BrTextoSuave = '#A99FA1'; BrBorde = '#46242C'; BrAcento = '#FF4D6D'; BrBotonGris = '#381D24'; BrTextoBotonGris = '#EDE7E8'; BrOk = '#5FE3A1'; BrAviso = '#FFC857'; BrError = '#FF6B6B'; BrBannerSim = '#2E2614'; BrBannerReal = '#3D141C'; BrHeader = '#1B0E12'; BrHeaderTexto = '#E6C8CE'; BrHeaderSub = '#A07B83'; BrHeaderAcento = '#FF4D6D'; BrHeaderBoton = '#33191F'; BrSel = '#4A1B26'; BrBoton = '#D61F45'; BrTextoBoton = '#FFFFFF' }
-    Atardecer  = @{ BrFondo = '#17110B'; BrPanel = '#211810'; BrTab = '#2D2116'; BrTexto = '#EEE9E3'; BrTextoSuave = '#ABA196'; BrBorde = '#463322'; BrAcento = '#FF9F45'; BrBotonGris = '#382A1C'; BrTextoBotonGris = '#EEE9E3'; BrOk = '#7DDC8E'; BrAviso = '#FFD166'; BrError = '#FF6B6B'; BrBannerSim = '#33280F'; BrBannerReal = '#3A1A16'; BrHeader = '#1B140D'; BrHeaderTexto = '#E8D3BC'; BrHeaderSub = '#A38A70'; BrHeaderAcento = '#FF9F45'; BrHeaderBoton = '#33261A'; BrSel = '#4A3218'; BrBoton = '#E0701A'; BrTextoBoton = '#FFFFFF' }
+    Claro      = @{ BrFondo = '#F3F3F3'; BrPanel = '#FFFFFF'; BrTab = '#E6E6E6'; BrTexto = '#1F1F1F'; BrTextoSuave = '#5A5A5A'; BrBorde = '#D0D0D0'; BrAcento = '#0067C0'; BrBotonGris = '#DADADA'; BrTextoBotonGris = '#202020'; BrOk = '#107C10'; BrAviso = '#B25209'; BrError = '#C42B1C'; BrBannerSim = '#FFF4CE'; BrBannerReal = '#FDE7E9'; BrHeader = '#E4EAF2'; BrHeaderTexto = '#1C2735'; BrHeaderSub = '#4D5D72'; BrHeaderAcento = '#0067C0'; BrHeaderBoton = '#D2DBE7'; BrSel = '#D7EAF9'; BrBoton = '#0067C0'; BrTextoBoton = '#FFFFFF' }
+    Oscuro     = @{ BrFondo = '#1C1D21'; BrPanel = '#25272C'; BrTab = '#2F3238'; BrTexto = '#C7CBD1'; BrTextoSuave = '#969DA6'; BrBorde = '#3A3D44'; BrAcento = '#7AA7DB'; BrBotonGris = '#3A3D44'; BrTextoBotonGris = '#C7CBD1'; BrOk = '#7DBE8A'; BrAviso = '#D9A441'; BrError = '#E07A7A'; BrBannerSim = '#3A3420'; BrBannerReal = '#3D2528'; BrHeader = '#20232A'; BrHeaderTexto = '#AEB7C4'; BrHeaderSub = '#9CA3AE'; BrHeaderAcento = '#7AA7DB'; BrHeaderBoton = '#323843'; BrSel = '#293A4C'; BrBoton = '#7AA7DB'; BrTextoBoton = '#1C1D21' }
+    Medianoche = @{ BrFondo = '#0D1322'; BrPanel = '#131B2E'; BrTab = '#1A243B'; BrTexto = '#B9C3D6'; BrTextoSuave = '#868D9A'; BrBorde = '#25314B'; BrAcento = '#6F8FCF'; BrBotonGris = '#25314B'; BrTextoBotonGris = '#B9C3D6'; BrOk = '#6FAF7E'; BrAviso = '#C79A3E'; BrError = '#D27077'; BrBannerSim = '#2D2A1D'; BrBannerReal = '#2E2026'; BrHeader = '#0A101D'; BrHeaderTexto = '#98A3B4'; BrHeaderSub = '#858D9A'; BrHeaderAcento = '#6F8FCF'; BrHeaderBoton = '#1A243B'; BrSel = '#182644'; BrBoton = '#6F8FCF'; BrTextoBoton = '#0D1322' }
+    Neon       = @{ BrFondo = '#110A1B'; BrPanel = '#190F28'; BrTab = '#241539'; BrTexto = '#E9E6EF'; BrTextoSuave = '#A39CB0'; BrBorde = '#3E2663'; BrAcento = '#B86BFF'; BrBotonGris = '#2D1C47'; BrTextoBotonGris = '#E9E6EF'; BrOk = '#5EE6A8'; BrAviso = '#FFC857'; BrError = '#FF5C8A'; BrBannerSim = '#2E2614'; BrBannerReal = '#3A1430'; BrHeader = '#150C23'; BrHeaderTexto = '#DCC8FF'; BrHeaderSub = '#9A80C7'; BrHeaderAcento = '#C77DFF'; BrHeaderBoton = '#2C1A47'; BrSel = '#341A57'; BrBoton = '#8A3FFC'; BrTextoBoton = '#FFFFFF' }
+    Rosa       = @{ BrFondo = '#170B13'; BrPanel = '#22111C'; BrTab = '#2E1726'; BrTexto = '#EEE7EB'; BrTextoSuave = '#ABA0A7'; BrBorde = '#4A2440'; BrAcento = '#FF6EC7'; BrBotonGris = '#3A1C31'; BrTextoBotonGris = '#EEE7EB'; BrOk = '#5FE3A1'; BrAviso = '#FFC857'; BrError = '#FF5C5C'; BrBannerSim = '#2E2614'; BrBannerReal = '#3D1424'; BrHeader = '#1B0D17'; BrHeaderTexto = '#EBCBE0'; BrHeaderSub = '#A77F98'; BrHeaderAcento = '#FF6EC7'; BrHeaderBoton = '#33182B'; BrSel = '#4D1D3E'; BrBoton = '#E0389E'; BrTextoBoton = '#170B13' }
+    Negro      = @{ BrFondo = '#000000'; BrPanel = '#0D0D0F'; BrTab = '#18181B'; BrTexto = '#E4E4E7'; BrTextoSuave = '#8B8B93'; BrBorde = '#27272A'; BrAcento = '#E4E4E7'; BrBotonGris = '#202024'; BrTextoBotonGris = '#E4E4E7'; BrOk = '#6FCF8E'; BrAviso = '#E8B04B'; BrError = '#F07178'; BrBannerSim = '#2A2414'; BrBannerReal = '#2E1418'; BrHeader = '#000000'; BrHeaderTexto = '#D4D4D8'; BrHeaderSub = '#85858C'; BrHeaderAcento = '#FFFFFF'; BrHeaderBoton = '#1C1C20'; BrSel = '#2A2A2E'; BrBoton = '#F2F2F3'; BrTextoBoton = '#000000' }
+    Esmeralda  = @{ BrFondo = '#0E1714'; BrPanel = '#14201C'; BrTab = '#1B2C26'; BrTexto = '#E4EAE7'; BrTextoSuave = '#9AA7A1'; BrBorde = '#284036'; BrAcento = '#3DDC97'; BrBotonGris = '#223830'; BrTextoBotonGris = '#E4EAE7'; BrOk = '#5FE3A1'; BrAviso = '#E6B85C'; BrError = '#F07A7A'; BrBannerSim = '#2B2A16'; BrBannerReal = '#33191C'; BrHeader = '#101B17'; BrHeaderTexto = '#C2DDD0'; BrHeaderSub = '#819E92'; BrHeaderAcento = '#3DDC97'; BrHeaderBoton = '#1F332B'; BrSel = '#1C4434'; BrBoton = '#119E66'; BrTextoBoton = '#0E1714' }
+    Turquesa   = @{ BrFondo = '#0B1519'; BrPanel = '#111E24'; BrTab = '#182B33'; BrTexto = '#E3E9EB'; BrTextoSuave = '#97A5A9'; BrBorde = '#24404A'; BrAcento = '#2FD4E0'; BrBotonGris = '#1E3640'; BrTextoBotonGris = '#E3E9EB'; BrOk = '#5FE3A1'; BrAviso = '#E6B85C'; BrError = '#F07A7A'; BrBannerSim = '#2A2916'; BrBannerReal = '#32191E'; BrHeader = '#0E1A1F'; BrHeaderTexto = '#BFDCE4'; BrHeaderSub = '#7F9BA5'; BrHeaderAcento = '#2FD4E0'; BrHeaderBoton = '#1B313A'; BrSel = '#16424C'; BrBoton = '#0E8FA0'; BrTextoBoton = '#0B1519' }
+    Cereza     = @{ BrFondo = '#170C0F'; BrPanel = '#211216'; BrTab = '#2D181E'; BrTexto = '#EDE7E8'; BrTextoSuave = '#A99FA1'; BrBorde = '#46242C'; BrAcento = '#FF4D6D'; BrBotonGris = '#381D24'; BrTextoBotonGris = '#EDE7E8'; BrOk = '#5FE3A1'; BrAviso = '#FFC857'; BrError = '#FF6B6B'; BrBannerSim = '#2E2614'; BrBannerReal = '#3D141C'; BrHeader = '#1B0E12'; BrHeaderTexto = '#E6C8CE'; BrHeaderSub = '#A48088'; BrHeaderAcento = '#FF4D6D'; BrHeaderBoton = '#33191F'; BrSel = '#441923'; BrBoton = '#D61F45'; BrTextoBoton = '#FFFFFF' }
+    Atardecer  = @{ BrFondo = '#17110B'; BrPanel = '#211810'; BrTab = '#2D2116'; BrTexto = '#EEE9E3'; BrTextoSuave = '#ABA196'; BrBorde = '#463322'; BrAcento = '#FF9F45'; BrBotonGris = '#382A1C'; BrTextoBotonGris = '#EEE9E3'; BrOk = '#7DDC8E'; BrAviso = '#FFD166'; BrError = '#FF6B6B'; BrBannerSim = '#33280F'; BrBannerReal = '#3A1A16'; BrHeader = '#1B140D'; BrHeaderTexto = '#E8D3BC'; BrHeaderSub = '#A58C73'; BrHeaderAcento = '#FF9F45'; BrHeaderBoton = '#33261A'; BrSel = '#4A3218'; BrBoton = '#E0701A'; BrTextoBoton = '#17110B' }
+}
+
+# Colores que salen de cada tema (se calculan una vez por tema y se pintan con Pincel, congelados):
+#  - capas de hover y presionado que van entre el fondo del botón y su texto: el fondo cambia y el texto queda igual de
+#    nítido (antes se bajaba la opacidad de todo el botón). Las del botón principal van hacia el lado que aumenta el
+#    contraste con su texto; las de los botones neutros, como en Windows (más claro al pasar, más oscuro al apretar).
+#  - borde fino de controles, fondo de cajas de texto y colores de lo deshabilitado.
+#  - texto o ícono sobre el acento y sobre el verde de "en efecto" (blanco u oscuro, el que contraste más).
+$Script:CacheColoresTema = @{}
+function Colores-Tema {
+    param([string]$Tema)
+    if (-not $Script:Temas.ContainsKey($Tema)) { $Tema = 'Oscuro' }
+    if ($Script:CacheColoresTema.ContainsKey($Tema)) { return $Script:CacheColoresTema[$Tema] }
+    $base = $Script:Temas[$Tema]
+    $r = @{}
+    foreach ($k in $base.Keys) { $r[$k] = $base[$k] }
+    $aRgb = { param([string]$Hex) $s = $Hex.TrimStart('#'); return @([Convert]::ToInt32($s.Substring(0, 2), 16), [Convert]::ToInt32($s.Substring(2, 2), 16), [Convert]::ToInt32($s.Substring(4, 2), 16)) }
+    $mezcla = {
+        param([string]$Uno, [string]$Otro, [double]$Parte)
+        $p = & $aRgb $Uno; $q = & $aRgb $Otro
+        return ('#{0:X2}{1:X2}{2:X2}' -f [int][math]::Round($p[0] + ($q[0] - $p[0]) * $Parte), [int][math]::Round($p[1] + ($q[1] - $p[1]) * $Parte), [int][math]::Round($p[2] + ($q[2] - $p[2]) * $Parte))
+    }
+    $luz = {
+        param([string]$Hex)
+        $v = @(& $aRgb $Hex | ForEach-Object { $u = $_ / 255.0; if ($u -le 0.03928) { $u / 12.92 } else { [math]::Pow(($u + 0.055) / 1.055, 2.4) } })
+        return (0.2126 * $v[0] + 0.7152 * $v[1] + 0.0722 * $v[2])
+    }
+    $contraste = { param([string]$Uno, [string]$Otro) $l1 = & $luz $Uno; $l2 = & $luz $Otro; return (([math]::Max($l1, $l2) + 0.05) / ([math]::Min($l1, $l2) + 0.05)) }
+    $oscuro = ((& $luz $base.BrFondo) -lt 0.2)
+    $textoBotonOscuro = ((& $luz $base.BrTextoBoton) -lt 0.2)
+    $r.BrCapaHover = $(if ($oscuro) { '#14FFFFFF' } else { '#0D000000' })
+    $r.BrCapaPresionado = $(if ($oscuro) { '#24000000' } else { '#1A000000' })
+    $r.BrCapaPrincipalHover = $(if ($textoBotonOscuro) { '#1AFFFFFF' } else { '#1A000000' })
+    $r.BrCapaPrincipalPresionado = $(if ($textoBotonOscuro) { '#2EFFFFFF' } else { '#2E000000' })
+    $r.BrBordeControl = & $mezcla $base.BrBorde $base.BrTexto 0.18
+    $r.BrCampo = & $mezcla $base.BrPanel $base.BrTexto 0.04
+    $r.BrDeshabilitado = & $mezcla $base.BrPanel $base.BrTexto 0.08
+    $r.BrTextoDeshabilitado = & $mezcla $base.BrPanel $base.BrTexto 0.42
+    $r.BrSobreAcento = $(if ((& $contraste '#FFFFFF' $base.BrAcento) -ge (& $contraste $base.BrFondo $base.BrAcento)) { '#FFFFFF' } else { $base.BrFondo })
+    $r.BrSobreOk = $(if ((& $contraste '#FFFFFF' $base.BrOk) -ge (& $contraste $base.BrFondo $base.BrOk)) { '#FFFFFF' } else { $base.BrFondo })
+    $Script:CacheColoresTema[$Tema] = $r
+    return $r
 }
 
 # Orden en la paleta de temas
@@ -2831,11 +3031,11 @@ $Script:VersionWin = if ($cv.DisplayVersion) { $cv.DisplayVersion } else { $cv.R
 # Windows 10 (1809 / LTSC 2019 o posterior) también está soportado: se ocultan los ajustes de funciones que tu versión no tiene.
 $Script:EsWin10    = ($Script:Build -lt 22000)
 $Script:NombreWin  = $(if ($Script:EsWin10) { 'Windows 10' } else { 'Windows 11' })
+#endregion
 
-# =====================================================================
-#  UTILIDADES DE INTERFAZ
-# =====================================================================
+#region UTILIDADES DE INTERFAZ
 function Actualizar-UI {
+    if ($Script:SinBombear) { return }   # cargando la ventana de fondo junto al reloj: no atender clics a mitad de una etapa
     if ($Script:Ventana) {
         $Script:Ventana.Dispatcher.Invoke([Action]{}, [System.Windows.Threading.DispatcherPriority]::Background)
     } elseif ($Script:MiniMon) {
@@ -2843,9 +3043,17 @@ function Actualizar-UI {
     }
 }
 
+# Un solo pincel congelado por color: congelado no lo vigila nadie (menos trabajo al dibujar) y se reusa.
+$Script:CachePinceles = @{}
 function Pincel {
     param([string]$Hex)
-    return (New-Object System.Windows.Media.BrushConverter).ConvertFromString($Hex)
+    $p = $Script:CachePinceles[$Hex]
+    if (-not $p) {
+        $p = (New-Object System.Windows.Media.BrushConverter).ConvertFromString($Hex)
+        if ($p.CanFreeze) { $p.Freeze() }
+        $Script:CachePinceles[$Hex] = $p
+    }
+    return $p
 }
 
 function Registrar {
@@ -3141,7 +3349,7 @@ function Dialogo {
                 $det.Text = $Detalle
                 $det.IsReadOnly = $true
                 $det.TextWrapping = [System.Windows.TextWrapping]::Wrap
-                $det.FontSize = 12.5
+                $det.FontSize = 13
                 $det.Margin = [System.Windows.Thickness]::new(0, 8, 0, 0)
                 $det.Padding = [System.Windows.Thickness]::new(10, 8, 10, 8)
                 $det.MaxHeight = [Math]::Max(140, [Math]::Min(320, [System.Windows.SystemParameters]::WorkArea.Height - 430))
@@ -3486,6 +3694,30 @@ function Correr-Tarea {
     Registrar ('Terminado: {0}' -f $Titulo) 'INFO'
 }
 
+# Primera carga de una lista al abrir su pestaña (programas instalados, servicios, apps, baterías). A diferencia de
+# Correr-Tarea no desactiva la ventana ni muestra la barra de progreso: eso dibujaba la pestaña apagada un instante (un
+# pestañeo en la primera apertura). Tampoco dibuja a mitad de camino: la lista aparece de una sola vez cuando está
+# lista. Mientras carga no se atienden clics, igual que en Correr-Tarea, así nada se mezcla con la carga. Leer una
+# lista no cambia ningún ajuste: no hace falta volver a revisar los estados al terminar.
+function Correr-Carga {
+    param([string]$Titulo, [scriptblock]$Bloque)
+    if ($Script:Ocupado) { return }
+    $Script:Ocupado = $true
+    $bombeo = $Script:SinBombear
+    $Script:SinBombear = $true
+    try { [System.Windows.Input.Mouse]::OverrideCursor = [System.Windows.Input.Cursors]::Wait } catch { }
+    try {
+        & $Bloque
+    } catch {
+        Registrar ('Error: {0}' -f $_.Exception.Message) 'ERROR'
+    } finally {
+        try { [System.Windows.Input.Mouse]::OverrideCursor = $null } catch { }
+        $Script:SinBombear = $bombeo
+        $Script:Ocupado = $false
+    }
+    Registrar ('Terminado: {0}' -f $Titulo) 'INFO'
+}
+
 function Actualizar-Banner {
     if ($Script:Simulacion) {
         $Script:Ctl.Banner.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, 'BrBannerSim')
@@ -3522,7 +3754,7 @@ function Abrir-PaletaTemas {
     $sp = [System.Windows.Controls.StackPanel]::new()
     $tit = [System.Windows.Controls.TextBlock]::new()
     $tit.Text = 'Elegí un tema'
-    $tit.FontSize = 13.5
+    $tit.FontSize = 14
     $tit.FontWeight = [System.Windows.FontWeights]::SemiBold
     $tit.Margin = [System.Windows.Thickness]::new(4, 0, 0, 8)
     $tit.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
@@ -3572,15 +3804,15 @@ function Abrir-PaletaTemas {
         [System.Windows.Controls.Grid]::SetRow($cuerpo, 1)
         $nom = [System.Windows.Controls.TextBlock]::new()
         $nom.Text = $(if ($actual) { [string][char]0x2713 + ' ' + (Nombre-Tema $n) } else { Nombre-Tema $n })
-        $nom.FontSize = 12.5
+        $nom.FontSize = 13
         $nom.FontWeight = [System.Windows.FontWeights]::SemiBold
         $nom.Foreground = Pincel $c.BrTexto
         $nom.Margin = [System.Windows.Thickness]::new(9, 0, 6, 7)
         [System.Windows.Controls.Grid]::SetRow($nom, 2)
         [void]$g.Children.Add($cab); [void]$g.Children.Add($cuerpo); [void]$g.Children.Add($nom)
         $tile.Child = $g
-        $tile.Add_MouseEnter({ param($s, $e) $s.Opacity = 0.85 })
-        $tile.Add_MouseLeave({ param($s, $e) $s.Opacity = 1 })
+        $tile.Add_MouseEnter({ param($s, $e) try { $s.BorderThickness = [System.Windows.Thickness]::new(2); $s.BorderBrush = Pincel $Script:Temas[[string]$s.Tag].BrAcento } catch { } })
+        $tile.Add_MouseLeave({ param($s, $e) try { $ac = ([string]$s.Tag -eq $Script:Tema); $s.BorderThickness = [System.Windows.Thickness]::new($(if ($ac) { 2 } else { 1 })); $s.BorderBrush = Pincel $(if ($ac) { $Script:Temas[[string]$s.Tag].BrAcento } else { $Script:Temas[[string]$s.Tag].BrBorde }) } catch { } })
         $tile.Add_MouseLeftButtonUp({
             param($s, $e)
             # Se cierra la paleta de este mosaico (aunque ya no sea la última que se abrió)
@@ -3806,8 +4038,21 @@ function Restaurar-Ventana {
 function Aplicar-Tema {
     param([string]$Tema)
     if (-not $Script:Temas.ContainsKey($Tema)) { $Tema = 'Oscuro' }
-    $t = $Script:Temas[$Tema]
-    foreach ($k in $t.Keys) { $Script:Ventana.Resources[$k] = Pincel $t[$k] }
+    $t = Colores-Tema $Tema
+    # Los colores van en un diccionario aparte que se cambia entero: la ventana se repinta una sola vez
+    # en lugar de una por cada color.
+    $dic = New-Object System.Windows.ResourceDictionary
+    foreach ($k in $t.Keys) { $dic[$k] = Pincel $t[$k] }
+    $res = $Script:Ventana.Resources
+    $i = -1
+    if ($Script:DicTema) { $i = $res.MergedDictionaries.IndexOf($Script:DicTema) }
+    if ($i -ge 0) { $res.MergedDictionaries[$i] = $dic }
+    else {
+        # La primera vez se sacan los colores de arranque del XAML (si quedaran, taparían a los del tema).
+        foreach ($k in $t.Keys) { if ($res.Contains($k)) { $res.Remove($k) } }
+        $res.MergedDictionaries.Add($dic)
+    }
+    $Script:DicTema = $dic
     $Script:Tema = $Tema
     if ($Script:Ctl.BtnTema) { Poner-TextoBoton $Script:Ctl.BtnTema ('Tema: ' + (Nombre-Tema $Tema)) }
     Actualizar-Banner
@@ -3915,8 +4160,23 @@ function Filtrar-Lista {
     param($Items, $Hdrs, [string]$Texto, [bool]$SoloPerf = $false, [bool]$SoloRec = $false, [string]$Estado = '')
     $q = $Texto.Trim()
     $vis = @{}
+    # Igual que Coincide-Busqueda, pero normalizando la búsqueda una vez y el texto de cada fila una sola vez (queda guardado).
+    $qn = ''; $qj = ''; $palabras = @()
+    if ($q -ne '') { $qn = Normalizar-Texto $q; $qj = $qn.Replace(' ', ''); $palabras = $qn.Split(' ') }
     foreach ($i in $Items) {
-        $ok = (($q -eq '') -or (Coincide-Busqueda $i.Txt $q)) -and ((-not $SoloPerf) -or $i.Perf) -and ((-not $SoloRec) -or $i.Rec)
+        $okTxt = $true
+        if ($q -ne '' -and $qn) {
+            if ($i -is [hashtable]) {
+                if ($null -eq $i.NTxt) { $i.NTxt = Normalizar-Texto $i.Txt; $i.NTxtJ = ([string]$i.NTxt).Replace(' ', '') }
+                $t = [string]$i.NTxt; $tj = [string]$i.NTxtJ
+                $okTxt = $t.Contains($qn) -or $tj.Contains($qj)
+                if (-not $okTxt) {
+                    $okTxt = $true
+                    foreach ($w in $palabras) { if (-not ($t.Contains($w) -or $tj.Contains($w))) { $okTxt = $false; break } }
+                }
+            } else { $okTxt = Coincide-Busqueda $i.Txt $q }
+        }
+        $ok = $okTxt -and ((-not $SoloPerf) -or $i.Perf) -and ((-not $SoloRec) -or $i.Rec)
         if ($ok -and $Estado -eq 'marcados' -and $i.Id) { $ok = [bool]($Script:CbAjustes[$i.Id] -and $Script:CbAjustes[$i.Id].IsChecked -eq $true) }
         elseif ($ok -and $Estado -and $i.Id) {
             $e = ''
@@ -3937,6 +4197,12 @@ function Refrescar-Estados {
     try { if ($Script:FiltroAj) { Aplicar-FiltroAj } } catch { }
     # Si ya no queda nada de la última optimización (se deshizo desde Historial), se oculta su tarjeta.
     try { Cargar-Ultima; if (-not $Script:Ultima -and $Script:Ctl.BrdUltima) { $Script:Ctl.BrdUltima.Visibility = [System.Windows.Visibility]::Collapsed }; Actualizar-TarjetaAsistente } catch { }
+    Pintar-EstadosAj
+}
+
+# El estado de cada ajuste en su tarjeta ("en efecto", "en parte"...). Las tarjetas que todavía no se completaron se
+# pintan al completarse (Fin-RellenoAjustes).
+function Pintar-EstadosAj {
     # Un solo recorrido del respaldo para saber qué ajustes tienen cambios guardados.
     $conCambios = Modulos-ConCambios
     foreach ($a in $Script:Ajustes) {
@@ -3982,10 +4248,9 @@ function Refrescar-Estados {
         }
     }
 }
+#endregion
 
-# =====================================================================
-#  MOTOR: REGISTRO
-# =====================================================================
+#region MOTOR: REGISTRO
 function Obtener-Base {
     param([string]$Ruta)
     $i   = $Ruta.IndexOf('\')
@@ -4221,10 +4486,9 @@ function Deshacer-Reg {
         }
     }
 }
+#endregion
 
-# =====================================================================
-#  MOTOR: SERVICIOS, TAREAS, ENERGÍA, APPS, TEMPORALES
-# =====================================================================
+#region MOTOR: SERVICIOS, TAREAS, ENERGÍA, APPS, TEMPORALES
 function Ajustar-Servicio {
     param([string]$Modulo, [string]$Nombre, [string]$Destino, [string]$Desc)
     # Nombres con comodín (GoogleUpdaterService*): se ajusta cada servicio que coincida.
@@ -4729,35 +4993,9 @@ function Bytes-Carpeta {
     try { return [double](@(Archivos-SinEnlaces $Ruta) | Measure-Object -Property Length -Sum).Sum } catch { return [double]0 }
 }
 
-function Limpiar-CacheApps {
-    param([switch]$SoloMedir)
-    $apps = @(Lista-CacheApps)
-    if ($apps.Count -eq 0) { Registrar 'No se encontró caché de Discord, Steam, EA app ni Epic Games en esta PC.' 'INFO'; return }
-    $total = [double]0
-    foreach ($a in $apps) {
-        $b = [double]0
-        foreach ($r in $a.Rutas) { $b += Bytes-Carpeta $r }
-        $mb = [math]::Round($b / 1MB, 1)
-        if ($SoloMedir) { Registrar ('{0}: ~{1} MB de caché.' -f $a.App, $mb) 'INFO'; $total += $b; Actualizar-UI; continue }
-        $abierta = @(Get-Process -Name $a.Procs -ErrorAction SilentlyContinue)
-        if ($abierta.Count -gt 0) { Registrar ('{0} está abierto: se saltea. Cerralo (también desde el ícono junto al reloj) y volvé a tocar "Limpiar caché de apps".' -f $a.App) 'AVISO'; continue }
-        if ($Script:Simulacion) { Registrar ('Se borraría la caché de {0} (~{1} MB).' -f $a.App, $mb) 'SIM'; continue }
-        $antes = $b
-        foreach ($r in $a.Rutas) { Borrar-Carpeta $r }
-        $quedo = [double]0
-        foreach ($r in $a.Rutas) { if (Test-Path -LiteralPath $r) { $quedo += Bytes-Carpeta $r } }
-        $lib = [math]::Max(0, $antes - $quedo)
-        $total += $lib
-        Registrar ('{0}: se liberaron ~{1} MB.' -f $a.App, [math]::Round($lib / 1MB, 1)) 'OK'
-        Actualizar-UI
-    }
-    if ($SoloMedir) { Registrar ('En total: ~{0} MB que se pueden liberar.' -f [math]::Round($total / 1MB, 1)) 'OK' }
-    elseif (-not $Script:Simulacion) { Registrar ('Listo: se liberaron ~{0} MB en total.' -f [math]::Round($total / 1MB, 1)) 'OK' }
-}
+#endregion
 
-# =====================================================================
-#  MIS APPS: optimizar cada app instalada (telemetría, arranque, aceleración y caché) desde un solo lugar
-# =====================================================================
+#region MIS APPS: optimizar cada app instalada (telemetría, arranque, aceleración y caché) desde un solo lugar
 # Cada app: cómo se detecta, su .exe (para saber cuándo la usaste), sus procesos, cómo aparece en el inicio
 # de Windows, qué ajustes de la pestaña Ajustes le corresponden (mismo deshacer e Historial) y, si tiene,
 # dónde guarda la aceleración por hardware. %APPDATA% y %LOCALAPPDATA% se buscan en cada usuario con sesión.
@@ -5035,7 +5273,7 @@ function Mostrar-MisApps {
         $tit = [System.Windows.Controls.StackPanel]::new()
         $fila = [System.Windows.Controls.WrapPanel]::new()
         $n = [System.Windows.Controls.TextBlock]::new()
-        $n.Text = $a.D.N; $n.FontSize = 15; $n.FontWeight = [System.Windows.FontWeights]::SemiBold
+        $n.Text = $a.D.N; $n.FontSize = 14; $n.FontWeight = [System.Windows.FontWeights]::SemiBold
         $n.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
         [void]$fila.Children.Add($n)
         [void]$fila.Children.Add((Nueva-Pastilla ([string]$Script:NombresCatApps[$a.D.Cat]) 'BrTextoSuave'))
@@ -5212,10 +5450,9 @@ function Limpiar-TempAhora {
         if ($nav) { Limpiar-CacheNavegadores }
     }
 }
+#endregion
 
-# =====================================================================
-#  PUNTO DE RESTAURACIÓN
-# =====================================================================
+#region PUNTO DE RESTAURACIÓN
 function Nuevo-PuntoRestauracion {
     Seccion 'Punto de restauración'
     if ($Script:Simulacion) {
@@ -5264,10 +5501,9 @@ function Asegurar-Punto {
     if ($r) { return $true }
     return (Confirmar 'No se pudo crear el punto de restauración. ¿Querés continuar igual?')
 }
+#endregion
 
-# =====================================================================
-#  DETECCIÓN DE HARDWARE
-# =====================================================================
+#region DETECCIÓN DE HARDWARE
 $Script:Hw = @{
     CpuVendor  = 'otro'
     CpuNombre  = ''
@@ -5498,10 +5734,9 @@ function Detectar-Hardware {
         }
     } catch { }
 }
+#endregion
 
-# =====================================================================
-#  PERFILES, SELECCIÓN Y UTILIDADES
-# =====================================================================
+#region PERFILES, SELECCIÓN Y UTILIDADES
 function Actualizar-Contador {
     param([switch]$Clic)
     # Con el filtro "Marcados por vos" a la vista, un perfil o "Desmarcar todo" refrescan la lista al toque.
@@ -5524,10 +5759,6 @@ function Actualizar-Contador {
     } catch { }
 }
 
-$Script:IdsChauri = @('priv-telemetria', 'rend-hibernacion', 'rend-prefetch', 'rend-sysmain', 'rend-indexado', 'rend-menus-0', 'in-hover', 'in-cursor',
-    'svc-innecesarios', 'svc-diagnostico', 'svc-poco-usados', 'svc-netlogon', 'svc-google', 'svc-escritorio-remoto', 'svc-impresion', 'svc-ubicacion',
-    'svc-bluetooth', 'svc-hardware', 'svc-radio', 'svc-xbox')
-
 function Marcar-Pack {
     param([string]$Pack)
     try { Asegurar-Instalar } catch { }
@@ -5536,10 +5767,9 @@ function Marcar-Pack {
     $Script:PackMarcado = $Pack
     try { Resaltar-Perfiles } catch { }
 }
+#endregion
 
-# =====================================================================
-#  PERFILES PROPIOS (guardar, exportar e importar)
-# =====================================================================
+#region PERFILES PROPIOS (guardar, exportar e importar)
 $Script:RutaPerfiles = $null
 $Script:PerfilesPropios = @()
 
@@ -5624,7 +5854,7 @@ function Dibujar-PerfilesPropios {
     $pn.Children.Clear()
     foreach ($pf in @($Script:PerfilesPropios)) {
         $b = [System.Windows.Controls.Button]::new()
-        try { $b.Style = $Script:Ventana.FindResource('BotonChico') } catch { }
+        try { $b.Style = $Script:Ventana.FindResource('BotonPerfil') } catch { }
         $b.Content = $pf.Nombre
         $b.ToolTip = ('Tu perfil: {0} ajustes. Clic para marcarlos; clic derecho para exportarlo o borrarlo.' -f @($pf.Ajustes).Count)
         $b.Tag = $pf
@@ -5768,36 +5998,6 @@ function Importar-Perfil {
     }
 }
 
-function Guardar-Seleccion {
-    $dlg = New-Object Microsoft.Win32.SaveFileDialog
-    $dlg.Filter = 'Selección de Chauri Tune (*.json)|*.json'
-    $dlg.FileName = 'mi-seleccion-optimizador.json'
-    if ($dlg.ShowDialog()) {
-        $aj = @($Script:Ajustes | Where-Object { $Script:CbAjustes[$_.Id].IsChecked -eq $true } | ForEach-Object { $_.Id })
-        $pr = @($Script:Programas | Where-Object { $Script:CbApps[$_.Id].IsChecked -eq $true } | ForEach-Object { $_.Id })
-        (@{ Ajustes = $aj; Programas = $pr } | ConvertTo-Json) | Set-Content -Path $dlg.FileName -Encoding UTF8
-        Registrar ('Selección guardada en {0}' -f $dlg.FileName) 'OK'
-    }
-}
-
-function Cargar-Seleccion {
-    try { Asegurar-Instalar } catch { }
-    $dlg = New-Object Microsoft.Win32.OpenFileDialog
-    $dlg.Filter = 'Selección de Chauri Tune (*.json)|*.json'
-    if ($dlg.ShowDialog()) {
-        try {
-            $d = Get-Content -Path $dlg.FileName -Raw -Encoding UTF8 | ConvertFrom-Json
-            $aj = @($d.Ajustes); $pr = @($d.Programas)
-            foreach ($a in $Script:Ajustes) { $Script:CbAjustes[$a.Id].IsChecked = ($aj -contains $a.Id) }
-            foreach ($p in $Script:Programas) { $Script:CbApps[$p.Id].IsChecked = ($pr -contains $p.Id) }
-            Actualizar-Contador
-            Registrar ('Selección cargada desde {0}' -f $dlg.FileName) 'OK'
-        } catch {
-            Registrar ('No se pudo leer la selección: {0}' -f $_.Exception.Message) 'ERROR'
-        }
-    }
-}
-
 function Reiniciar-Firmware {
     if (-not (Confirmar "La PC se va a reiniciar en unos segundos y entrará directo a la BIOS/UEFI.`n`nGuardá tu trabajo antes de continuar. ¿Reiniciar ahora?")) { return }
     & shutdown.exe /r /fw /t 5
@@ -5811,10 +6011,9 @@ function Optimizar-Unidades {
     $cod = Correr-Proceso 'defrag.exe' ('{0} /O' -f $env:SystemDrive) 'Optimizando la unidad del sistema (TRIM si es SSD, desfragmentación si es HDD)...'
     if (-not $Script:Simulacion) { if ($cod -eq 0) { Registrar 'Optimización terminada.' 'OK' } else { Registrar ('La optimización terminó con código {0}: revisá que la unidad no esté en uso por otra tarea.' -f $cod) 'AVISO' } }
 }
+#endregion
 
-# =====================================================================
-#  MOTOR: POTENCIA (powercfg) Y DNS
-# =====================================================================
+#region MOTOR: POTENCIA (powercfg) Y DNS
 function Guid-PlanActivo {
     $s = (& powercfg /getactivescheme) -join ' '
     $m = [regex]::Match($s, '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}')
@@ -6001,10 +6200,9 @@ function Restaurar-Dns {
         [void]$Script:FallosDeshacer.Add([string]$R.Id)
     }
 }
+#endregion
 
-# =====================================================================
-#  CATÁLOGO DE AJUSTES
-# =====================================================================
+#region CATÁLOGO DE AJUSTES
 function AccReg   { param($Ruta, $Nombre, $Valor, $Tipo = 'DWord', $Min = 0) @{ T = 'Reg'; Ruta = $Ruta; Nombre = $Nombre; Valor = $Valor; Tipo = $Tipo; MinBuild = $Min } }
 function AccSvc   { param($Nombre, $Destino, $Desc) @{ T = 'Svc'; Nombre = $Nombre; Destino = $Destino; Desc = $Desc } }
 function AccTarea { param($Ruta) @{ T = 'Task'; Ruta = $Ruta } }
@@ -6119,7 +6317,8 @@ $wu   = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
 # --- Temporizador fijo de 0,5 ms (lo usa el ajuste rend-timer-fijo) ---
 # Una tarea de Windows al iniciar sesión deja corriendo un proceso oculto y liviano que pide al sistema la
 # resolución de temporizador más fina (0,5 ms). Con GlobalTimerResolutionRequests = 1 vale para todo el sistema.
-# Se instala y se quita con PowerShell codificado, así el respaldo guarda cómo deshacerlo sin depender de archivos.
+# Se instala y se quita con dos scripts en texto plano que quedan en la carpeta protegida de Chauri Tune (solo los
+# administradores pueden modificarlos). Antes de usarlos se vuelven a escribir, así deshacer funciona aunque falten.
 $Script:TareaTimer = 'Temporizador 0,5 ms'
 $Script:CodigoTimer = @'
 # Chauri Tune - fixed 0.5 ms timer resolution. Created and removed by Chauri Tune (rend-timer-fijo).
@@ -6146,9 +6345,10 @@ while ($true) {
 }
 '@
 $Script:InstalarTimer = @'
+# Chauri Tune - creates the scheduled task for the fixed 0.5 ms timer (rend-timer-fijo). Written by Chauri Tune.
 $ErrorActionPreference = 'Stop'
-$ruta = Join-Path '__DIR__' 'temporizador.ps1'
-[IO.File]::WriteAllText($ruta, [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__COD__')), (New-Object Text.UTF8Encoding $true))
+$ruta = Join-Path $PSScriptRoot 'temporizador.ps1'
+if (-not (Test-Path -LiteralPath $ruta)) { exit 2 }
 $yo = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $acc = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument ('--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + $ruta + '"')
 $trig = New-ScheduledTaskTrigger -AtLogOn -User $yo
@@ -6162,16 +6362,47 @@ Start-ScheduledTask -TaskPath '__CARPETA__' -TaskName '__TAREA__'
 exit 0
 '@
 $Script:QuitarTimer = @'
+# Chauri Tune - removes the fixed 0.5 ms timer (rend-timer-fijo): the task, its process and its files, also from older versions.
 try { Stop-ScheduledTask -TaskPath '__CARPETA__' -TaskName '__TAREA__' -ErrorAction SilentlyContinue } catch { }
 try { Unregister-ScheduledTask -TaskPath '__CARPETA__' -TaskName '__TAREA__' -Confirm:$false -ErrorAction SilentlyContinue } catch { }
 Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue | Where-Object { [string]$_.CommandLine -like '*temporizador.ps1*' } | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop } catch { } }
-try { Remove-Item -LiteralPath (Join-Path '__DIR__' 'temporizador.ps1') -Force -ErrorAction SilentlyContinue } catch { }
+foreach ($d in @($PSScriptRoot, (Join-Path $env:ProgramData 'ChauriTune'), (Join-Path $env:ProgramData 'OptimizadorChauri'), (Join-Path $env:ProgramData 'PostFormateo'))) {
+    foreach ($n in 'temporizador.ps1', 'temporizador-instalar.ps1', 'temporizador-quitar.ps1') {
+        try { $f = Join-Path $d $n; if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue } } catch { }
+    }
+}
 exit 0
 '@
-function Comando-Timer([string]$Plantilla) {
-    $t = $Plantilla.Replace('__DIR__', $Script:Dir).Replace('__CARPETA__', '\OptimizadorChauri\').Replace('__TAREA__', $Script:TareaTimer)
-    $t = $t.Replace('__COD__', [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Script:CodigoTimer)))
-    return ('-NoProfile -ExecutionPolicy Bypass -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($t)))
+# Escribe los tres scripts del temporizador fijo en la carpeta de Chauri Tune (solo si cambiaron).
+function Asegurar-ScriptsTimer {
+    $u = New-Object Text.UTF8Encoding $true
+    $cont = @{
+        'temporizador.ps1' = $Script:CodigoTimer
+        'temporizador-instalar.ps1' = $Script:InstalarTimer.Replace('__CARPETA__', '\OptimizadorChauri\').Replace('__TAREA__', $Script:TareaTimer)
+        'temporizador-quitar.ps1' = $Script:QuitarTimer.Replace('__CARPETA__', '\OptimizadorChauri\').Replace('__TAREA__', $Script:TareaTimer)
+    }
+    if (-not [IO.Directory]::Exists($Script:Dir)) { [void][IO.Directory]::CreateDirectory($Script:Dir) }
+    foreach ($n in $cont.Keys) {
+        $ruta = Join-Path $Script:Dir $n
+        $txt = ($cont[$n] -replace "`r?`n", "`r`n")
+        $ya = $null
+        try { if ([IO.File]::Exists($ruta)) { $ya = [IO.File]::ReadAllText($ruta) } } catch { }
+        if ($ya -ne $txt) { [IO.File]::WriteAllText($ruta, $txt, $u) }
+    }
+}
+# Argumentos para instalar o quitar el temporizador fijo (se guardan en el respaldo para deshacerlo).
+function Argumentos-Timer([string]$Cual) {
+    return ('-NoProfile -ExecutionPolicy Bypass -File "{0}"' -f [IO.Path]::Combine([string]$Script:Dir, ('temporizador-{0}.ps1' -f $Cual)))
+}
+# Antes de correr el instalador o el que lo quita: los scripts se vuelven a escribir y la ruta pasa a la carpeta
+# actual (por si la carpeta cambió de nombre o alguien los borró). Un deshacer guardado por versiones anteriores
+# (PowerShell codificado) se cambia por el script nuevo, que también limpia lo de antes.
+function Preparar-ArgsTimer {
+    param([string]$Exe, [string]$Argumentos, [string]$Modulo = '')
+    if ([IO.Path]::GetFileName($Exe) -ne 'powershell.exe') { return $Argumentos }
+    if ($Argumentos -match 'temporizador-(instalar|quitar)\.ps1') { $cual = $Matches[1]; if (-not $Script:Simulacion) { Asegurar-ScriptsTimer }; return (Argumentos-Timer $cual) }
+    if ($Modulo -eq 'rend-timer-fijo' -and $Argumentos -match '-EncodedCommand') { if (-not $Script:Simulacion) { Asegurar-ScriptsTimer }; return (Argumentos-Timer 'quitar') }
+    return $Argumentos
 }
 
 $Script:Ajustes = @(
@@ -6695,7 +6926,7 @@ $Script:Ajustes = @(
        Desc = 'Deja corriendo de fondo un proceso muy liviano (una tarea de Windows al iniciar sesión, unos 15 MB de memoria y sin uso de procesador) que pide la resolución de temporizador más fina que permite tu PC, normalmente 0,5 ms, y la mantiene para todo el sistema. Es lo mismo que hacen herramientas como ISLC o TimerResolution, pero sin instalar nada. Puede emparejar un poco el ritmo de cuadros en juegos con límite de FPS o que no piden ellos mismos un temporizador fino; sin límite de FPS o en juegos actuales, en general no cambia. En reposo el procesador descansa un poco menos (más consumo, sobre todo en notebooks). Incluye el ajuste del temporizador global. Requiere reiniciar para que el temporizador global quede en efecto.'
        Acciones = @(
            (AccReg 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\kernel' 'GlobalTimerResolutionRequests' 1 'DWord' 22000),
-           (AccCmd 'powershell.exe' (Comando-Timer $Script:InstalarTimer) (Comando-Timer $Script:QuitarTimer) 'Crear la tarea del temporizador fijo de 0,5 ms' { [bool](Get-ScheduledTask -TaskPath '\OptimizadorChauri\' -TaskName 'Temporizador 0,5 ms' -ErrorAction SilentlyContinue) })
+           (AccCmd 'powershell.exe' (Argumentos-Timer 'instalar') (Argumentos-Timer 'quitar') 'Crear la tarea del temporizador fijo de 0,5 ms' { [bool](Get-ScheduledTask -TaskPath '\OptimizadorChauri\' -TaskName 'Temporizador 0,5 ms' -ErrorAction SilentlyContinue) })
        ) },
     @{ Id = 'rend-vbs'; Grupo = 'Rendimiento'
        Nombre = 'AVANZADO: desactivar VBS e Integridad de memoria (HVCI)'
@@ -7745,14 +7976,9 @@ function Recom-Ajuste {
     if ($n -eq 'si' -and -not $t) { $t = $(if ($A.Hw) { 'Recomendado para tu equipo' } else { 'Recomendado' }) }
     return @{ N = $n; T = $t }
 }
+#endregion
 
-
-# =====================================================================
-#  APLICAR / DESHACER AJUSTES
-# =====================================================================
-# =====================================================================
-#  EXTRAS: DETECCIÓN ADICIONAL, LIMPIEZA, DRIVERS, INFORME E INICIO
-# =====================================================================
+#region EXTRAS: DETECCIÓN ADICIONAL, LIMPIEZA, DRIVERS, INFORME E INICIO
 function Detectar-Vpn {
     # Adaptadores virtuales que instalan los programas de VPN (aunque la VPN esté desconectada).
     $pat = 'TAP-Windows|TAP-Win32|Wintun|OpenVPN|WireGuard|Fortinet|FortiClient|AnyConnect|Cisco|PANGP|GlobalProtect|SonicWall|NetExtender|Juniper|Pulse Secure|Ivanti|Check Point|Sophos|WatchGuard|SoftEther|ZeroTier|Tailscale|Hamachi|Radmin VPN|NordLynx|ProtonVPN|Windscribe|Mullvad|Surfshark|ExpressVPN|Forcepoint|Barracuda|Array Networks|F5 '
@@ -8172,7 +8398,7 @@ function Obtener-InicioTienda {
     return $l
 }
 
-# La lista de la pestaña Inicio se arma recién la primera vez que abrís esa pestaña.
+# La lista de la pestaña Arranque se arma recién la primera vez que abrís esa pestaña.
 $Script:InicioArmado = $false
 function Asegurar-Inicio {
     if ($Script:InicioArmado) { return }
@@ -8193,23 +8419,21 @@ function Iniciar-Atajos {
     try {
         Asegurar-Recursos
         [Nativo.Atajos]::AlPulsar = [Action[int]]{ param($id) try { Ejecutar-Atajo $id } catch { } }
-        $ok = @()
         foreach ($a in $Script:ListaAtajos) {
             # 0x4003 = Ctrl + Alt, sin repetir mientras se mantiene apretado
-            if ([Nativo.Atajos]::Poner($a.Id, 0x4003, $a.Vk)) { $ok += $a.Texto }
+            [void][Nativo.Atajos]::Poner($a.Id, 0x4003, $a.Vk)
         }
         $Script:AtajosPuestos = $true
-        $Script:AtajosActivos = $ok
     } catch { }
 }
 function Quitar-Atajos {
     try { foreach ($a in $Script:ListaAtajos) { [Nativo.Atajos]::Quitar($a.Id) } } catch { }
     $Script:AtajosPuestos = $false
-    $Script:AtajosActivos = @()
 }
 function Ejecutar-Atajo {
     param([int]$Id)
     switch ($Id) {
+        0x4354 { Abrir-PanelBandeja }
         0xC701 { Abrir-MiniMonitor }
         0xC702 { Abrir-Reproductor }
         0xC703 {
@@ -8277,7 +8501,7 @@ function Mostrar-ClavesWifi {
         $sp.Margin = [System.Windows.Thickness]::new(20, 18, 20, 16)
         $t = [System.Windows.Controls.TextBlock]::new()
         $t.Text = ('Redes Wi-Fi guardadas en esta PC: {0}. Elegí una y tocá "Ver contraseña". Solo se muestra acá: no se guarda en ningún lado.' -f $redes.Count)
-        $t.TextWrapping = [System.Windows.TextWrapping]::Wrap; $t.FontSize = 13.5
+        $t.TextWrapping = [System.Windows.TextWrapping]::Wrap; $t.FontSize = 14
         $t.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
         [void]$sp.Children.Add($t)
         $cb = [System.Windows.Controls.ComboBox]::new()
@@ -8443,7 +8667,7 @@ function Ejecutar-Cmd {
     if ($Script:Simulacion) { Registrar ('Se ejecutaría: {0}' -f $Ac.Desc) 'SIM'; return }
     $cod = $null
     try {
-        $cod = Correr-Proceso $Ac.Exe $Ac.Aplicar ('{0} (puede tardar)...' -f $Ac.Desc)
+        $cod = Correr-Proceso $Ac.Exe (Preparar-ArgsTimer $Ac.Exe $Ac.Aplicar $Modulo) ('{0} (puede tardar)...' -f $Ac.Desc)
     } catch {
         Registrar ('{0}: {1}' -f $Ac.Desc, $_.Exception.Message) 'ERROR'
         return
@@ -8582,7 +8806,7 @@ function Deshacer-Modulo {
     foreach ($r in ($regs | Where-Object { $_.Tipo -eq 'PlanEnergia' })) { Restaurar-Plan $r }
     foreach ($r in ($regs | Where-Object { $_.Tipo -eq 'RedEnergia' })) { Restaurar-RedEnergia $r }
     foreach ($m in ($regs | Where-Object { $_.Tipo -eq 'Cmd' })) {
-        $cod = Correr-Proceso $m.Exe $m.Deshacer ('Deshaciendo: {0}...' -f $m.Desc)
+        $cod = Correr-Proceso $m.Exe (Preparar-ArgsTimer $m.Exe $m.Deshacer ([string]$m.Modulo)) ('Deshaciendo: {0}...' -f $m.Desc)
         if ($cod -eq 0) { Registrar ('Revertido: {0}' -f $m.Desc) 'OK' } else { Registrar ('No se pudo revertir {0} (código {1}).' -f $m.Desc, $cod) 'ERROR'; [void]$Script:FallosDeshacer.Add([string]$m.Id) }
     }
     # Solo se borran del respaldo los cambios que se pudieron restaurar: si algo falló, el valor original
@@ -8728,6 +8952,7 @@ function Reiniciar-Explorador {
                 }
             } catch { }
         }
+        try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($sh) } catch { }
     } catch { }
     Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
     if ($Mientras) { try { & $Mientras } catch { } }
@@ -8874,10 +9099,9 @@ function Ejecutar-Ajustes {
         }
     }
 }
+#endregion
 
-# =====================================================================
-#  CATÁLOGO DE PROGRAMAS (winget)
-# =====================================================================
+#region CATÁLOGO DE PROGRAMAS (winget)
 function App { param($G, $Id, $N, $D) @{ G = $G; Id = $Id; N = $N; D = $D } }
 
 $Script:Programas = @(
@@ -9081,10 +9305,9 @@ function Invocar-Winget {
         else { Registrar ('{0}: winget terminó con código {1}.' -f $a.N, $cod) 'ERROR' }
     }
 }
+#endregion
 
-# =====================================================================
-#  CONFIGURACIÓN: CARACTERÍSTICAS Y REPARACIONES
-# =====================================================================
+#region CONFIGURACIÓN: CARACTERÍSTICAS Y REPARACIONES
 $Script:Caracteristicas = @(
     @{ Id = 'NetFx3'; N = '.NET Framework 3.5'; D = 'Necesario para programas antiguos (incluye .NET 2.0 y 3.0). Requiere internet.' },
     @{ Id = 'Microsoft-Hyper-V-All'; N = 'Hyper-V'; D = 'Máquinas virtuales de Microsoft. Solo en Windows 11 Pro o superior.' },
@@ -9213,10 +9436,9 @@ $Script:Reparaciones = @(
     @{ N = 'Quitar el plan Competitivo (versiones anteriores)'; D = 'Si en una versión anterior aplicaste el plan "Optimizador Competitivo (latencia mínima)": lo borra y vuelve tu plan anterior. Se retiró porque apagaba los estados de reposo del procesador y en algunas PC cerraba los juegos.'; Accion = { Quitar-PlanCompetitivo }; Tarea = $true },
     @{ N = 'Restablecer temporizadores de Windows (bcdedit)'; D = 'Deshace los cambios de HPET y temporizadores (useplatformclock, disabledynamictick, etc.) que aplican muchos "optimizadores" de internet. Las pruebas no muestran mejoras y algunos empeoran el rendimiento. Pide reiniciar.'; Accion = { Restablecer-Temporizadores }; Tarea = $true }
 )
+#endregion
 
-# =====================================================================
-#  ALMACENAMIENTO, PLANES DE ENERGÍA PROPIOS, RED, PERFILES Y JUEGOS
-# =====================================================================
+#region ALMACENAMIENTO, PLANES DE ENERGÍA PROPIOS, RED, PERFILES Y JUEGOS
 function Obtener-VramGB {
     param([string]$NombreGpu)
     try {
@@ -9721,10 +9943,9 @@ function Listar-Juegos {
     if ($l.Count -eq 0) { $Script:Ctl.TxtJuegosLista.Text = '(todavía no hay juegos con ajustes propios)' }
     else { $Script:Ctl.TxtJuegosLista.Text = ($l -join "`r`n") }
 }
+#endregion
 
-# =====================================================================
-#  GUÍA PERSONALIZADA SEGÚN TU HARDWARE
-# =====================================================================
+#region GUÍA PERSONALIZADA SEGÚN TU HARDWARE
 $Script:LineasGuia = $null
 $Script:GuiaTexto = ''
 
@@ -10269,7 +10490,7 @@ function Dibujar-Guia {
             [void]$cab.Children.Add($num)
             $tt = [System.Windows.Controls.TextBlock]::new()
             $tt.Text = $(if ($numTxt) { ('Paso {0} · {1}' -f $numTxt, $tituloPaso) } else { $tituloPaso })
-            $tt.FontSize = 15; $tt.FontWeight = [System.Windows.FontWeights]::SemiBold
+            $tt.FontSize = 16; $tt.FontWeight = [System.Windows.FontWeights]::SemiBold
             $tt.TextWrapping = [System.Windows.TextWrapping]::Wrap
             $tt.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
             $tt.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrAcento')
@@ -10328,7 +10549,7 @@ function Dibujar-Guia {
             if ($pincel -eq 'BrAviso') { $tx.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrAviso') }
             elseif (-not $glifo -and $raw -match '^\S') { $tx.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave') }
             else { $tx.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto') }
-            if (-not $pa.T -and $t -match 'GUÍA PERSONALIZADA|PERSONALIZED GUIDE') { $tx.FontSize = 18; $tx.FontWeight = [System.Windows.FontWeights]::SemiBold }
+            if (-not $pa.T -and $t -match 'GUÍA PERSONALIZADA|PERSONALIZED GUIDE') { $tx.FontSize = 20; $tx.FontWeight = [System.Windows.FontWeights]::SemiBold }
             [void]$f.Children.Add($tx)
             [void]$sp.Children.Add($f)
         }
@@ -10472,10 +10693,9 @@ function Guardar-GuiaPdf {
         Registrar ('No se pudo guardar la guía como PDF: {0}' -f $_.Exception.Message) 'ERROR'
     }
 }
+#endregion
 
-# =====================================================================
-#  MEDICIÓN DE FPS CON PRESENTMON, TEMPORIZADORES Y MICROCÓDIGO
-# =====================================================================
+#region MEDICIÓN DE FPS CON PRESENTMON, TEMPORIZADORES Y MICROCÓDIGO
 $Script:PresentMon = $null
 $Script:RutaMediciones = Join-Path $Script:Dir 'mediciones'
 $Script:ArchivoMediciones = Join-Path $Script:Dir 'mediciones.json'
@@ -10920,15 +11140,16 @@ function Contar-EstadosAj {
     $c.RbEstParte.Content = ('En parte ({0})' -f $nPar)
     $c.RbEstSin.Content = ('Sin aplicar ({0})' -f $nNo)
     if ($c.RbEstMarcados) {
-        $nM = @($Script:Ajustes | Where-Object { $Script:CbAjustes[$_.Id] -and $Script:CbAjustes[$_.Id].IsChecked -eq $true }).Count
+        $nM = 0
+        foreach ($a in $Script:Ajustes) { $cbm = $Script:CbAjustes[$a.Id]; if ($cbm -and $cbm.IsChecked -eq $true) { $nM++ } }
         $c.RbEstMarcados.Content = ('Marcados por vos ({0})' -f $nM)
     }
 }
+#endregion
 
-# =====================================================================
-#  ADMINISTRADOR DE SERVICIOS (pestaña Servicios)
-# =====================================================================
+#region ADMINISTRADOR DE SERVICIOS (pestaña Servicios)
 $Script:SvcCache = $null
+$Script:FilasSvc = @{}
 $Script:SvcProtegidos = @(
     'AppIDSvc', 'Appinfo', 'AppXSvc', 'AudioEndpointBuilder', 'Audiosrv', 'BFE', 'BrokerInfrastructure', 'camsvc', 'ClipSVC',
     'CoreMessagingRegistrar', 'CryptSvc', 'DcomLaunch', 'DeviceInstall', 'Dhcp', 'DispBrokerDesktopSvc', 'Dnscache', 'DoSvc',
@@ -10955,10 +11176,22 @@ function Cargar-Servicios {
     $cuenta = 0
     $corriendo = 0
     $cambiados = @{}
-    foreach ($r in @($Script:Respaldo | Where-Object { $_.Tipo -eq 'Servicio' })) { $cambiados[[string]$r.Nombre] = 1 }
+    foreach ($r in $Script:Respaldo) { if ($r -and $r.Tipo -eq 'Servicio') { $cambiados[[string]$r.Nombre] = 1 } }
+    # Igual que Coincide-Busqueda, con la búsqueda normalizada una sola vez.
+    $qn = ''; $qj = ''; $palabras = @()
+    if ($q) { $qn = Normalizar-Texto $q; $qj = $qn.Replace(' ', ''); $palabras = $qn.Split(' ') }
     foreach ($s in $Script:SvcCache) {
         if ($soloAuto -and [string]$s.StartMode -ne 'Auto') { continue }
-        if ($q -and -not (Coincide-Busqueda ([string]$s.DisplayName + ' ' + [string]$s.Name) $q)) { continue }
+        if ($q -and $qn) {
+            $tn = Normalizar-Texto ([string]$s.DisplayName + ' ' + [string]$s.Name)
+            $tnj = $tn.Replace(' ', '')
+            $okTxt = $tn.Contains($qn) -or $tnj.Contains($qj)
+            if (-not $okTxt) {
+                $okTxt = $true
+                foreach ($w in $palabras) { if (-not ($tn.Contains($w) -or $tnj.Contains($w))) { $okTxt = $false; break } }
+            }
+            if (-not $okTxt) { continue }
+        }
         $est = 'detenido'
         if ([string]$s.State -eq 'Running') { $est = 'en ejecución' }
         $ini = switch ([string]$s.StartMode) {
@@ -10980,6 +11213,15 @@ function Cargar-Servicios {
         if ($f.Nota -eq 'mios' -and $nota -ne 'cambiado por vos') { continue }
         if ($f.Nota -eq 'prot' -and $nota -ne 'protegido') { continue }
         if ($est -eq 'en ejecución') { $corriendo++ }
+        # Fila ya armada con los mismos datos: se reusa (filtrar no rearma cientos de filas).
+        $firma = [string]$s.DisplayName + '|' + $est + '|' + $ini + '|' + $nota
+        $fc = $Script:FilasSvc[[string]$s.Name]
+        if ($fc -and $fc.Firma -eq $firma) {
+            $fc.It.IsSelected = $false
+            [void]$lst.Items.Add($fc.It)
+            $cuenta++
+            continue
+        }
         $it = [System.Windows.Controls.ListBoxItem]::new()
         $g = [System.Windows.Controls.Grid]::new()
         foreach ($a in @(@(4.0, 'Star'), @(120, 'Pixel'), @(170, 'Pixel'), @(2.0, 'Star'), @(150, 'Pixel'))) {
@@ -11018,6 +11260,7 @@ function Cargar-Servicios {
         $it.Padding = [System.Windows.Thickness]::new(8, 5, 4, 5)
         $it.ToolTip = ('{0} ({1})' -f $s.DisplayName, $s.Name)
         $it.Tag = [string]$s.Name
+        $Script:FilasSvc[[string]$s.Name] = @{ Firma = $firma; It = $it }
         [void]$lst.Items.Add($it)
         $cuenta++
     }
@@ -11149,10 +11392,9 @@ function Restaurar-ServicioSel {
     Cargar-Servicios
     Refrescar-Estados
 }
+#endregion
 
-# =====================================================================
-#  ESTADO REAL DE LAS OPTIMIZACIONES (se lee de Windows, no del respaldo)
-# =====================================================================
+#region ESTADO REAL DE LAS OPTIMIZACIONES (se lee de Windows, no del respaldo)
 $Script:EstadoAj = $null
 $Script:FaltanAj = @{}
 $Script:FaltaTb = @{}
@@ -11205,6 +11447,54 @@ function Nombre-Inicio {
     switch ($V) { 2 { 'automático' } 3 { 'manual' } 4 { 'desactivado' } default { 'desconocido' } }
 }
 
+# Antes de revisar los ajustes: todas las lecturas de registro y de servicios de una sola vez (Nativo.Estado). Lo que no se
+# pudo leer queda afuera y Evaluar-Ajuste lo lee como siempre; la comparación y los textos no cambian.
+$Script:LecturasEstado = $null
+function Lecturas-Estado {
+    $l = [System.Collections.Hashtable]::new()
+    try {
+        Asegurar-Recursos
+        $acR = [System.Collections.Generic.List[object]]::new(); $ru = [System.Collections.Generic.List[string]]::new(); $no = [System.Collections.Generic.List[string]]::new()
+        $acS = [System.Collections.Generic.List[object]]::new(); $sv = [System.Collections.Generic.List[string]]::new()
+        foreach ($a in $Script:Ajustes) {
+            foreach ($ac in @($a.Acciones)) {
+                $tp = [string]$ac.T
+                if ($tp -eq 'Reg') { $acR.Add($ac); $ru.Add([string]$ac.Ruta); $no.Add([string]$ac.Nombre) }
+                elseif ($tp -eq 'Svc') { $acS.Add($ac); $sv.Add([string]$ac.Nombre) }
+            }
+        }
+        $vals = $null
+        $est = [Nativo.Estado]::Registro($ru.ToArray(), $no.ToArray(), [ref]$vals)
+        for ($i = 0; $i -lt $est.Length; $i++) { if ($est[$i] -gt 0) { $l[$acR[$i]] = @{ E = $est[$i]; V = $vals[$i] } } }
+        $nom = $null
+        $ini = [Nativo.Estado]::Servicios($sv.ToArray(), [ref]$nom)
+        for ($i = 0; $i -lt $ini.Length; $i++) { if ($null -ne $ini[$i]) { $l[$acS[$i]] = @{ N = $nom[$i]; I = $ini[$i] } } }
+    } catch { }
+    return $l
+}
+# Los chequeos de estado que le preguntan a Windows (tareas, bcdedit, fsutil...) se largan en paralelo apenas arranca el
+# programa: al revisar el estado, después de mostrar la ventana, ya están listos. Cada uno se lee una sola vez.
+function Lanzar-YaParalelo {
+    if (-not $Script:PoolPrevios) { return }
+    if (-not $Script:YaParalelo) { $Script:YaParalelo = @{} }
+    foreach ($a in $Script:Ajustes) {
+        foreach ($ac in @($a.Acciones)) {
+            if ([string]$ac.T -ne 'Cmd' -or -not $ac.Ya) { continue }
+            $ky = [string]$ac.Ya
+            if ($Script:YaParalelo.ContainsKey($ky)) { continue }
+            try {
+                $psy = [PowerShell]::Create()
+                $psy.RunspacePool = $Script:PoolPrevios
+                [void]$psy.AddScript($ky)
+                $Script:YaParalelo[$ky] = @{ Ps = $psy; Async = $psy.BeginInvoke() }
+            } catch { }
+        }
+    }
+}
+function Descartar-YaParalelo {
+    foreach ($v in @($Script:YaParalelo.Values)) { try { if (-not $v.Async.IsCompleted) { [void]$v.Ps.BeginStop($null, $null) } else { $v.Ps.Dispose() } } catch { } }
+    $Script:YaParalelo = @{}
+}
 function Evaluar-Ajuste {
     param($A, $Ctx)
     $tot = 0
@@ -11218,13 +11508,19 @@ function Evaluar-Ajuste {
                 'Reg' {
                     if ($Script:Build -lt [int]$ac.MinBuild) { break }
                     if ([string]$ac.Tipo -eq 'Binary') { break }
-                    $b = Obtener-Base $ac.Ruta
-                    $k = $b.Base.OpenSubKey($b.Sub)
                     $n = if ($ac.Nombre -eq '(default)') { '' } else { $ac.Nombre }
                     $v = $null
-                    if ($k) {
-                        if ($k.GetValueNames() -contains $n) { $v = $k.GetValue($n, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) }
-                        $k.Close()
+                    $lec = $(if ($Script:LecturasEstado) { $Script:LecturasEstado[$ac] } else { $null })
+                    if ($lec) {
+                        # Ya leído junto con todos los demás al empezar la revisión (Lecturas-Estado)
+                        if ($lec.E -eq 2) { $v = $lec.V }
+                    } else {
+                        $b = Obtener-Base $ac.Ruta
+                        $k = $b.Base.OpenSubKey($b.Sub)
+                        if ($k) {
+                            if ($k.GetValueNames() -contains $n) { $v = $k.GetValue($n, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) }
+                            $k.Close()
+                        }
                     }
                     if ($ac.Nombre -eq 'InitialKeyboardIndicators' -and $null -ne $v) {
                         $num = 0L
@@ -11244,11 +11540,18 @@ function Evaluar-Ajuste {
                     }
                 }
                 'Svc' {
-                    $nombresSvc = $(if ([string]$ac.Nombre -like '*`**') { @(Nombres-Servicio ([string]$ac.Nombre)) } else { @([string]$ac.Nombre) })
+                    $lec = $(if ($Script:LecturasEstado) { $Script:LecturasEstado[$ac] } else { $null })
+                    $nombresSvc = $(if ($lec) { @($lec.N) } elseif ([string]$ac.Nombre -like '*`**') { @(Nombres-Servicio ([string]$ac.Nombre)) } else { @([string]$ac.Nombre) })
+                    $iSvc = 0
                     foreach ($ns in $nombresSvc) {
-                        $ks = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Services\' + $ns)
                         $vs = $null
-                        if ($ks) { $vs = $ks.GetValue('Start', $null); $ks.Close() }
+                        if ($lec) {
+                            # Ya leído junto con todos los demás al empezar la revisión (Lecturas-Estado)
+                            $vs = $lec.I[$iSvc]; $iSvc++
+                        } else {
+                            $ks = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Services\' + $ns)
+                            if ($ks) { $vs = $ks.GetValue('Start', $null); $ks.Close() }
+                        }
                         if ($null -eq $vs) { continue }
                         $ini = [int]$vs
                         $okSvc = $(if ($ac.Destino -eq 'Disabled') { ($ini -eq 4) } else { ($ini -ge 3) })
@@ -11426,24 +11729,15 @@ function Evaluar-Estados {
     $nEv = 0
     $prop = @{}
     # Algunos ajustes se revisan preguntándole a Windows (compresión de memoria, BitLocker, Teredo, bcdedit, fsutil...):
-    # mientras quedan hilos de la carga en paralelo, esas consultas se largan todas juntas y se leen al llegar a cada ajuste.
-    $Script:YaParalelo = @{}
-    if ($Script:PoolPrevios) {
-        foreach ($a in $Script:Ajustes) {
-            foreach ($ac in @($a.Acciones)) {
-                if ([string]$ac.T -ne 'Cmd' -or -not $ac.Ya) { continue }
-                $ky = [string]$ac.Ya
-                if ($Script:YaParalelo.ContainsKey($ky)) { continue }
-                try {
-                    $psy = [PowerShell]::Create()
-                    $psy.RunspacePool = $Script:PoolPrevios
-                    [void]$psy.AddScript($ky)
-                    $Script:YaParalelo[$ky] = @{ Ps = $psy; Async = $psy.BeginInvoke() }
-                } catch { }
-            }
-        }
-    }
+    # esas consultas se largan en paralelo al abrir (Lanzar-YaParalelo); acá se suman las que falten y se leen al llegar a
+    # cada ajuste. Lo del registro y los servicios se lee todo junto (Lecturas-Estado).
+    if (-not $Script:YaParalelo) { $Script:YaParalelo = @{} }
+    Lanzar-YaParalelo
+    Actualizar-UI
+    $Script:LecturasEstado = Lecturas-Estado
+    Actualizar-UI
     $swUiEv = [Diagnostics.Stopwatch]::StartNew()
+    try {
     foreach ($a in $Script:Ajustes) {
         $e = 'desconocido'
         $fal = @()
@@ -11452,15 +11746,16 @@ function Evaluar-Estados {
         $Script:FaltanAj[$a.Id] = $fal
         if ($e -eq 'si') { $nSi++ } elseif ($e -eq 'parcial') { $nPar++ }
         $nEv++
-        # La ventana se refresca unas 8 veces por segundo (antes cada 3 ajustes: refrescar también lleva su tiempo)
-        if ($swUiEv.ElapsedMilliseconds -ge 120) {
+        # La ventana se refresca unas 10 veces por segundo (antes cada 3 ajustes: refrescar también lleva su tiempo)
+        if ($swUiEv.ElapsedMilliseconds -ge 100) {
             try { $Script:Ctl.TxtEstadoMiPc.Text = ('Revisando tu Windows: {0} de {1} optimizaciones...' -f $nEv, $Script:Ajustes.Count) } catch { }
             Actualizar-UI
             $swUiEv.Restart()
         }
     }
-    foreach ($v in @($Script:YaParalelo.Values)) { try { if (-not $v.Async.IsCompleted) { [void]$v.Ps.BeginStop($null, $null) } else { $v.Ps.Dispose() } } catch { } }
-    $Script:YaParalelo = @{}
+    } finally { $Script:LecturasEstado = $null }
+    Descartar-YaParalelo
+    Actualizar-UI
     foreach ($gx in $Script:Excluyentes) {
         $miembros = @($gx.Ids | Where-Object { $est.ContainsKey($_) })
         $enEfecto = @($miembros | Where-Object { $est[$_] -eq 'si' })
@@ -11506,10 +11801,9 @@ function Marcar-Activos {
     Actualizar-Contador
     Registrar 'Quedaron marcadas las optimizaciones que están en efecto. Si querés revertirlas, tocá "Deshacer seleccionados" (solo se revierten las que aplicó esta herramienta).' 'INFO'
 }
+#endregion
 
-# =====================================================================
-#  TUS JUEGOS: detección (Steam, Epic, Riot) y consejos por juego
-# =====================================================================
+#region TUS JUEGOS: detección (Steam, Epic, Riot) y consejos por juego
 $Script:CbJuegos = @{}
 $Script:JuegosConfig = @()
 $Script:JuegosVistos = @()   # juegos que alguna vez se encontraron instalados (para desmarcarlos solos si los desinstalás)
@@ -11726,11 +12020,26 @@ function Detectar-Juegos {
     } catch { }
     # Programas instalados de Windows: ahí se registran los juegos de Riot, EA app, Battle.net, Ubisoft y otros
     $deReg = [System.Collections.ArrayList]::new()
-    foreach ($rk in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*') {
-        foreach ($k in @(Get-ItemProperty -Path $rk -ErrorAction SilentlyContinue)) {
+    # Leídos directo del registro, en el mismo orden (con Get-ItemProperty tardaba unas diez veces más)
+    foreach ($rk in @(@([Microsoft.Win32.Registry]::LocalMachine, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'), @([Microsoft.Win32.Registry]::LocalMachine, 'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'), @([Microsoft.Win32.Registry]::CurrentUser, 'Software\Microsoft\Windows\CurrentVersion\Uninstall'))) {
+        $kr = $null
+        try { $kr = $rk[0].OpenSubKey($rk[1]) } catch { }
+        if (-not $kr) { continue }
+        $entradas = [System.Collections.ArrayList]::new()
+        try {
+            foreach ($sub in $kr.GetSubKeyNames()) {
+                $ks = $null
+                try { $ks = $kr.OpenSubKey($sub) } catch { }
+                if (-not $ks) { continue }
+                try { [void]$entradas.Add(@{ DisplayName = $ks.GetValue('DisplayName'); InstallLocation = $ks.GetValue('InstallLocation'); DisplayIcon = $ks.GetValue('DisplayIcon') }) } catch { } finally { $ks.Close() }
+            }
+        } catch { } finally { $kr.Close() }
+        foreach ($k in $entradas) {
             $n = [string]$k.DisplayName
             if (-not $n) { continue }
-            $g0 = @($Script:JuegosDB | Where-Object { $n -match $_.Patron })[0]
+            # El primero de la lista de juegos que coincide (con un foreach: la tubería por cada programa tardaba)
+            $g0 = $null
+            foreach ($gj in $Script:JuegosDB) { if ($n -match $gj.Patron) { $g0 = $gj; break } }
             if (-not $g0) { continue }
             $dir = [string]$k.InstallLocation
             $ico = ''
@@ -11873,8 +12182,8 @@ function Construir-MisJuegos {
         # (La primera vez con esta versión todavía no hay lista de vistos: los marcados que no están instalados se desmarcan.)
         $sacado = ((-not $det) -and (($Script:JuegosVistos -contains $g.Id) -or -not $Script:JuegosVistosEnConfig))
         $cb.IsChecked = ($det -or (($previos -contains $g.Id) -and -not $sacado))
-        if ($det -and $Script:JuegosVistos -notcontains $g.Id) { $Script:JuegosVistos = @($Script:JuegosVistos) + $g.Id; $Script:JuegosVistosCambio = $true }
-        if ($sacado) { $Script:JuegosVistos = @($Script:JuegosVistos | Where-Object { $_ -ne $g.Id }); $Script:JuegosVistosCambio = $true }
+        if ($det -and $Script:JuegosVistos -notcontains $g.Id) { $Script:JuegosVistos = @($Script:JuegosVistos) + $g.Id }
+        if ($sacado) { $Script:JuegosVistos = @($Script:JuegosVistos | Where-Object { $_ -ne $g.Id }) }
         $cb.Add_Click({ Mostrar-RecomJuegos; Guardar-Config })
         $Script:CbJuegos[$g.Id] = $cb
         [void]$panel.Children.Add($cb)
@@ -11996,10 +12305,9 @@ function Asignar-GpuJuegos {
     Listar-Juegos
     if (-not $Script:Simulacion) { Registrar ('Listo: {0} ejecutables con GPU de alto rendimiento. Se quitan uno por uno desde esta misma pestaña.' -f $n) 'INFO' }
 }
+#endregion
 
-# =====================================================================
-#  RESPALDO Y MIGRACIÓN: archivos, programas, drivers y perfil
-# =====================================================================
+#region RESPALDO Y MIGRACIÓN: archivos, programas, drivers y perfil
 $Script:CarpetaRespActual = $null
 
 function Carpeta-Usuario {
@@ -12207,10 +12515,9 @@ function Preparar-Todo {
     Registrar ('Todo listo para formatear. Revisá la carpeta: {0}' -f $c) 'OK'
     Start-Process 'explorer.exe' $c
 }
+#endregion
 
-# =====================================================================
-#  ACTUALIZAR TODO: Windows Update (incluye drivers) y programas
-# =====================================================================
+#region ACTUALIZAR TODO: Windows Update (incluye drivers) y programas
 function Actualizar-Todo {
     Seccion 'Actualizar todo: Windows Update, drivers y programas'
     $tmp = Join-Path $Script:Dir 'actualizar-windows.ps1'
@@ -12257,10 +12564,9 @@ try {
     }
     Registrar 'Actualización terminada. Si Windows Update lo pidió, reiniciá la PC.' 'OK'
 }
+#endregion
 
-# =====================================================================
-#  SALUD DEL EQUIPO Y MONITOR DE TEMPERATURAS
-# =====================================================================
+#region SALUD DEL EQUIPO Y MONITOR DE TEMPERATURAS
 function Chequeo-Salud {
     Seccion 'Chequeo de salud del equipo'
     $l = [System.Collections.ArrayList]::new()
@@ -12473,7 +12779,7 @@ function Dibujar-Salud {
     $rs = [System.Windows.Controls.StackPanel]::new()
     $rs.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
     $rt = [System.Windows.Controls.TextBlock]::new()
-    $rt.FontSize = 17; $rt.FontWeight = [System.Windows.FontWeights]::SemiBold
+    $rt.FontSize = 16; $rt.FontWeight = [System.Windows.FontWeights]::SemiBold
     $rt.Text = $(if ($nAvisos -eq 0) { 'Todo en orden' } elseif ($nAvisos -eq 1) { 'Hay 1 cosa para revisar' } else { ('Hay {0} cosas para revisar' -f $nAvisos) })
     $rt.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
     $rs2 = [System.Windows.Controls.TextBlock]::new()
@@ -12511,7 +12817,7 @@ function Dibujar-Salud {
         $cab = [System.Windows.Controls.DockPanel]::new()
         $cab.Margin = [System.Windows.Thickness]::new(0, 0, 0, 6)
         $chip = [System.Windows.Controls.TextBlock]::new()
-        $chip.FontSize = 11.5; $chip.FontWeight = [System.Windows.FontWeights]::SemiBold
+        $chip.FontSize = 12; $chip.FontWeight = [System.Windows.FontWeights]::SemiBold
         $chip.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
         $sinDatos = (@($sec.L | Where-Object { $_ -match 'No se pudo|Could not|not be read' }).Count -gt 0 -and $bien -eq 0)
         if ($mal -gt 0) { $chip.Text = ([string][char]0x25CF + ' ' + 'Revisar'); $chip.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrAviso') }
@@ -12524,7 +12830,7 @@ function Dibujar-Salud {
         [void]$cab.Children.Add($gi)
         $tt = [System.Windows.Controls.TextBlock]::new()
         $tt.Text = (($sec.T.Substring(0, 1).ToUpper() + $sec.T.Substring(1).ToLower()) -replace '\bram\b', 'RAM' -replace '\bwhea\b', 'WHEA')
-        $tt.FontSize = 14.5; $tt.FontWeight = [System.Windows.FontWeights]::SemiBold
+        $tt.FontSize = 14; $tt.FontWeight = [System.Windows.FontWeights]::SemiBold
         $tt.TextWrapping = [System.Windows.TextWrapping]::Wrap
         $tt.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
         [void]$cab.Children.Add($tt)
@@ -12544,7 +12850,7 @@ function Dibujar-Salud {
             $tx = [System.Windows.Controls.TextBlock]::new()
             $tx.Text = $txt
             $tx.TextWrapping = [System.Windows.TextWrapping]::Wrap
-            $tx.FontSize = 12.5
+            $tx.FontSize = 13
             if ($pincel -eq 'BrAviso') { $tx.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrAviso') }
             else { $tx.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto') }
             [void]$f.Children.Add($g); [void]$f.Children.Add($tx)
@@ -12790,16 +13096,14 @@ function Detener-Monitor {
         Registrar 'Monitor de temperaturas detenido.' 'INFO'
     }
 }
+#endregion
 
-# =====================================================================
-#  MODO JUEGO AUTOMÁTICO (mientras Chauri Tune esté abierto)
-# =====================================================================
+#region MODO JUEGO AUTOMÁTICO (mientras Chauri Tune esté abierto)
 $Script:AutoTimer = $null
 $Script:AutoJuego = $null
+#endregion
 
-# =====================================================================
-#  MODO JUEGO FIJO: vigía liviano que funciona sin Chauri Tune abierto
-# =====================================================================
+#region MODO JUEGO FIJO: vigía liviano que funciona sin Chauri Tune abierto
 $Script:TareaVigia = 'Modo juego fijo'
 
 $Script:CodigoVigia = @'
@@ -13108,10 +13412,9 @@ function Detener-Auto {
     $Script:AutoJuego = $null
     Registrar 'Modo juego automático desactivado.' 'INFO'
 }
+#endregion
 
-# =====================================================================
-#  DESINSTALADOR DE PROGRAMAS, JUEGOS Y APPS DE LA TIENDA
-# =====================================================================
+#region DESINSTALADOR DE PROGRAMAS, JUEGOS Y APPS DE LA TIENDA
 $Script:InstCache = $null
 $Script:DesFiltro = 'todos'
 $Script:DesCat = 'todos'
@@ -13380,14 +13683,11 @@ function Mostrar-Instalados {
         if ($x.MB -gt 0) { if ($x.MB -ge 1024) { $tam = ('{0:N1} GB' -f ($x.MB / 1024)) } else { $tam = ('{0} MB' -f $x.MB) } }
         elseif ($x.PSObject.Properties['Carpeta'] -and $Script:TamPendientes.ContainsKey(([string]$x.Carpeta).ToLower())) { $tam = 'midiendo...' }
         elseif ($x.PSObject.Properties['SinTam']) { $tam = 'sin dato' }
-        $it = [System.Windows.Controls.ListBoxItem]::new()
         $tipoTxt = $x.Tipo
         if ($x.Prot) { $tipoTxt += '  [protegido por Windows]' }
         $fechaTxt = ''
         $fiTxt = Fecha-DeInstalado $x
         if ($fiTxt) { $fechaTxt = $fiTxt.ToString('dd/MM/yyyy') }
-        $it.Content = Nueva-FilaDes @($x.N, $x.Editor, $tam, $fechaTxt, $tipoTxt) (Icono-Instalado $x) $usoTxt
-        $it.Padding = [System.Windows.Thickness]::new(8, 5, 4, 5)
         $tip = $x.N
         if ($x.Ver) { $tip += ('  ·  versión ' + $x.Ver) }
         if ($usoTxt) { $tip += ("`n" + $usoTxt.Substring(0, 1).ToUpper() + $usoTxt.Substring(1)) }
@@ -13395,8 +13695,20 @@ function Mostrar-Instalados {
         if ($x.Motivo) { $tip += ("`n" + $x.Motivo) }
         if ($x.PSObject.Properties['SinTam'] -and $x.MB -le 0) { $tip += ("`nSin tamaño: " + $x.SinTam) }
         elseif ($x.PSObject.Properties['Medido']) { $tip += "`nTamaño medido en su carpeta (el instalador no lo informa)." }
-        $it.ToolTip = $tip
-        $it.Tag = $x
+        # Si la fila ya se armó con los mismos datos se reusa: filtrar u ordenar no rearma cientos de filas.
+        $firma = [string]$x.N + '|' + [string]$x.Editor + '|' + $tam + '|' + $fechaTxt + '|' + $tipoTxt + '|' + $usoTxt + '|' + $tip
+        $pf = $x.PSObject.Properties['FilaDes']
+        if ($pf -and $pf.Value -and $pf.Value.Firma -eq $firma) {
+            $it = $pf.Value.It
+            $it.IsSelected = $false
+        } else {
+            $it = [System.Windows.Controls.ListBoxItem]::new()
+            $it.Content = Nueva-FilaDes @($x.N, $x.Editor, $tam, $fechaTxt, $tipoTxt) (Icono-Instalado $x) $usoTxt
+            $it.Padding = [System.Windows.Thickness]::new(8, 5, 4, 5)
+            $it.ToolTip = $tip
+            $it.Tag = $x
+            $x | Add-Member -NotePropertyName FilaDes -NotePropertyValue @{ Firma = $firma; It = $it } -Force
+        }
         [void]$lst.Items.Add($it)
         $n++
         $totMb += $x.MB
@@ -13592,7 +13904,8 @@ function Ordenar-Instalados {
     # Tocar otra vez el mismo orden lo invierte (A-Z / Z-A, mayor / menor, recientes / antiguos)
     if ($Script:DesOrden -eq $O) { $Script:DesInverso = -not $Script:DesInverso }
     else { $Script:DesOrden = $O; $Script:DesInverso = $false }
-    Mostrar-Instalados
+    # Ordenar o filtrar no vuelve a revisar las carpetas: los tamaños se actualizan solos al terminar de medirse.
+    Mostrar-Instalados -SinMedir
 }
 
 # Botón resaltado con el color de botón del tema (elegido) o con su color normal. Lo usan los perfiles, packs y filtros.
@@ -13602,9 +13915,12 @@ function Resaltar-Boton {
     if ($Activo) {
         $B.SetResourceReference([System.Windows.Controls.Control]::BackgroundProperty, 'BrBoton')
         $B.SetResourceReference([System.Windows.Controls.Control]::ForegroundProperty, 'BrTextoBoton')
+        # Con los colores del botón principal, también sus estados (hover y presionado del lado que suma contraste)
+        try { if ($B.Template -ne $Script:PlantillaPrincipal) { if (-not $Script:PlantillaPrincipal) { $Script:PlantillaPrincipal = $Script:Ventana.FindResource('PlantillaBoton') }; $B.Template = $Script:PlantillaPrincipal } } catch { }
     } else {
         $B.ClearValue([System.Windows.Controls.Control]::BackgroundProperty)
         $B.ClearValue([System.Windows.Controls.Control]::ForegroundProperty)
+        $B.ClearValue([System.Windows.Controls.Control]::TemplateProperty)
     }
 }
 
@@ -13638,10 +13954,9 @@ function Marcar-BotonesDes {
     Poner-TextoBoton $Script:Ctl.BtnDesOrdTamano $(if ($Script:DesOrden -ne 'tamano') { 'Tamaño' } elseif ($inv) { 'Más livianos' } else { 'Más pesados' })
     Poner-TextoBoton $Script:Ctl.BtnDesOrdFecha $(if ($Script:DesOrden -eq 'fecha' -and $inv) { 'Más antiguos' } else { 'Más recientes' })
 }
+#endregion
 
-# =====================================================================
-#  SUGERENCIAS DE DESINSTALACIÓN, PROGRAMAS SIN USO Y ARRANQUES OCULTOS
-# =====================================================================
+#region SUGERENCIAS DE DESINSTALACIÓN, PROGRAMAS SIN USO Y ARRANQUES OCULTOS
 $Script:PatBloat = 'WildTangent|CyberLink|Power2Go|PowerDVD|YouCam|HP JumpStart|HP Documentation|HP Connection Optimizer|Dell Digital Delivery|Dell Customer Connect|Lenovo Now|Lenovo Welcome|Acer Jumpstart|Acer Collection|Acer Product Registration|ASUS GiftBox|Booking\.com|ExpressVPN|Dropbox Promotion|Amazon Alexa|Candy ?Crush|king\.com|Bubble Witch|Farm Heroes|Simple Solitaire|Disney|TikTok|Bytedance|Facebook|Instagram|AmazonVideo|PrimeVideo|Hulu|WinZip|Keeper Password Manager'
 $Script:PatAv = 'McAfee|Norton|Avast|AVG Antivirus|AVG Internet|Avira|Kaspersky|Bitdefender|ESET|Panda Dome|Panda Free|TotalAV|Total AV|Trend Micro|Webroot|Sophos Home|360 Total Security'
 $Script:PatOpt = 'CCleaner|Advanced SystemCare|IObit|Driver Booster|Wise Care|Wise Registry|Glary|Razer Cortex|Reimage|Restoro|Fortect|PC Cleaner|MyCleanPC|Auslogics|TuneUp|Avast Cleanup|WinOptimizer|Total PC Cleaner|Outbyte|Systweak|Advanced System Optimizer|PC Optimizer|Driver Easy|DriverPack|Smart Game Booster|Game Booster|SpeedUp|Clean Master|Registry Cleaner|Driver Updater'
@@ -14059,10 +14374,9 @@ function Filtrar-Instalados {
     if ($F -eq 'todos') { $Script:DesFiltro = 'todos' }
     Mostrar-Instalados
 }
+#endregion
 
-# =====================================================================
-#  RESTOS DE PROGRAMAS DESINSTALADOS
-# =====================================================================
+#region RESTOS DE PROGRAMAS DESINSTALADOS
 $Script:Restos = @()
 $Script:ExclRestos = @('microsoft', 'windows', 'common files', 'windowsapps', 'package cache', 'packages', 'temp', 'nvidia', 'nvidia corporation', 'amd', 'ati', 'intel', 'realtek',
     'google', 'mozilla', 'chauritune', 'easyanticheat', 'easyanticheat_eos', 'battleye', 'riot vanguard', 'optimizadorchauri', 'postformateo', 'ssh', 'uninstall information', 'internet explorer', 'windows defender', 'windows defender advanced threat protection',
@@ -14138,10 +14452,9 @@ function Borrar-Restos {
     }
     Buscar-Restos
 }
+#endregion
 
-# =====================================================================
-#  ANALIZADOR DE ESPACIO EN DISCO
-# =====================================================================
+#region ANALIZADOR DE ESPACIO EN DISCO
 $Script:EspacioRuta = $null
 
 $Script:CodigoTam = @'
@@ -14272,10 +14585,9 @@ function Elegir-CarpetaEspacio {
     $d.Description = 'Elegí el disco o la carpeta a analizar'
     if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Correr-Tarea 'Analizar espacio' { Analizar-Espacio $d.SelectedPath } }
 }
+#endregion
 
-# =====================================================================
-#  LIMPIEZA PROFUNDA: lo que Windows y los drivers dejan y no borran solos
-# =====================================================================
+#region LIMPIEZA PROFUNDA: lo que Windows y los drivers dejan y no borran solos
 function Archivos-De {
     param([string[]]$Rutas)
     foreach ($r in $Rutas) {
@@ -14616,22 +14928,47 @@ function Buscar-Grandes {
 
 # --- Programas nuevos en el inicio de Windows (desde la última vez que se abrió Chauri Tune) ---
 function Firma-Inicio {
+    # El registro y las carpetas se leen directo (con los comandos de PowerShell tardaba unas diez veces más). Mismo resultado.
     $l = [System.Collections.ArrayList]::new()
-    foreach ($run in 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run') {
-        if (-not (Test-Path $run)) { continue }
-        foreach ($p in (Get-ItemProperty -Path $run).PSObject.Properties) { if ($p.Name -notlike 'PS*') { [void]$l.Add([string]$p.Name) } }
+    foreach ($run in @(@([Microsoft.Win32.Registry]::CurrentUser, 'Software\Microsoft\Windows\CurrentVersion\Run'), @([Microsoft.Win32.Registry]::LocalMachine, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Run'), @([Microsoft.Win32.Registry]::LocalMachine, 'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run'))) {
+        $k = $null
+        try { $k = $run[0].OpenSubKey($run[1]) } catch { }
+        if (-not $k) { continue }
+        try { foreach ($n in $k.GetValueNames()) { $nn = $(if ($n -eq '') { '(default)' } else { $n }); if ($nn -notlike 'PS*') { [void]$l.Add([string]$nn) } } } catch { } finally { $k.Close() }
     }
     foreach ($d in @([Environment]::GetFolderPath('Startup'), [Environment]::GetFolderPath('CommonStartup'))) {
-        if (-not $d -or -not (Test-Path $d)) { continue }
-        foreach ($f in @(Get-ChildItem -Path $d -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'desktop.ini' })) { [void]$l.Add([string]$f.BaseName) }
-    }
-    $raiz = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData'
-    if (Test-Path -LiteralPath $raiz) {
-        foreach ($fam in @(Get-ChildItem -LiteralPath $raiz -ErrorAction SilentlyContinue)) {
-            foreach ($t in @(Get-ChildItem -LiteralPath $fam.PSPath -ErrorAction SilentlyContinue)) {
-                try { $st = (Get-ItemProperty -LiteralPath $t.PSPath -Name State -ErrorAction Stop).State; if (@(2, 4) -contains [int]$st) { [void]$l.Add((Nombre-AppLindo ([string]$fam.PSChildName -replace '_[^_]+$', ''))) } } catch { }
-            }
+        if (-not $d) { continue }
+        if ([System.Management.Automation.WildcardPattern]::ContainsWildcardCharacters($d)) {
+            # Carpeta con corchetes u otros comodines en el nombre: como antes
+            if (-not (Test-Path $d)) { continue }
+            foreach ($f in @(Get-ChildItem -Path $d -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'desktop.ini' })) { [void]$l.Add([string]$f.BaseName) }
+            continue
         }
+        if (-not [IO.Directory]::Exists($d)) { continue }
+        try { foreach ($f in [IO.Directory]::GetFiles($d)) { $nf = [IO.Path]::GetFileName($f); if ($nf -ne 'desktop.ini') { [void]$l.Add([string][IO.Path]::GetFileNameWithoutExtension($nf)) } } } catch { }
+    }
+    $kr = $null
+    try { $kr = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData') } catch { }
+    if ($kr) {
+        try {
+            foreach ($fam in $kr.GetSubKeyNames()) {
+                $kf = $null
+                try { $kf = $kr.OpenSubKey($fam) } catch { }
+                if (-not $kf) { continue }
+                try {
+                    foreach ($tn in $kf.GetSubKeyNames()) {
+                        try {
+                            $kt = $kf.OpenSubKey($tn)
+                            if (-not $kt) { continue }
+                            $st = $null
+                            try { $st = $kt.GetValue('State') } finally { $kt.Close() }
+                            if ($null -eq $st) { continue }
+                            if (@(2, 4) -contains [int]$st) { [void]$l.Add((Nombre-AppLindo ([string]$fam -replace '_[^_]+$', ''))) }
+                        } catch { }
+                    }
+                } catch { } finally { $kf.Close() }
+            }
+        } catch { } finally { $kr.Close() }
     }
     return @($l | Sort-Object -Unique)
 }
@@ -14753,10 +15090,9 @@ function Comprimir-Windows {
     if ($cod -eq 0) { Registrar ('Listo. Espacio libre en {0}: {1} ({2}{3}).' -f $q, (Texto-Tamano ([double]$ld1.FreeSpace)), $(if ($dif -ge 0) { '+' } else { '-' }), (Texto-Tamano ([math]::Abs($dif)))) 'OK' }
     else { Registrar ('compact.exe terminó con el código {0}.' -f $cod) 'AVISO' }
 }
+#endregion
 
-# =====================================================================
-#  RED PARA JUGAR: ping, pérdida de paquetes y velocidad
-# =====================================================================
+#region RED PARA JUGAR: ping, pérdida de paquetes y velocidad
 function Medir-Uno {
     param($O)
     try {
@@ -14874,10 +15210,9 @@ function Prueba-Velocidad {
         Registrar ('No se pudo completar la prueba de velocidad: {0}' -f $_.Exception.Message) 'ERROR'
     }
 }
+#endregion
 
-# =====================================================================
-#  TAREAS AUTOMÁTICAS (Programador de tareas de Windows)
-# =====================================================================
+#region TAREAS AUTOMÁTICAS (Programador de tareas de Windows)
 $Script:CarpetaTareas = '\OptimizadorChauri\'
 $Script:TareasProg = @(
     # Los domingos van escalonadas (punto de restauración primero, después limpieza, salud y actualizaciones) para que
@@ -15012,10 +15347,9 @@ function Guardar-Programadas {
     if (-not $Script:Simulacion) { Quitar-CarpetaTareasVacia }
     if (-not $Script:Simulacion) { Registrar ('Las tareas usan una copia protegida del script: {0} (solo los administradores pueden modificarla). Se actualiza sola cada vez que abrís una versión nueva de Chauri Tune.' -f $rutaSegura) 'INFO' }
 }
+#endregion
 
-# =====================================================================
-#  OPTIMIZACIONES PERDIDAS (por ejemplo, tras una actualización de Windows)
-# =====================================================================
+#region OPTIMIZACIONES PERDIDAS (por ejemplo, tras una actualización de Windows)
 $Script:Perdidas = @()
 
 # Sube cuando cambia cómo se revisa el estado: así, después de actualizar Chauri Tune, una revisión más precisa
@@ -15160,41 +15494,123 @@ function Activar-Cuidado {
         Estado-Cuidado
     }
 }
+#endregion
 
-# =====================================================================
-#  ÍCONO EN LA BANDEJA DEL SISTEMA
-# =====================================================================
+#region ÍCONO EN LA BANDEJA DEL SISTEMA
 $Script:Bandeja = $null
 $Script:Saliendo = $false
 $Script:TipBandejaEn = [datetime]::MinValue
 
 # Junto al reloj la ventana no se dibuja: unos segundos después de esconderla se le devuelve a Windows la memoria que
 # no usa (la ventana armada sigue ahí y vuelve a abrir al instante; lo que haga falta se recarga solo).
+# Cuando otra copia pide "mostrate", Windows avisa al momento (sin revisar cada 0,7 segundos);
+# si no se puede, se revisa con un temporizador como antes.
+function Escuchar-Mostrar {
+    if (-not $Script:EventoMostrar -or $Script:EscuchaLista) { return }
+    $Script:EscuchaLista = $true
+    $sinSondeo = $false
+    try {
+        Asegurar-Recursos
+        if ([Nativo.Avisos]::Preparar()) {
+            [Nativo.Avisos]::add_Mostrar({ try { Pedido-Mostrar } catch { } })
+            $sinSondeo = [Nativo.Avisos]::EscucharMostrar($Script:EventoMostrar)
+        }
+    } catch { $sinSondeo = $false }
+    if (-not $sinSondeo) {
+        $tm = New-Object System.Windows.Threading.DispatcherTimer
+        $tm.Interval = [TimeSpan]::FromMilliseconds(700)
+        $tm.Add_Tick({ try { if ($Script:EventoMostrar.WaitOne(0)) { Pedido-Mostrar } } catch { } })
+        $tm.Start()
+        $Script:TimerMostrar = $tm
+    }
+}
+
+# Salir desde el ícono: si la ventana todavía no terminó de cargar, se cierra igual.
+function Salir-ChauriTune {
+    $Script:Saliendo = $true
+    if ($Script:Ventana) { $Script:Ventana.Close(); return }
+    $Script:EtapasCarga.Clear()
+    try { if ($Script:Bandeja) { $Script:Bandeja.Visible = $false; $Script:Bandeja.Dispose() } } catch { }
+    try { [Nativo.Avisos]::DejarMostrar(); [Nativo.Avisos]::DejarEnergia() } catch { }
+    [System.Windows.Threading.Dispatcher]::CurrentDispatcher.InvokeShutdown()
+}
+
 function Pedido-Mostrar {
+    $fp = Join-Path $Script:Dir 'abrir-panel.flag'
+    if (Test-Path -LiteralPath $fp) {
+        Remove-Item -LiteralPath $fp -Force -ErrorAction SilentlyContinue
+        if (-not $Script:Ventana.IsVisible) {
+            try {
+                if (-not $Script:Bandeja) { Crear-Bandeja }
+                if ($Script:FlyoutBandeja) { [void]$Script:FlyoutBandeja.Activate() } else { Abrir-PanelBandeja }
+            } catch { }
+            return
+        }
+    }
     Mostrar-Ventana
     $fl = Join-Path $Script:Dir 'ver-perdidas.flag'
     if (Test-Path -LiteralPath $fl) { Remove-Item -LiteralPath $fl -Force -ErrorAction SilentlyContinue; Revision-Perdidas; Detalle-Perdidas }
+}
+# Junto al reloj, cada 2 minutos: si la memoria propia pasó de 30 MB (por los avisos, el panel o las revisiones
+# periódicas), se devuelve a Windows. Con la ventana, el panel o el monitor abiertos no se toca nada (no se nota
+# en el uso). El recolector completo corre como mucho cada 10 minutos; entre medio solo se recortan páginas.
+$Script:UltimoGcFondo = [datetime]::MinValue
+function Iniciar-RecorteFondo {
+    if ($Script:TimerRecorte) { return }
+    $t = New-Object System.Windows.Threading.DispatcherTimer([System.Windows.Threading.DispatcherPriority]::ApplicationIdle)
+    $t.Interval = [TimeSpan]::FromMinutes(2)
+    $t.Add_Tick({ try { Tick-RecorteFondo } catch { } })
+    $Script:TimerRecorte = $t
+    $t.Start()
+}
+function Tick-RecorteFondo {
+    if ($Script:Ventana -and $Script:Ventana.IsVisible) { return }
+    if ($Script:FlyoutBandeja -or $Script:MiniMon -or $Script:Repro -or $Script:Ocupado -or -not $Script:CargaCompleta) { return }
+    Asegurar-Recursos
+    if ([Nativo.Recursos]::Propia() -lt 30MB) { return }
+    if (((Get-Date) - $Script:UltimoGcFondo).TotalMinutes -ge 10) { $Script:UltimoGcFondo = Get-Date; Compactar-Memoria }
+    else { [Nativo.Recursos]::Recortar() }
 }
 function Programar-Compactar {
     try {
         if (-not $Script:TimerCompactar) {
             $t = New-Object System.Windows.Threading.DispatcherTimer
             $t.Interval = [TimeSpan]::FromSeconds(3)
-            $t.Add_Tick({ param($s, $e) $s.Stop(); if (-not $Script:Ventana.IsVisible) { Compactar-Memoria } })
+            # Después del recolector, Windows y WPF todavía sueltan cosas unos segundos: un segundo recorte (sin
+            # recolector, casi gratis) 15 segundos después deja la memoria abajo de verdad
+            $t.Add_Tick({ param($s, $e) $s.Stop(); if (-not $Script:Ventana.IsVisible -and -not $Script:FlyoutBandeja -and -not $Script:MiniMon -and -not $Script:Repro) { Precalentar-Panel; Compactar-Memoria; Con-Retardo 'RecorteTardio' { try { if (-not ($Script:Ventana -and $Script:Ventana.IsVisible) -and -not $Script:FlyoutBandeja -and -not $Script:MiniMon -and -not $Script:Repro) { [Nativo.Recursos]::Recortar() } } catch { } } 15000 } })
             $Script:TimerCompactar = $t
         }
         $Script:TimerCompactar.Stop(); $Script:TimerCompactar.Start()
     } catch { }
 }
+# El panel rápido tarda unos 0,3 s la primera vez que se abre (PowerShell prepara su código y WPF sus plantillas,
+# letras e íconos; además lee pantallas, energía, audio y brillo). Junto al reloj, justo antes de compactar la
+# memoria, se arma una sola vez sin mostrarlo y se cierra: así el primer clic en el ícono lo abre tan rápido como los
+# siguientes. Nunca aparece en pantalla ni toma el foco, y lo que deja lo limpia la compactación que sigue.
+function Precalentar-Panel {
+    if ($Script:PanelPrecalentado -or -not $Script:CargaCompleta -or $Script:FlyoutBandeja -or ($Script:PanelR -and $Script:PanelR.W)) { return }
+    $Script:PanelPrecalentado = $true
+    try { Abrir-PanelBandeja -Precalentar } catch { try { if ($Script:PanelR -and $Script:PanelR.W) { $Script:PanelR.W.Close() } } catch { } }
+    $Script:PanelR = $null
+    $Script:PanelCerradoEn = [datetime]::MinValue
+    # Al cerrarse pidió otra compactación: no hace falta, es la que sigue ahora
+    try { if ($Script:TimerCompactar) { $Script:TimerCompactar.Stop() } } catch { }
+}
 function Compactar-Memoria {
     try {
+        $Script:UltimoGcFondo = Get-Date
         $Script:CacheNorm = @{}
-        $Script:GlosarioCache = @{}
         Asegurar-Recursos
         [Nativo.Recursos]::Compactar()
     } catch { }
 }
 function Mostrar-Ventana {
+    if (-not $Script:CargaCompleta) {
+        # Abierto junto al reloj y la ventana todavía se está cargando: se termina ya (o al terminar la etapa en curso)
+        if (-not (Completar-Carga)) { $Script:MostrarAlTerminar = $true; return }
+    }
+    $Script:VentanaPedida = $true
     if ($Script:EstadoPendiente) {
         # Primera vez que se muestra después de abrirse junto al reloj al iniciar Windows
         $ep = $Script:EstadoPendiente
@@ -15240,48 +15656,8 @@ function Pintar-MenuBandeja {
         foreach ($it in @($m.Items)) { if ($it -is [System.Windows.Forms.ToolStripMenuItem]) { $pila.Push($it.DropDown) } }
     }
     try {
-        if (-not ('ChauriTune.RendererMenu' -as [type])) {
-            Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @"
-using System.Drawing;
-using System.Windows.Forms;
-namespace ChauriTune {
-    public class ColoresMenu : ProfessionalColorTable {
-        private Color f, h, b;
-        public ColoresMenu(Color fondo, Color hover, Color borde) { f = fondo; h = hover; b = borde; UseSystemColors = false; }
-        public override Color MenuItemSelected { get { return h; } }
-        public override Color MenuItemSelectedGradientBegin { get { return h; } }
-        public override Color MenuItemSelectedGradientEnd { get { return h; } }
-        public override Color MenuItemPressedGradientBegin { get { return h; } }
-        public override Color MenuItemPressedGradientEnd { get { return h; } }
-        public override Color MenuItemPressedGradientMiddle { get { return h; } }
-        public override Color CheckBackground { get { return h; } }
-        public override Color CheckSelectedBackground { get { return h; } }
-        public override Color CheckPressedBackground { get { return h; } }
-        public override Color ButtonSelectedBorder { get { return h; } }
-        public override Color MenuItemBorder { get { return h; } }
-        public override Color MenuBorder { get { return b; } }
-        public override Color ToolStripDropDownBackground { get { return f; } }
-        public override Color ImageMarginGradientBegin { get { return f; } }
-        public override Color ImageMarginGradientMiddle { get { return f; } }
-        public override Color ImageMarginGradientEnd { get { return f; } }
-        public override Color SeparatorDark { get { return b; } }
-        public override Color SeparatorLight { get { return f; } }
-    }
-    public class RendererMenu : ToolStripProfessionalRenderer {
-        private Color t, d, h;
-        public RendererMenu(Color fondo, Color hover, Color borde, Color texto, Color apagado) : base(new ColoresMenu(fondo, hover, borde)) { t = texto; d = apagado; h = hover; RoundedEdges = false; }
-        // El renglón elegido (o con su submenú abierto) se pinta a mano: Windows usa un celeste claro en algunos estados.
-        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e) {
-            if ((e.Item.Selected || e.Item.Pressed) && e.Item.Enabled) {
-                using (SolidBrush b = new SolidBrush(h)) { e.Graphics.FillRectangle(b, new Rectangle(2, 0, e.Item.Width - 4, e.Item.Height)); }
-            } else { base.OnRenderMenuItemBackground(e); }
-        }
-        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) { e.TextColor = e.Item.Enabled ? t : d; base.OnRenderItemText(e); }
-        protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e) { e.ArrowColor = t; base.OnRenderArrow(e); }
-    }
-}
-"@
-        }
+        # La clase está en el código nativo ya compilado (antes se compilaba aparte cada vez).
+        if (-not ('ChauriTune.RendererMenu' -as [type])) { Cargar-CodigoNativo }
         foreach ($m in $menus) { $m.Renderer = New-Object ChauriTune.RendererMenu($fondo, $hover, $borde, $texto, $suave) }
     } catch {
         if (-not $Script:AvisoRendererMenu) { $Script:AvisoRendererMenu = $true; try { Add-Content -Path (Join-Path $Script:Dir 'menu-bandeja.log') -Value ('{0:yyyy-MM-dd HH:mm} {1}' -f (Get-Date), $_.Exception.ToString()) -Encoding UTF8 } catch { } }
@@ -15301,84 +15677,39 @@ function Crear-Bandeja {
     # Clic derecho: lo justo (abrir, monitor, reproductor y salir). Todo lo de uso diario está en el panel rápido (clic izquierdo).
     $panel = $menu.Items.Add('Abrir el panel rápido')
     $panel.Font = [System.Drawing.Font]::new($panel.Font, [System.Drawing.FontStyle]::Bold)
-    $panel.Add_Click({ Abrir-PanelBandeja })
+    $panel.Add_Click({ try { Abrir-PanelBandeja } catch { } })
     $abrir = $menu.Items.Add('Abrir Chauri Tune')
-    $abrir.Add_Click({ Mostrar-Ventana })
+    $abrir.Add_Click({ try { Mostrar-Ventana } catch { } })
     $mon = $menu.Items.Add('Monitor de recursos')
-    $mon.Add_Click({ Abrir-MiniMonitor })
+    $mon.Add_Click({ try { Abrir-MiniMonitor } catch { } })
     $rep = $menu.Items.Add('Reproductor de música')
-    $rep.Add_Click({ Abrir-Reproductor })
+    $rep.Add_Click({ try { Abrir-Reproductor } catch { } })
     [void]$menu.Items.Add('-')
-    $menu.Add_Opening({ try { Bloquear-HoverBandeja } catch { }; try { Pintar-MenuBandeja } catch { } })
-    $menu.Add_Closed({ try { Bloquear-HoverBandeja } catch { } })
+    $menu.Add_Opening({ try { Pintar-MenuBandeja } catch { } })
     $salir = $menu.Items.Add('Salir')
-    $salir.Add_Click({ $Script:Saliendo = $true; $Script:Ventana.Close() })
+    $salir.Add_Click({ try { Salir-ChauriTune } catch { } })
     $ni.ContextMenuStrip = $menu
-    $ni.Add_MouseClick({ param($s, $e) if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) { Abrir-PanelBandeja } })
-    $ni.Add_DoubleClick({ $Script:DobleClicBandeja = Get-Date; try { if ($Script:FlyoutBandeja) { $Script:FlyoutBandeja.Opacity = 0; $Script:FlyoutBandeja.Close() } } catch { }; Mostrar-Ventana })
-    $ni.Add_BalloonTipClicked({ Ejecutar-AccionGlobo })
+    $ni.Add_MouseClick({ param($s, $e) try { if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) { Abrir-PanelBandeja } } catch { } })
+    $ni.Add_DoubleClick({ $Script:DobleClicBandeja = Get-Date; try { if ($Script:FlyoutBandeja) { $Script:FlyoutBandeja.Opacity = 0; $Script:FlyoutBandeja.Close() } } catch { }; try { Mostrar-Ventana } catch { } })
+    $ni.Add_BalloonTipClicked({ try { Ejecutar-AccionGlobo } catch { } })
     # Al pasar el mouse: memoria libre (el texto de la bandeja admite hasta 63 caracteres).
     # Se actualiza al pasar el mouse, como mucho cada 3 segundos (el ícono no tiene ningún temporizador propio)
     $ni.Add_MouseMove({ try { if (((Get-Date) - $Script:TipBandejaEn).TotalSeconds -lt 3) { return }; $Script:TipBandejaEn = Get-Date; Asegurar-Recursos; $m = [Nativo.Recursos]::Memoria(); $Script:Bandeja.Text = ('Chauri Tune · memoria lista para usar: {0}' -f (Texto-Bytes $m[1])) } catch { } })
     # El monitor chico ya no se abre solo al pasar el mouse (se abría sin querer al ir a hacer clic): se abre desde
     # el panel rápido (mosaico Monitor), el menú del clic derecho o Ctrl + Alt + M.
-    $ni.Add_MouseDown({ try { Bloquear-HoverBandeja } catch { } })
-    $ni.Add_MouseUp({ try { Bloquear-HoverBandeja } catch { } })
     $ni.Visible = $true
     $Script:Bandeja = $ni
     Pintar-MenuBandeja
     Iniciar-AutoHz
+    Iniciar-RecorteFondo
 }
+#endregion
 
-# =====================================================================
-#  MONITOR CHICO DESDE LA BANDEJA
-#  Se abre desde el panel rápido (mosaico Monitor), el menú del ícono junto al reloj o Ctrl + Alt + M, y se cierra con la X.
-#  Solo mide mientras está abierto: cerrado no queda ningún temporizador ni consulta andando.
-# =====================================================================
+#region MONITOR CHICO DESDE LA BANDEJA
+# Se abre desde el panel rápido (mosaico Monitor), el menú del ícono junto al reloj o Ctrl + Alt + M, y se cierra con la X.
+# Solo mide mientras está abierto: cerrado no queda ningún temporizador ni consulta andando.
 $Script:MiniMon = $null
-$Script:HoverTimer = $null
-$Script:HoverPos = $null
-$Script:HoverEn = [datetime]::MinValue
 
-function Armar-HoverBandeja {
-    if ($Script:MiniMon) { return }
-    # Después de un clic (izquierdo o derecho) o con el menú abierto no se cuenta: hay que volver a dejar el mouse quieto
-    if ($Script:HoverBloqueo -and (Get-Date) -lt $Script:HoverBloqueo) { return }
-    if ([System.Windows.Forms.Control]::MouseButtons -ne [System.Windows.Forms.MouseButtons]::None) { return }
-    try { if ($Script:Bandeja.ContextMenuStrip.Visible) { return } } catch { }
-    # MouseMove también llega sin mover el puntero (cuando cambia el texto del ícono): solo se reinicia la espera si el puntero se movió de verdad.
-    $p = [System.Windows.Forms.Cursor]::Position
-    if ($null -eq $Script:HoverPos -or [math]::Abs($p.X - $Script:HoverPos.X) -gt 2 -or [math]::Abs($p.Y - $Script:HoverPos.Y) -gt 2 -or -not ($Script:HoverTimer -and $Script:HoverTimer.Enabled)) {
-        $Script:HoverPos = $p
-        $Script:HoverEn = Get-Date
-    }
-    if (-not $Script:HoverTimer) {
-        $t = New-Object System.Windows.Forms.Timer
-        $t.Interval = 100
-        $t.Add_Tick({ try { Revisar-HoverBandeja } catch { Cancelar-HoverBandeja } })
-        $Script:HoverTimer = $t
-    }
-    if (-not $Script:HoverTimer.Enabled) { $Script:HoverTimer.Start() }
-}
-
-function Cancelar-HoverBandeja {
-    if ($Script:HoverTimer) { $Script:HoverTimer.Stop() }
-    $Script:HoverPos = $null
-}
-function Bloquear-HoverBandeja {
-    Cancelar-HoverBandeja
-    $Script:HoverBloqueo = (Get-Date).AddMilliseconds(1500)
-}
-
-function Revisar-HoverBandeja {
-    # Se cancela si el puntero se movió (ya no está sobre el ícono), si se abrió el menú o el panel rápido, o si el monitor ya está abierto.
-    $p = [System.Windows.Forms.Cursor]::Position
-    $menuAbierto = $false
-    try { $menuAbierto = [bool]$Script:Bandeja.ContextMenuStrip.Visible } catch { }
-    $boton = ([System.Windows.Forms.Control]::MouseButtons -ne [System.Windows.Forms.MouseButtons]::None)
-    if ($null -eq $Script:HoverPos -or $Script:MiniMon -or $Script:FlyoutBandeja -or $menuAbierto -or $boton -or [math]::Abs($p.X - $Script:HoverPos.X) -gt 2 -or [math]::Abs($p.Y - $Script:HoverPos.Y) -gt 2) { Cancelar-HoverBandeja; return }
-    if (((Get-Date) - $Script:HoverEn).TotalMilliseconds -ge 850) { Cancelar-HoverBandeja; Abrir-MiniMonitor }
-}
 
 function Iniciar-GpuMini {
     # Datos de la placa de video NVIDIA con la biblioteca que trae el driver (nvml.dll). Con otras marcas devuelve $false.
@@ -15429,8 +15760,45 @@ function Leer-TempCpuMini {
 # --- Ventanitas junto al reloj (monitor y reproductor) ---
 # Sin bordes y siempre arriba. Se arrastran desde cualquier parte y se agrandan o achican desde los bordes;
 # el contenido se escala con la ventana. Recuerdan su tamaño. Cerradas no consumen nada.
+# Caja de búsqueda de las ventanitas (Panel rápido): borde fino, radio de control, lupa y borde de acento con el foco.
+function Estilo-BuscarMini {
+    if (-not $Script:EstiloBuscarMini) {
+        $x = @'
+<Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="TextBox">
+  <Setter Property="BorderThickness" Value="1"/>
+  <Setter Property="VerticalContentAlignment" Value="Center"/>
+  <Setter Property="Template">
+    <Setter.Value>
+      <ControlTemplate TargetType="TextBox">
+        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" SnapsToDevicePixels="True">
+          <Grid>
+            <TextBlock x:Name="Lupa" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE721;" FontSize="13" Foreground="{DynamicResource BrTextoSuave}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="11,0,0,0" IsHitTestVisible="False"/>
+            <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrTextoSuave}"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrAcento}"/><Setter TargetName="Lupa" Property="Foreground" Value="{DynamicResource BrAcento}"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+    </Setter.Value>
+  </Setter>
+</Style>
+'@
+        $Script:EstiloBuscarMini = [System.Windows.Markup.XamlReader]::Parse($x)
+    }
+    return $Script:EstiloBuscarMini
+}
+
+# Botones de las ventanitas y mosaicos del Panel rápido: al pasar el mouse y al apretar cambia el fondo con una capa
+# entre el fondo y el texto (antes bajaba la opacidad de todo el botón). Con -Principal: para los botones y mosaicos con
+# los colores del botón principal (sus capas van del lado que suma contraste con su texto). El borde "b" y su radio de 6
+# no cambian (el marco del intercambio de mosaicos los acompaña).
 function Estilo-BotonMini {
-    if (-not $Script:EstiloBotonMini) {
+    param([switch]$Principal)
+    $clave = $(if ($Principal) { 'EstiloBotonMiniP' } else { 'EstiloBotonMini' })
+    $est = Get-Variable -Name $clave -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+    if (-not $est) {
         $x = @'
 <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Button">
   <Setter Property="Background" Value="{DynamicResource BrBotonGris}"/>
@@ -15442,28 +15810,32 @@ function Estilo-BotonMini {
   <Setter Property="Template">
     <Setter.Value>
       <ControlTemplate TargetType="Button">
-        <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
-          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-        </Border>
+        <Grid>
+          <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6"/>
+          <Border x:Name="capa" CornerRadius="6" Background="{DynamicResource BrCapaHover}" Visibility="Collapsed"/>
+          <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Grid>
         <ControlTemplate.Triggers>
-          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.8"/></Trigger>
-          <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.65"/></Trigger>
-          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.4"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="capa" Property="Visibility" Value="Visible"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="capa" Property="Visibility" Value="Visible"/><Setter TargetName="capa" Property="Background" Value="{DynamicResource BrCapaPresionado}"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="capa" Property="Visibility" Value="Collapsed"/><Setter TargetName="b" Property="Background" Value="{DynamicResource BrDeshabilitado}"/><Setter Property="Foreground" Value="{DynamicResource BrTextoDeshabilitado}"/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate>
     </Setter.Value>
   </Setter>
 </Style>
 '@
-        $Script:EstiloBotonMini = [System.Windows.Markup.XamlReader]::Parse($x)
+        if ($Principal) { $x = $x.Replace('{DynamicResource BrCapaHover}', '{DynamicResource BrCapaPrincipalHover}').Replace('{DynamicResource BrCapaPresionado}', '{DynamicResource BrCapaPrincipalPresionado}') }
+        $est = [System.Windows.Markup.XamlReader]::Parse($x)
+        Set-Variable -Name $clave -Scope Script -Value $est
     }
-    return $Script:EstiloBotonMini
+    return $est
 }
 
 function Nuevo-BotonMini {
     param([string]$Texto, [int]$Glifo = 0, [switch]$Principal, [switch]$Plano, [string]$Ayuda)
     $b = [System.Windows.Controls.Button]::new()
-    $b.Style = Estilo-BotonMini
+    $b.Style = Estilo-BotonMini -Principal:$Principal
     if ($Glifo) {
         $b.Content = [string][char]$Glifo
         $b.FontFamily = [System.Windows.Media.FontFamily]::new('Segoe Fluent Icons, Segoe MDL2 Assets')
@@ -15515,12 +15887,11 @@ function Nueva-Ventanita {
     $w.Width = 310
     if ($tam -match '^(\d+)(,\d+)?$' -and [int]$Matches[1] -ge 230 -and [int]$Matches[1] -le 1200) { $w.Width = [double]$Matches[1] }
     $w.SizeToContent = [System.Windows.SizeToContent]::Height
-    $t = $Script:Temas[$Script:Tema]
-    if (-not $t) { $t = $Script:Temas['Oscuro'] }
+    $t = Colores-Tema $Script:Tema
     foreach ($k in $t.Keys) { $w.Resources[$k] = Pincel $t[$k] }
     Poner-EstiloAyuda $w
     $raiz = [System.Windows.Controls.Border]::new()
-    $raiz.CornerRadius = [System.Windows.CornerRadius]::new(10)
+    $raiz.CornerRadius = [System.Windows.CornerRadius]::new(8)
     $raiz.BorderThickness = [System.Windows.Thickness]::new(1)
     $raiz.Padding = [System.Windows.Thickness]::new(12, 8, 10, 12)
     $raiz.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, 'BrPanel')
@@ -15600,7 +15971,6 @@ function Nueva-Ventanita {
 
 function Abrir-MiniMonitor {
     if ($Script:MiniMon) { try { [void]$Script:MiniMon.W.Activate() } catch { }; return }
-    Cancelar-HoverBandeja
     Cargar-Wpf
     try { Asegurar-Recursos } catch { }
     $M = @{ Gpu = (Iniciar-GpuMini); Tick = 0; TempCpu = $null; HayLhm = $true }
@@ -15638,7 +16008,7 @@ function Abrir-MiniMonitor {
         $n.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
         $v = [System.Windows.Controls.TextBlock]::new()
         $v.Text = '...'
-        $v.FontSize = 12.5
+        $v.FontSize = 13
         $v.FontWeight = [System.Windows.FontWeights]::SemiBold
         $v.Margin = [System.Windows.Thickness]::new(10, 0, 0, 0)
         $v.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
@@ -15665,7 +16035,7 @@ function Abrir-MiniMonitor {
     [void]$sp.Children.Add($bot)
     $M.BtnRam = $bRam; $M.BtnTmp = $bTmp
     $res = [System.Windows.Controls.TextBlock]::new()
-    $res.FontSize = 11
+    $res.FontSize = 12
     $res.TextWrapping = [System.Windows.TextWrapping]::Wrap
     $res.Margin = [System.Windows.Thickness]::new(0, 6, 4, 0)
     $res.Visibility = [System.Windows.Visibility]::Collapsed
@@ -15675,7 +16045,7 @@ function Abrir-MiniMonitor {
     $bRam.Add_Click({ Rapida-EnMonitor 'Ram' })
     $bTmp.Add_Click({ Rapida-EnMonitor 'Temp' })
     $nota = [System.Windows.Controls.TextBlock]::new()
-    $nota.FontSize = 10.5
+    $nota.FontSize = 12
     $nota.TextWrapping = [System.Windows.TextWrapping]::Wrap
     $nota.Margin = [System.Windows.Thickness]::new(0, 8, 4, 0)
     $nota.Text = $(if ($M.Gpu) { 'Arrastrá los bordes para agrandarla. Se cierra con la X; cerrada no consume nada.' } else { 'Arrastrá los bordes para agrandarla. Se cierra con la X; cerrada no consume nada. Los datos de la placa de video están disponibles para placas NVIDIA.' })
@@ -15830,7 +16200,6 @@ function Buscar-Musica {
 
 function Abrir-Reproductor {
     if ($Script:Repro) { try { [void]$Script:Repro.W.Activate() } catch { }; return }
-    Cancelar-HoverBandeja
     Cargar-Wpf
     if (-not ('Nativo.Medios' -as [type])) { try { Cargar-CodigoNativo } catch { } }
     [void](Iniciar-Medios)
@@ -15838,7 +16207,7 @@ function Abrir-Reproductor {
     $w = $V.W; $sp = $V.Sp
     $R = @{ W = $w; Clave = '' }
     $app = [System.Windows.Controls.TextBlock]::new()
-    $app.FontSize = 11.5
+    $app.FontSize = 12
     $app.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
     $app.Margin = [System.Windows.Thickness]::new(8, 1, 0, 0)
     $app.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
@@ -15921,17 +16290,19 @@ function Abrir-Reproductor {
     $gb = [System.Windows.Controls.Grid]::new()
     $gb.Margin = [System.Windows.Thickness]::new(0, 10, 4, 0)
     $tb = [System.Windows.Controls.TextBox]::new()
-    $tb.FontSize = 12.5
-    $tb.Padding = [System.Windows.Thickness]::new(8, 5, 8, 5)
-    $tb.BorderThickness = [System.Windows.Thickness]::new(1)
-    $tb.SetResourceReference([System.Windows.Controls.Control]::BackgroundProperty, 'BrFondo')
+    # Como el buscador del Panel rápido: lupa a la izquierda, borde fino y el texto de ayuda adentro
+    try { $tb.Style = Estilo-BuscarMini } catch { }
+    $tb.FontSize = 13
+    $tb.Padding = [System.Windows.Thickness]::new(30, 6, 8, 6)
+    $tb.SetResourceReference([System.Windows.Controls.Control]::BackgroundProperty, 'BrCampo')
     $tb.SetResourceReference([System.Windows.Controls.Control]::ForegroundProperty, 'BrTexto')
-    $tb.SetResourceReference([System.Windows.Controls.Control]::BorderBrushProperty, 'BrBorde')
+    $tb.SetResourceReference([System.Windows.Controls.Control]::BorderBrushProperty, 'BrBordeControl')
     $tb.SetResourceReference([System.Windows.Controls.TextBox]::CaretBrushProperty, 'BrTexto')
     $phb = [System.Windows.Controls.TextBlock]::new()
     $phb.Text = 'Buscá una canción o artista y tocá Enter'
-    $phb.FontSize = 12
-    $phb.Margin = [System.Windows.Thickness]::new(10, 0, 0, 0)
+    $phb.FontSize = 13
+    $phb.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
+    $phb.Margin = [System.Windows.Thickness]::new(33, 0, 8, 0)
     $phb.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
     $phb.IsHitTestVisible = $false
     $phb.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
@@ -15946,7 +16317,7 @@ function Abrir-Reproductor {
     # Para escribir hace falta que la ventanita tome el foco (se abre sin robarlo)
     $tb.Add_PreviewMouseLeftButtonDown({ param($s, $e) try { [void][System.Windows.Window]::GetWindow($s).Activate() } catch { } })
     $nota = [System.Windows.Controls.TextBlock]::new()
-    $nota.FontSize = 10.5
+    $nota.FontSize = 12
     $nota.TextWrapping = [System.Windows.TextWrapping]::Wrap
     $nota.Margin = [System.Windows.Thickness]::new(0, 10, 4, 0)
     $nota.Text = 'Funciona con Spotify, YouTube Music, el navegador y cualquier reproductor que use los controles multimedia de Windows. El buscador abre los resultados en Spotify o YouTube Music. Arrastrá los bordes para agrandarla.'
@@ -16057,7 +16428,6 @@ function Rapida-LiberarRam {
     $lib = [math]::Max([double]0, [double]$antes[4] - [double]$despues[4])
     # Si el detalle de las listas no está disponible, se estima con lo que subió la memoria libre
     if ($antes[5] -ne 1) { $lib = [math]::Max([double]0, [double]$despues[2] - [double]$antes[2]) }
-    $Script:UltimaRamLiberada = $lib
     try { Sumar-Estad 'Mem' ($lib / 1MB) } catch { }
     $txt = ('Se vaciaron {0} de memoria en espera. Memoria libre: {1}.' -f (Texto-Bytes $lib), (Texto-Bytes ([double]$despues[2])))
     Registrar $txt 'OK'
@@ -16081,28 +16451,6 @@ function Bandeja-LiberarMemoria {
     return $txt
 }
 
-function Bandeja-Brillo {
-    param([int]$Valor)
-    $n = 0
-    try {
-        Asegurar-Recursos
-        $mons = @([Nativo.Brillo]::Detectar())
-        for ($i = 0; $i -lt $mons.Count; $i++) {
-            $p = $mons[$i] -split '\|'
-            if ([int]$p[3] -lt 0) { continue }
-            $v = [int][math]::Round([int]$p[1] + ([int]$p[3] - [int]$p[1]) * $Valor / 100)
-            if ([Nativo.Brillo]::Poner($i, $v)) { $n++ }
-        }
-    } catch { }
-    try {
-        if (Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness -ErrorAction Stop | Select-Object -First 1) {
-            Invoke-CimMethod -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -MethodName WmiSetBrightness -Arguments @{ Timeout = [uint32]1; Brightness = [byte]$Valor } -ErrorAction Stop | Out-Null
-            $n++
-        }
-    } catch { }
-    if ($n -eq 0) { $Script:AccionGlobo = $null; if (Globo-Permitido) { $Script:Bandeja.ShowBalloonTip(5000, 'Brillo de los monitores', 'Ningún monitor permite cambiar el brillo desde Windows (en los externos hay que activar DDC/CI en su menú).', [System.Windows.Forms.ToolTipIcon]::Info) } }
-}
-
 function Bandeja-Partida {
     # Un clic: si hay una partida en curso la termina; si no, la empieza (cerrando lo marcado en la pestaña Juegos).
     if ($Script:Sesion) {
@@ -16120,10 +16468,9 @@ function Bandeja-Partida {
     $msg = $(if ($Script:Simulacion) { 'Modo simulación: no se cambió nada (en el registro dice qué se haría).' } elseif ($Script:Sesion -and @($Script:PartidaCerrados).Count -eq 0) { 'Partida en marcha. Para terminarla y volver todo a como estaba, tocá Modo partida en el panel rápido.' } elseif ($Script:Sesion) { ((Cant @($Script:PartidaCerrados).Count 'Partida en marcha. Se cerró 1 programa. Para terminarla y volver todo a como estaba, tocá Modo partida en el panel rápido.' 'Partida en marcha. Se cerraron {0} programas. Para terminarla y volver todo a como estaba, tocá Modo partida en el panel rápido.') -f @($Script:PartidaCerrados).Count) } else { 'No se pudo empezar la partida (mirá el registro).' })
     $Script:AccionGlobo = $null; try { if (Globo-Permitido) { $Script:Bandeja.ShowBalloonTip(5000, 'Modo partida', $msg, [System.Windows.Forms.ToolTipIcon]::Info) } } catch { }
 }
+#endregion
 
-# =====================================================================
-#  USO DE TODOS LOS DÍAS: estadísticas, avisos, atajo, versión nueva y drivers
-# =====================================================================
+#region USO DE TODOS LOS DÍAS: estadísticas, avisos, atajo, versión nueva y drivers
 # Lo que Chauri Tune hizo por la PC, acumulado y de la última semana (estadisticas.json). Solo se cuenta lo real:
 # en modo simulación no se suma nada.
 $Script:RutaEstad = Join-Path $Script:Dir 'estadisticas.json'
@@ -16343,41 +16690,17 @@ $Script:AtajoPanel = $true
 $Script:Atajo = $null
 function Iniciar-Atajo {
     if ($Script:Atajo -or -not $Script:AtajoPanel) { return }
+    # Usa la misma ventana de atajos del código nativo ya compilado (antes se compilaba otra clase en cada inicio).
     try {
-        if (-not ('ChauriTune.AtajoTeclado' -as [type])) {
-            Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @"
-using System;
-using System.Runtime.InteropServices;
-using System.Windows.Forms;
-namespace ChauriTune {
-    public class AtajoTeclado : NativeWindow, IDisposable {
-        [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hWnd, int id, uint mods, uint vk);
-        [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hWnd, int id);
-        public event EventHandler Pulsado;
-        public bool Registrado;
-        public AtajoTeclado(uint mods, uint vk) {
-            CreateParams cp = new CreateParams();
-            cp.Parent = new IntPtr(-3);
-            CreateHandle(cp);
-            Registrado = RegisterHotKey(Handle, 0x4354, mods | 0x4000, vk);
-        }
-        protected override void WndProc(ref Message m) {
-            if (m.Msg == 0x0312 && Pulsado != null) { Pulsado(this, EventArgs.Empty); }
-            base.WndProc(ref m);
-        }
-        public void Dispose() { try { UnregisterHotKey(Handle, 0x4354); } catch { } DestroyHandle(); }
-    }
-}
-"@
-        }
-        $a = New-Object ChauriTune.AtajoTeclado([uint32]3, [uint32]0x43)
-        if (-not $a.Registrado) { $a.Dispose(); Registrar 'Otro programa ya usa Ctrl + Alt + C: el atajo del panel rápido no se pudo activar.' 'AVISO'; return }
-        $a.Add_Pulsado({ try { Abrir-PanelBandeja } catch { } })
-        $Script:Atajo = $a
+        Asegurar-Recursos
+        if (-not [Nativo.Atajos]::AlPulsar) { [Nativo.Atajos]::AlPulsar = [Action[int]]{ param($id) try { Ejecutar-Atajo $id } catch { } } }
+        # 0x4003 = Ctrl + Alt, sin repetir mientras se mantiene apretado; 0x43 = C
+        if (-not [Nativo.Atajos]::Poner(0x4354, 0x4003, 0x43)) { Registrar 'Otro programa ya usa Ctrl + Alt + C: el atajo del panel rápido no se pudo activar.' 'AVISO'; return }
+        $Script:Atajo = @{ Registrado = $true }
     } catch { Registrar ('No se pudo activar el atajo de teclado: {0}' -f $_.Exception.Message) 'AVISO' }
 }
 function Detener-Atajo {
-    if ($Script:Atajo) { try { $Script:Atajo.Dispose() } catch { }; $Script:Atajo = $null }
+    if ($Script:Atajo) { try { [Nativo.Atajos]::Quitar(0x4354) } catch { }; $Script:Atajo = $null }
 }
 
 # --- Arreglos rápidos (bandeja, panel rápido y Configuración) ---
@@ -16610,18 +16933,6 @@ function Poner-EstiloAyuda {
         $Ventana.Resources[[System.Windows.Controls.ToolTip]] = $Script:EstiloAyuda
     } catch { }
 }
-# Listas desplegables del panel rápido: el texto va centrado (en el cuadro y en la lista que se abre)
-function Centrar-Combo {
-    param($Combo)
-    try {
-        $Combo.HorizontalContentAlignment = [System.Windows.HorizontalAlignment]::Center
-        $base = $null
-        try { $base = $Script:Ventana.TryFindResource([System.Windows.Controls.ComboBoxItem]) } catch { }
-        $st = $(if ($base) { [System.Windows.Style]::new([System.Windows.Controls.ComboBoxItem], $base) } else { [System.Windows.Style]::new([System.Windows.Controls.ComboBoxItem]) })
-        $st.Setters.Add([System.Windows.Setter]::new([System.Windows.Controls.Control]::HorizontalContentAlignmentProperty, [System.Windows.HorizontalAlignment]::Center))
-        $Combo.ItemContainerStyle = $st
-    } catch { }
-}
 function Acciones-RapidasPanel {
     $l = @(
         @{ T = 'Liberar memoria'; Busca = 'liberar memoria ram'; Run = { Bandeja-LiberarMemoria } },
@@ -16703,10 +17014,57 @@ function Programar-Apagado {
     }
 }
 
+# Paleta chiquita de temas del panel rápido: un círculo por tema (el color de fondo y el acento).
+$Script:PanelTemasAbierto = $false
+function Paleta-TemasPanel {
+    $wp = [System.Windows.Controls.WrapPanel]::new()
+    $wp.Margin = [System.Windows.Thickness]::new(0, 0, 0, 8)
+    $wp.Visibility = $(if ($Script:PanelTemasAbierto) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed })
+    foreach ($n in $Script:OrdenTemas) {
+        $c = $Script:Temas[$n]
+        if (-not $c) { continue }
+        $actual = ($n -eq $Script:Tema)
+        $b = [System.Windows.Controls.Border]::new()
+        $b.Width = 30; $b.Height = 30
+        $b.CornerRadius = [System.Windows.CornerRadius]::new(15)
+        $b.Margin = [System.Windows.Thickness]::new(0, 0, 6, 6)
+        $b.Background = Pincel $c.BrHeader
+        $b.BorderThickness = [System.Windows.Thickness]::new($(if ($actual) { 2.5 } else { 1 }))
+        if ($actual) { $b.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, 'BrTexto') } else { $b.BorderBrush = Pincel $c.BrBorde }
+        $b.Cursor = [System.Windows.Input.Cursors]::Hand
+        $b.ToolTip = $(if ($actual) { ('{0} (es el que tenés)' -f (Nombre-Tema $n)) } else { Nombre-Tema $n })
+        $b.Tag = $n
+        $pt = [System.Windows.Shapes.Ellipse]::new(); $pt.Width = 12; $pt.Height = 12; $pt.Fill = Pincel $c.BrAcento
+        $b.Child = $pt
+        $b.Add_MouseEnter({ param($s, $e) try { $s.BorderThickness = [System.Windows.Thickness]::new(2.5); $s.BorderBrush = Pincel $Script:Temas[[string]$s.Tag].BrAcento } catch { } })
+        $b.Add_MouseLeave({ param($s, $e) try { $ac = ([string]$s.Tag -eq $Script:Tema); $s.BorderThickness = [System.Windows.Thickness]::new($(if ($ac) { 2.5 } else { 1 })); if ($ac) { $s.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, 'BrTexto') } else { $s.BorderBrush = Pincel $Script:Temas[[string]$s.Tag].BrBorde } } catch { } })
+        $b.Add_MouseLeftButtonUp({
+            param($s, $e)
+            $n = [string]$s.Tag
+            if ($n -eq $Script:Tema) { return }
+            if (-not $Script:CargaCompleta -and -not (Completar-Carga)) { return }
+            Aplicar-Tema $n
+            Guardar-Config
+            # El panel se vuelve a armar con los colores nuevos, en el mismo lugar y con la paleta abierta
+            $Script:PanelTemasAbierto = $true
+            try { $Script:PanelR.W.Close() } catch { }
+            $Script:PanelCerradoEn = [datetime]::MinValue
+            Con-Retardo 'PanelTema' { try { Abrir-PanelBandeja } catch { } } 60
+        })
+        [void]$wp.Children.Add($b)
+    }
+    return $wp
+}
+
 function Abrir-PanelBandeja {
-    if ($Script:FlyoutBandeja) { try { $Script:FlyoutBandeja.Close() } catch { }; return }
+    # Con -Precalentar se arma igual, pero sin mostrarlo (ver Precalentar-Panel)
+    param([switch]$Precalentar)
+    if ($Script:FlyoutBandeja) { if (-not $Precalentar) { try { $Script:FlyoutBandeja.Close() } catch { } }; return }
     # El clic que cerró el panel (al perder el foco) no lo vuelve a abrir enseguida.
-    if (((Get-Date) - $Script:PanelCerradoEn).TotalMilliseconds -lt 400) { return }
+    if (-not $Precalentar -and ((Get-Date) - $Script:PanelCerradoEn).TotalMilliseconds -lt 400) { return }
+    $Script:PanelPrecalentado = $true
+    # Recién abierto junto al reloj: el panel solo necesita lo del equipo (lo demás sigue cargando de fondo)
+    if (-not $Script:CargaCompleta) { [void](Completar-Carga -Hasta 'Carga-Hardware') }
     Asegurar-Recursos
     $P = @{ Abierto = $null }
     $Script:PanelR = $P
@@ -16717,6 +17075,9 @@ function Abrir-PanelBandeja {
     $w.ResizeMode = [System.Windows.ResizeMode]::CanResize
     $w.ShowInTaskbar = $false
     $w.Topmost = $true
+    # Si la ventana todavía carga de fondo, al tocar algo del panel se termina de cargar primero (las acciones la usan)
+    $w.Add_PreviewMouseDown({ param($s, $e) if (-not $Script:CargaCompleta) { [void](Completar-Carga) } })
+    $w.Add_PreviewKeyDown({ param($s, $e) if (-not $Script:CargaCompleta) { [void](Completar-Carga) } })
     # Responsive: se agranda o achica desde el borde y los mosaicos se reacomodan (más ancho = más por fila; se recuerda el ancho)
     $ch = New-Object System.Windows.Shell.WindowChrome
     $ch.CaptionHeight = 0
@@ -16734,7 +17095,7 @@ function Abrir-PanelBandeja {
     $w.Width = $ancho
     $w.SizeToContent = [System.Windows.SizeToContent]::Height
     $w.FontFamily = [System.Windows.Media.FontFamily]::new('Segoe UI')
-    $t = $Script:Temas[$Script:Tema]
+    $t = Colores-Tema $Script:Tema
     foreach ($k in $t.Keys) { $w.Resources[$k] = Pincel $t[$k] }
     Poner-EstiloAyuda $w
     $P.W = $w
@@ -16756,12 +17117,19 @@ function Abrir-PanelBandeja {
     [System.Windows.Controls.DockPanel]::SetDock($bAbr, [System.Windows.Controls.Dock]::Right)
     [void]$cab.Children.Add($bAbr)
     # Armar tu panel: elegir qué mosaicos se muestran
-    $bCfg = Nuevo-BotonMini -Glifo 0xE713 -Plano -Ayuda 'Elegir qué mosaicos mostrar y en qué orden (también podés arrastrarlos directo en el panel)'
+    $bCfg = Nuevo-BotonMini -Glifo 0xE713 -Plano -Ayuda 'Elegir qué mosaicos mostrar y en qué orden (en el panel también podés arrastrar uno sobre otro para intercambiarlos)'
     $bCfg.Padding = [System.Windows.Thickness]::new(8, 6, 8, 6)
     $bCfg.Margin = [System.Windows.Thickness]::new(6, 0, 0, 0)
     $bCfg.Add_Click({ Editar-Panel })
     [System.Windows.Controls.DockPanel]::SetDock($bCfg, [System.Windows.Controls.Dock]::Right)
     [void]$cab.Children.Add($bCfg)
+    # Paleta de temas
+    $bTem = Nuevo-BotonMini -Glifo 0xE790 -Plano -Ayuda 'Cambiar el tema (colores) de Chauri Tune'
+    $bTem.Padding = [System.Windows.Thickness]::new(8, 6, 8, 6)
+    $bTem.Margin = [System.Windows.Thickness]::new(6, 0, 0, 0)
+    $bTem.Add_Click({ try { $pt = $Script:PanelR.Temas; $Script:PanelTemasAbierto = ($pt.Visibility -ne [System.Windows.Visibility]::Visible); $pt.Visibility = $(if ($Script:PanelTemasAbierto) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }) } catch { } })
+    [System.Windows.Controls.DockPanel]::SetDock($bTem, [System.Windows.Controls.Dock]::Right)
+    [void]$cab.Children.Add($bTem)
     $est = [System.Windows.Controls.TextBlock]::new()
     $est.FontSize = 11.5
     $est.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
@@ -16786,19 +17154,23 @@ function Abrir-PanelBandeja {
     $tit.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTexto')
     [void]$cab.Children.Add($tit)
     [void]$sp.Children.Add($cab)
+    $P.Temas = Paleta-TemasPanel
+    [void]$sp.Children.Add($P.Temas)
     # Buscador
     $grd = [System.Windows.Controls.Grid]::new()
     $tb = [System.Windows.Controls.TextBox]::new()
-    $tb.Padding = [System.Windows.Thickness]::new(8, 6, 8, 6)
+    try { $tb.Style = Estilo-BuscarMini } catch { }
+    $tb.Padding = [System.Windows.Thickness]::new(30, 6, 8, 6)
     $tb.FontSize = 13
-    $tb.SetResourceReference([System.Windows.Controls.Control]::BackgroundProperty, 'BrFondo')
+    $tb.SetResourceReference([System.Windows.Controls.Control]::BackgroundProperty, 'BrCampo')
     $tb.SetResourceReference([System.Windows.Controls.Control]::ForegroundProperty, 'BrTexto')
-    $tb.SetResourceReference([System.Windows.Controls.Control]::BorderBrushProperty, 'BrBorde')
+    $tb.SetResourceReference([System.Windows.Controls.Control]::BorderBrushProperty, 'BrBordeControl')
     $tb.SetResourceReference([System.Windows.Controls.TextBox]::CaretBrushProperty, 'BrTexto')
     $ph = [System.Windows.Controls.TextBlock]::new()
     $ph.Text = 'Buscá un ajuste, herramienta o problema y tocá Enter'
     $ph.FontSize = 12
-    $ph.Margin = [System.Windows.Thickness]::new(11, 0, 0, 0)
+    $ph.Margin = [System.Windows.Thickness]::new(33, 0, 8, 0)
+    $ph.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
     $ph.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
     $ph.IsHitTestVisible = $false
     $ph.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
@@ -16839,24 +17211,14 @@ function Abrir-PanelBandeja {
     $det.Child = $detSp
     $P.Det = $det; $P.DetSp = $detSp
 
-    # Datos que muestran los mosaicos (lo mismo que leía el panel anterior)
+    # Datos que muestran los mosaicos. Desde la segunda vez se abre con los de la vez anterior y se
+    # actualizan apenas el panel está a la vista (leer pantallas, energía, audio y brillo tarda ~0,1 s).
     $mem = $null; try { $mem = [Nativo.Recursos]::Memoria() } catch { }
-    $P.Pant = $null; try { $P.Pant = @(Leer-Pantallas)[0] } catch { }
-    $P.Planes = @(); $P.EnModos = $false; try { $oe = Opciones-Energia; $P.Planes = @($oe.Lista); $P.EnModos = [bool]$oe.Modo } catch { }
-    $P.Salidas = @(); try { $P.Salidas = @(Leer-SalidasAudio) } catch { }
-    $P.Entradas = @(); try { $P.Entradas = @(Leer-EntradasAudio) } catch { }
-    $P.Brillo = $null
-    try {
-        # La consulta de la pantalla interna tarda en las PC de escritorio (no la tienen): se recuerda que no está
-        $int = $null
-        if (-not $Script:SinBrilloInterno) {
-            $int = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness -ErrorAction SilentlyContinue | Select-Object -First 1
-            if (-not $int) { $Script:SinBrilloInterno = $true }
-        }
-        $ext = $(if ($int) { @() } else { @([Nativo.Brillo]::Detectar() | Where-Object { ($_ -split '\|')[3] -ne '-1' }) })
-        if ($int) { $P.Brillo = @{ Int = $true; Cur = [int]$int.CurrentBrightness; Max = 100 } }
-        elseif ($ext.Count -gt 0) { $P.Brillo = @{ Int = $false; Cur = [int](($ext[0] -split '\|')[2]); Max = [math]::Max(1, [int](($ext[0] -split '\|')[3])) } }
-    } catch { }
+    $dp = $Script:DatosPanel
+    $P.Refrescar = [bool]$dp
+    if (-not $dp) { $dp = Leer-DatosPanel; $Script:DatosPanel = $dp }
+    $P.Pant = $dp.Pant; $P.Planes = $dp.Planes; $P.EnModos = $dp.EnModos
+    $P.Salidas = $dp.Salidas; $P.Entradas = $dp.Entradas; $P.Brillo = $dp.Brillo
     $hay = [bool]$Script:Sesion
     $prog = ($Script:ApagadoHora -and $Script:ApagadoHora -gt (Get-Date))
     $salAct = @($P.Salidas | Where-Object { $_.Activa })[0]
@@ -16968,7 +17330,6 @@ function Abrir-PanelBandeja {
             }
         }
     }
-    if (-not $P.Pant -or @($P.Pant.Lista).Count -lt 2) { Mosaico-NoDisponible $T.Hz 'Tu pantalla tiene una sola frecuencia.' }
     $T.Plan = Mosaico-Panel 0xE945 'Energía' $(if ($plAct) { $plAct.Nom } else { '' }) $false $(if ($P.EnModos) { 'Modo de energía de Windows (tu equipo usa espera moderna: se cambia el modo, no el plan)' } else { 'Plan de energía de Windows' }) {
         param($s)
         $pr = $Script:PanelR
@@ -17000,7 +17361,6 @@ function Abrir-PanelBandeja {
             }
         }
     }
-    if (@($P.Planes).Count -lt 2) { Mosaico-NoDisponible $T.Plan 'Hay un solo plan de energía.' }
     $T.Bri = Mosaico-Panel 0xE706 'Brillo' $(if ($P.Brillo) { '{0} %' -f [int][math]::Round($P.Brillo.Cur * 100 / $P.Brillo.Max) } else { '' }) $false 'Brillo de la pantalla (notebook o monitor compatible con DDC/CI)' {
         param($s)
         Alternar-DetallePanel $s {
@@ -17027,7 +17387,6 @@ function Abrir-PanelBandeja {
             [void]$Script:PanelR.DetSp.Children.Add($sl)
         }
     }
-    if (-not $P.Brillo) { Mosaico-NoDisponible $T.Bri 'Tu monitor no permite cambiar el brillo desde Windows (en los externos hace falta DDC/CI).' }
     $T.Son = Mosaico-Panel 0xE7F5 'Sonido' $(if ($salAct) { $salAct.Nom } else { '' }) $false 'Por dónde suena la PC (parlantes, auriculares, monitor)' {
         param($s)
         $l = @(Leer-SalidasAudio)
@@ -17050,7 +17409,6 @@ function Abrir-PanelBandeja {
             }
         }
     }
-    if (@($P.Salidas).Count -eq 0) { Mosaico-NoDisponible $T.Son 'No hay salidas de audio conectadas.' }
     $T.Mic = Mosaico-Panel 0xE720 'Micrófono' $(if ($entAct) { $entAct.Nom } else { '' }) $false 'Qué micrófono usa la PC' {
         param($s)
         $l = @(Leer-EntradasAudio)
@@ -17072,7 +17430,7 @@ function Abrir-PanelBandeja {
             }
         }
     }
-    if (@($P.Entradas).Count -eq 0) { Mosaico-NoDisponible $T.Mic 'No hay micrófonos conectados.' }
+    foreach ($k in 'Hz', 'Plan', 'Bri', 'Son', 'Mic') { $mot = Motivo-NoDisponible $k $P; if ($mot) { Mosaico-NoDisponible $T[$k] $mot } }
     $T.Vol = Mosaico-Panel 0xE767 'Volumen por app' '' $false 'Subí o bajá el volumen de cada programa por separado (por ejemplo, Discord más bajo que el juego)' {
         param($s)
         Alternar-DetallePanel $s {
@@ -17202,7 +17560,19 @@ function Abrir-PanelBandeja {
     $cab.Cursor = [System.Windows.Input.Cursors]::SizeAll
     $cab.Add_MouseLeftButtonDown({ param($s, $e) if (-not (En-Boton $e.OriginalSource)) { try { $Script:PanelR.Movido = $true; $Script:PanelR.W.DragMove() } catch { } } })
     $w.MaxHeight = [System.Windows.SystemParameters]::WorkArea.Height - 24
-    $w.Content = $raiz
+    # Capa de arriba (sin clics) para dibujar el mosaico que se arrastra y el marco del mosaico con el que se intercambia
+    $capa = [System.Windows.Controls.Grid]::new()
+    [void]$capa.Children.Add($raiz)
+    $lienzo = [System.Windows.Controls.Canvas]::new()
+    $lienzo.IsHitTestVisible = $false
+    [void]$capa.Children.Add($lienzo)
+    $P.Capa = $capa; $P.Lienzo = $lienzo
+    $capa.Add_PreviewMouseLeftButtonDown({ param($s, $e) try { Arrastre-Bajar $e } catch { } })
+    $capa.Add_PreviewMouseMove({ param($s, $e) try { Arrastre-Mover $e } catch { } })
+    $capa.Add_PreviewMouseLeftButtonUp({ param($s, $e) try { Arrastre-Soltar $e } catch { } })
+    $capa.Add_LostMouseCapture({ param($s, $e) try { if ([object]::ReferenceEquals($e.OriginalSource, $s) -and $Script:PanelR -and $Script:PanelR.Arr -and $Script:PanelR.Arr.Activo -and -not $Script:PanelR.Arr.Soltando) { Arrastre-Terminar -Cancelar } } catch { } })
+    $w.Add_PreviewKeyDown({ param($s, $e) if ($e.Key -eq [System.Windows.Input.Key]::Escape -and $Script:PanelR -and $Script:PanelR.Arr -and $Script:PanelR.Arr.Activo) { Arrastre-Terminar -Cancelar; $e.Handled = $true } })
+    $w.Content = $capa
     $w.Add_SizeChanged({
         param($s, $e)
         $pr = $Script:PanelR
@@ -17246,12 +17616,74 @@ function Abrir-PanelBandeja {
         $Script:FlyoutBandeja = $null; $Script:PanelR = $null; $Script:PanelCerradoEn = Get-Date
         if (-not $Script:Ventana.IsVisible) { Programar-Compactar }
     })
+    if ($Precalentar) {
+        # Se mide el contenido (WPF prepara plantillas, letras e íconos) y se cierra sin haberse mostrado nunca:
+        # al cerrarla, la ventana suelta lo que engancha al crearse y queda para el recolector.
+        try { $capa.Measure([System.Windows.Size]::new($w.Width, [double]::PositiveInfinity)) } catch { }
+        try { $w.Close() } catch { }
+        return
+    }
     # Doble clic en el ícono: el primer clic empezó a armar el panel, pero lo que se pidió es la ventana.
     if ($Script:DobleClicBandeja -and ((Get-Date) - $Script:DobleClicBandeja).TotalMilliseconds -lt 1500) { try { $w.Close() } catch { }; return }
     $Script:FlyoutBandeja = $w
     $w.Show()
     [void]$w.Activate()
     [void]$tb.Focus()
+    if ($P.Refrescar) { [void]$w.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [Action]{ try { Refrescar-DatosPanel } catch { } }) }
+}
+
+# Lo que leen los mosaicos de pantalla, energía, sonido, micrófono y brillo.
+function Leer-DatosPanel {
+    $d = @{ Pant = $null; Planes = @(); EnModos = $false; Salidas = @(); Entradas = @(); Brillo = $null }
+    try { $d.Pant = @(Leer-Pantallas)[0] } catch { }
+    try { $oe = Opciones-Energia; $d.Planes = @($oe.Lista); $d.EnModos = [bool]$oe.Modo } catch { }
+    try { $d.Salidas = @(Leer-SalidasAudio) } catch { }
+    try { $d.Entradas = @(Leer-EntradasAudio) } catch { }
+    try {
+        # La consulta de la pantalla interna tarda en las PC de escritorio (no la tienen): se recuerda que no está
+        $int = $null
+        if (-not $Script:SinBrilloInterno) {
+            $int = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $int) { $Script:SinBrilloInterno = $true }
+        }
+        $ext = $(if ($int) { @() } else { @([Nativo.Brillo]::Detectar() | Where-Object { ($_ -split '\|')[3] -ne '-1' }) })
+        if ($int) { $d.Brillo = @{ Int = $true; Cur = [int]$int.CurrentBrightness; Max = 100 } }
+        elseif ($ext.Count -gt 0) { $d.Brillo = @{ Int = $false; Cur = [int](($ext[0] -split '\|')[2]); Max = [math]::Max(1, [int](($ext[0] -split '\|')[3])) } }
+    } catch { }
+    return $d
+}
+
+# Panel abierto con los datos de la vez anterior: se leen de nuevo y se corrigen los mosaicos que cambiaron.
+function Refrescar-DatosPanel {
+    $d = Leer-DatosPanel
+    $Script:DatosPanel = $d
+    $pr = $Script:PanelR
+    if (-not $pr -or -not $pr.T) { return }
+    $antes = @{
+        Hz = $(if ($pr.Pant) { '{0} Hz' -f $pr.Pant.Hz } else { '' })
+        Plan = [string](@($pr.Planes | Where-Object { $_.Activo })[0]).Nom
+        Bri = $(if ($pr.Brillo) { '{0} %' -f [int][math]::Round($pr.Brillo.Cur * 100 / $pr.Brillo.Max) } else { '' })
+        Son = [string](@($pr.Salidas | Where-Object { $_.Activa })[0]).Nom
+        Mic = [string](@($pr.Entradas | Where-Object { $_.Activa })[0]).Nom
+    }
+    $pr.Pant = $d.Pant; $pr.Planes = $d.Planes; $pr.EnModos = $d.EnModos
+    $pr.Salidas = $d.Salidas; $pr.Entradas = $d.Entradas; $pr.Brillo = $d.Brillo
+    $ahora = @{
+        Hz = $(if ($d.Pant) { '{0} Hz' -f $d.Pant.Hz } else { '' })
+        Plan = [string](@($d.Planes | Where-Object { $_.Activo })[0]).Nom
+        Bri = $(if ($d.Brillo) { '{0} %' -f [int][math]::Round($d.Brillo.Cur * 100 / $d.Brillo.Max) } else { '' })
+        Son = [string](@($d.Salidas | Where-Object { $_.Activa })[0]).Nom
+        Mic = [string](@($d.Entradas | Where-Object { $_.Activa })[0]).Nom
+    }
+    foreach ($k in @($ahora.Keys)) { if ($ahora[$k] -ne $antes[$k] -and $pr.T[$k]) { Poner-SubMosaico $pr.T[$k] $ahora[$k] } }
+    # Si cambió lo que hay conectado (por ejemplo, un micrófono nuevo), el mosaico se habilita o se deshabilita
+    foreach ($k in 'Hz', 'Plan', 'Bri', 'Son', 'Mic') {
+        $b = $pr.T[$k]
+        if (-not $b) { continue }
+        $mot = Motivo-NoDisponible $k $d
+        if ($mot) { Mosaico-NoDisponible $b $mot }
+        elseif (-not $b.IsEnabled) { $b.IsEnabled = $true; $b.ToolTip = $b.Tag.Tip; if ($ahora[$k]) { Poner-SubMosaico $b $ahora[$k] } }
+    }
 }
 
 # Orden y nombres completos de los mosaicos del panel rápido (para elegir cuáles mostrar)
@@ -17447,16 +17879,27 @@ function Armar-ListaEditPanel {
             try { [void][System.Windows.DragDrop]::DoDragDrop($s, [System.Windows.DataObject]::new('ChauriMosaico', [string]$s.Tag), [System.Windows.DragDropEffects]::Move) } catch { }
             $s.Opacity = 1
         })
+        # Mientras arrastrás, una rayita del color del tema arriba o abajo de la fila muestra dónde va a quedar
+        $row.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, 'BrAcento')
+        $row.BorderThickness = [System.Windows.Thickness]::new(0, 2, 0, 2)
+        $row.Margin = [System.Windows.Thickness]::new(0, -1, 0, -1)
+        $row.BorderBrush = [System.Windows.Media.Brushes]::Transparent
         $row.Add_DragOver({
             param($s, $e)
+            $ok = $e.Data.GetDataPresent('ChauriMosaico') -and [string]$e.Data.GetData('ChauriMosaico') -ne [string]$s.Tag
             $e.Effects = $(if ($e.Data.GetDataPresent('ChauriMosaico')) { [System.Windows.DragDropEffects]::Move } else { [System.Windows.DragDropEffects]::None })
+            if ($ok) {
+                $abajo = ($e.GetPosition($s).Y -gt $s.ActualHeight / 2)
+                $s.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, 'BrAcento')
+                $s.BorderThickness = $(if ($abajo) { [System.Windows.Thickness]::new(0, 0, 0, 2) } else { [System.Windows.Thickness]::new(0, 2, 0, 0) })
+                $s.Padding = $(if ($abajo) { [System.Windows.Thickness]::new(2, 3, 0, 1) } else { [System.Windows.Thickness]::new(2, 1, 0, 3) })
+            }
             $e.Handled = $true
         })
-        $row.Add_DragEnter({ param($s, $e) if ($e.Data.GetDataPresent('ChauriMosaico') -and [string]$e.Data.GetData('ChauriMosaico') -ne [string]$s.Tag) { $s.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, 'BrSel') } })
-        $row.Add_DragLeave({ param($s, $e) $s.Background = [System.Windows.Media.Brushes]::Transparent })
+        $row.Add_DragLeave({ param($s, $e) $s.BorderBrush = [System.Windows.Media.Brushes]::Transparent; $s.BorderThickness = [System.Windows.Thickness]::new(0, 2, 0, 2); $s.Padding = [System.Windows.Thickness]::new(2, 1, 0, 1) })
         $row.Add_Drop({
             param($s, $e)
-            $s.Background = [System.Windows.Media.Brushes]::Transparent
+            $s.BorderBrush = [System.Windows.Media.Brushes]::Transparent
             if (-not $e.Data.GetDataPresent('ChauriMosaico')) { return }
             # Soltado en la mitad de abajo de la fila: queda después; en la de arriba, antes
             Mover-Mosaico ([string]$e.Data.GetData('ChauriMosaico')) ([string]$s.Tag) ($e.GetPosition($s).Y -gt $s.ActualHeight / 2)
@@ -17465,7 +17908,7 @@ function Armar-ListaEditPanel {
         [void]$l.Children.Add($row)
     }
 }
-# Cambia de lugar un mosaico: lo pone antes (o después) de otro. Lo usan el panel y la lista del engranaje.
+# Cambia de lugar un mosaico: lo pone antes (o después) de otro. Lo usa la lista del engranaje.
 function Mover-Mosaico {
     param([string]$De, [string]$A, [bool]$Despues)
     if (-not $De -or -not $A -or $De -eq $A) { return }
@@ -17481,6 +17924,25 @@ function Mover-Mosaico {
     if (-not $pr) { return }
     if ($pr.Edit.Visibility -eq [System.Windows.Visibility]::Visible) { $pr.OrdenEdit = [System.Collections.ArrayList]@($l); Armar-ListaEditPanel }
     else { Armar-FilasPanel }
+}
+# Intercambia de lugar dos mosaicos (el que arrastrás y el que está donde lo soltás). Los demás, visibles u ocultos,
+# quedan exactamente donde estaban: se cambian solo esas dos posiciones del orden completo.
+function Intercambiar-Mosaicos {
+    param([string]$De, [string]$A)
+    if (-not $De -or -not $A -or $De -eq $A) { return }
+    $l = [System.Collections.ArrayList]@(Orden-Mosaicos)
+    $i = $l.IndexOf($De); $j = $l.IndexOf($A)
+    if ($i -lt 0 -or $j -lt 0) { return }
+    $l[$i] = $A; $l[$j] = $De
+    $ord = (@($l) -join ',')
+    $Script:PanelOrden = $(if ($ord -eq ($Script:OrdenMosaicos -join ',')) { '' } else { $ord })
+    if ($Script:PanelR) { Armar-FilasPanel }
+    # Primero se ve el cambio y enseguida se guarda (guardar la configuración puede tardar medio segundo, por ejemplo
+    # con el modo juego fijo activo). Varios intercambios seguidos se guardan una sola vez; al salir se guarda igual.
+    if (-not $Script:GuardarOrdenPendiente) {
+        $Script:GuardarOrdenPendiente = $true
+        [void][System.Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [Action]{ $Script:GuardarOrdenPendiente = $false; try { Guardar-Config } catch { } })
+    }
 }
 function Guardar-ElegidosPanel {
     $pr = $Script:PanelR
@@ -17502,9 +17964,9 @@ function Terminar-EditarPanel {
 function Mosaico-Panel {
     param([int]$Glifo, [string]$Texto, [string]$Sub, [bool]$Activo, [string]$Tip, [scriptblock]$Accion)
     $b = [System.Windows.Controls.Button]::new()
-    $b.Style = Estilo-BotonMini
+    $b.Style = Estilo-BotonMini -Principal:$Activo
     $b.Margin = [System.Windows.Thickness]::new(3)
-    $b.Padding = [System.Windows.Thickness]::new(4, 8, 4, 6)
+    $b.Padding = [System.Windows.Thickness]::new(4, 6, 4, 4)
     $b.Height = 74
     $b.HorizontalContentAlignment = [System.Windows.HorizontalAlignment]::Stretch
     $st = [System.Windows.Controls.StackPanel]::new()
@@ -17517,22 +17979,23 @@ function Mosaico-Panel {
     $g.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Center
     $tx = [System.Windows.Controls.TextBlock]::new()
     $tx.Text = $Texto
-    $tx.FontSize = 11.5
+    $tx.FontSize = 12
+    $tx.FontWeight = [System.Windows.FontWeights]::SemiBold
     $tx.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
     $tx.TextAlignment = [System.Windows.TextAlignment]::Center
-    $tx.Margin = [System.Windows.Thickness]::new(0, 5, 0, 0)
+    $tx.Margin = [System.Windows.Thickness]::new(0, 4, 0, 0)
+    # El dato de abajo, con el color pleno del mosaico (con transparencia no llegaba al contraste AA) y sin negrita
     $sb = [System.Windows.Controls.TextBlock]::new()
     $sb.Text = $Sub
-    $sb.FontSize = 10.5
-    $sb.Opacity = 0.75
+    $sb.FontSize = 12
     $sb.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
     $sb.TextAlignment = [System.Windows.TextAlignment]::Center
-    $sb.Margin = [System.Windows.Thickness]::new(0, 1, 0, 0)
+    $sb.Margin = [System.Windows.Thickness]::new(0, 0, 0, 0)
     if (-not $Sub) { $sb.Visibility = [System.Windows.Visibility]::Collapsed }
     [void]$st.Children.Add($g); [void]$st.Children.Add($tx); [void]$st.Children.Add($sb)
     $b.Content = $st
     if ($Tip) { $b.ToolTip = $Tip }
-    $b.Tag = @{ Accion = $Accion; Sub = $sb; Nombre = $Texto }
+    $b.Tag = @{ Accion = $Accion; Sub = $sb; Nombre = $Texto; Tip = $Tip }
     Pintar-Mosaico $b $Activo
     $b.Add_Click({
         param($s, $e)
@@ -17540,50 +18003,146 @@ function Mosaico-Panel {
         if ($Script:ArrastreHecho) { $Script:ArrastreHecho = $false; return }
         try { & $s.Tag.Accion $s } catch { }
     })
-    # Agarrar y soltar para ordenar: se arrastra el mosaico sobre otro y queda en ese lugar
-    $b.AllowDrop = $true
-    $b.Add_PreviewMouseLeftButtonDown({ param($s, $e) $Script:ArrastreIni = @{ B = $s; P = $e.GetPosition($s) } })
-    $b.Add_PreviewMouseMove({
-        param($s, $e)
-        $a = $Script:ArrastreIni
-        if (-not $a -or $a.B -ne $s -or $e.LeftButton -ne [System.Windows.Input.MouseButtonState]::Pressed) { return }
-        $p = $e.GetPosition($s)
-        if ([math]::Abs($p.X - $a.P.X) -lt 8 -and [math]::Abs($p.Y - $a.P.Y) -lt 8) { return }
-        $Script:ArrastreIni = $null
-        $clave = [string]$s.Tag.Clave
-        if (-not $clave) { return }
-        $Script:ArrastreHecho = $true
-        $s.Opacity = 0.45
-        try { [void][System.Windows.DragDrop]::DoDragDrop($s, [System.Windows.DataObject]::new('ChauriMosaico', $clave), [System.Windows.DragDropEffects]::Move) } catch { }
-        $s.Opacity = 1
-        try { $s.ReleaseMouseCapture() } catch { }
-        # El clic que termina el arrastre llega (o no) enseguida: después de un momento se vuelve a aceptar clics
-        Con-Retardo 'arrastre-fin' { $Script:ArrastreHecho = $false } 250
-    })
-    $b.Add_DragOver({
-        param($s, $e)
-        $e.Effects = $(if ($e.Data.GetDataPresent('ChauriMosaico')) { [System.Windows.DragDropEffects]::Move } else { [System.Windows.DragDropEffects]::None })
-        $e.Handled = $true
-    })
-    # El mosaico sobre el que vas a soltar se achica un poco, para que se vea dónde va a quedar
-    $b.RenderTransformOrigin = [System.Windows.Point]::new(0.5, 0.5)
-    $b.Add_DragEnter({ param($s, $e) if ($e.Data.GetDataPresent('ChauriMosaico') -and [string]$e.Data.GetData('ChauriMosaico') -ne [string]$s.Tag.Clave) { $s.RenderTransform = [System.Windows.Media.ScaleTransform]::new(0.88, 0.88) } })
-    $b.Add_DragLeave({ param($s, $e) $s.RenderTransform = [System.Windows.Media.Transform]::Identity })
-    $b.Add_Drop({
-        param($s, $e)
-        $s.RenderTransform = [System.Windows.Media.Transform]::Identity
-        if (-not $e.Data.GetDataPresent('ChauriMosaico')) { return }
-        $de = [string]$e.Data.GetData('ChauriMosaico')
-        $a = [string]$s.Tag.Clave
-        # Soltado en la mitad derecha del mosaico: queda después; en la izquierda, antes
-        $despues = ($e.GetPosition($s).X -gt $s.ActualWidth / 2)
-        Mover-Mosaico $de $a $despues
-        $e.Handled = $true
-    })
     return $b
 }
+# ---- Ordenar los mosaicos del panel arrastrándolos ----
+# Al agarrar un mosaico, una copia sigue al mouse y el original queda marcado. Soltándolo sobre otro, los dos
+# intercambian su lugar y el resto queda exactamente donde estaba; mientras tanto, un marco del color del tema muestra
+# con cuál. Soltarlo sobre sí mismo o fuera de los mosaicos no cambia nada. Esc cancela.
+function Mosaicos-Visibles {
+    $pr = $Script:PanelR
+    $r = [System.Collections.ArrayList]::new()
+    foreach ($ug in @($pr.Filas.Children)) {
+        if (-not ($ug -is [System.Windows.Controls.Primitives.UniformGrid])) { continue }
+        foreach ($b in @($ug.Children)) {
+            if (-not $b.Tag -or -not $b.Tag.Clave -or $b.ActualWidth -le 0) { continue }
+            $rc = $b.TransformToAncestor($pr.Capa).TransformBounds([System.Windows.Rect]::new(0, 0, $b.ActualWidth, $b.ActualHeight))
+            [void]$r.Add(@{ B = $b; Clave = [string]$b.Tag.Clave; R = $rc })
+        }
+    }
+    return $r
+}
+function Arrastre-Bajar {
+    param($e)
+    $pr = $Script:PanelR
+    if (-not $pr -or -not $pr.Capa -or $pr.Filas.Visibility -ne [System.Windows.Visibility]::Visible) { return }
+    $p = $e.GetPosition($pr.Capa)
+    $pr.Arr = $null
+    foreach ($m in @(Mosaicos-Visibles)) {
+        if ($m.R.Contains($p)) { $pr.Arr = @{ Activo = $false; B = $m.B; Clave = $m.Clave; Ini = $p; Off = [System.Windows.Point]::new($p.X - $m.R.X, $p.Y - $m.R.Y) }; break }
+    }
+}
+function Arrastre-Mover {
+    param($e)
+    $pr = $Script:PanelR
+    if (-not $pr -or -not $pr.Arr) { return }
+    $a = $pr.Arr
+    if ($e.LeftButton -ne [System.Windows.Input.MouseButtonState]::Pressed) { if ($a.Activo) { Arrastre-Terminar -Cancelar } else { $pr.Arr = $null }; return }
+    $p = $e.GetPosition($pr.Capa)
+    if (-not $a.Activo) {
+        if ([math]::Abs($p.X - $a.Ini.X) -lt 7 -and [math]::Abs($p.Y - $a.Ini.Y) -lt 7) { return }
+        Arrastre-Empezar
+    }
+    if (-not $a.Activo) { return }
+    $e.Handled = $true
+    [System.Windows.Controls.Canvas]::SetLeft($a.Copia, $p.X - $a.Off.X)
+    [System.Windows.Controls.Canvas]::SetTop($a.Copia, $p.Y - $a.Off.Y)
+    Arrastre-Destino $p
+}
+# Con cuál mosaico se intercambiaría si soltás en este punto: el que está debajo (contando su margen, así el marco no
+# parpadea al pasar de uno a otro). Sobre sí mismo, en un hueco o fuera del panel no hay destino y el marco se esconde.
+function Arrastre-Destino {
+    param([System.Windows.Point]$P)
+    $a = $Script:PanelR.Arr
+    $dest = $null
+    foreach ($m in $a.Lista) {
+        if ([System.Windows.Rect]::new($m.R.X - 3, $m.R.Y - 3, $m.R.Width + 6, $m.R.Height + 6).Contains($P)) { $dest = $m; break }
+    }
+    $a.Destino = $null
+    if (-not $dest -or $dest.Clave -eq $a.Clave) { $a.Marco.Visibility = [System.Windows.Visibility]::Collapsed; return }
+    $a.Destino = @{ Clave = $dest.Clave }
+    [System.Windows.Controls.Canvas]::SetLeft($a.Marco, $dest.R.X - 2)
+    [System.Windows.Controls.Canvas]::SetTop($a.Marco, $dest.R.Y - 2)
+    $a.Marco.Width = $dest.R.Width + 4
+    $a.Marco.Height = $dest.R.Height + 4
+    $a.Marco.Visibility = [System.Windows.Visibility]::Visible
+}
+function Arrastre-Empezar {
+    $pr = $Script:PanelR
+    $a = $pr.Arr
+    $b = $a.B
+    $a.Lista = @(Mosaicos-Visibles)
+    # Copia del mosaico (una foto, así el original puede quedar marcado como "de acá sale")
+    $esc = 1.0
+    try { $esc = [System.Windows.PresentationSource]::FromVisual($b).CompositionTarget.TransformToDevice.M11 } catch { }
+    $an = [math]::Max(1, [int][math]::Ceiling($b.ActualWidth * $esc)); $al = [math]::Max(1, [int][math]::Ceiling($b.ActualHeight * $esc))
+    $rtb = [System.Windows.Media.Imaging.RenderTargetBitmap]::new($an, $al, 96 * $esc, 96 * $esc, [System.Windows.Media.PixelFormats]::Pbgra32)
+    # Con un pincel del mosaico (así la foto no sale corrida por el margen)
+    $dv = [System.Windows.Media.DrawingVisual]::new()
+    $dc = $dv.RenderOpen()
+    $dc.DrawRectangle([System.Windows.Media.VisualBrush]::new($b), $null, [System.Windows.Rect]::new(0, 0, $b.ActualWidth, $b.ActualHeight))
+    $dc.Close()
+    $rtb.Render($dv)
+    $img = [System.Windows.Controls.Image]::new()
+    $img.Source = $rtb; $img.Width = $b.ActualWidth; $img.Height = $b.ActualHeight
+    # Fondo del panel debajo de la foto: los mosaicos son semitransparentes y si no se vería lo de abajo
+    $copia = [System.Windows.Controls.Border]::new()
+    $copia.CornerRadius = [System.Windows.CornerRadius]::new(8)
+    $copia.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, 'BrPanel')
+    $copia.Child = $img
+    $copia.Opacity = 0.93
+    $copia.RenderTransformOrigin = [System.Windows.Point]::new(0.5, 0.5)
+    $copia.RenderTransform = [System.Windows.Media.ScaleTransform]::new(1.05, 1.05)
+    $sombra = [System.Windows.Media.Effects.DropShadowEffect]::new()
+    $sombra.BlurRadius = 14; $sombra.ShadowDepth = 3; $sombra.Opacity = 0.45
+    $copia.Effect = $sombra
+    # Marco del color del tema (con un tinte suave) sobre el mosaico con el que se va a intercambiar
+    $marco = [System.Windows.Controls.Border]::new()
+    $marco.CornerRadius = [System.Windows.CornerRadius]::new(8)
+    $marco.BorderThickness = [System.Windows.Thickness]::new(2)
+    $marco.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, 'BrAcento')
+    $tinte = [System.Windows.Controls.Border]::new()
+    $tinte.CornerRadius = [System.Windows.CornerRadius]::new(6)
+    $tinte.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, 'BrAcento')
+    $tinte.Opacity = 0.18
+    $marco.Child = $tinte
+    $marco.Visibility = [System.Windows.Visibility]::Collapsed
+    [void]$pr.Lienzo.Children.Add($marco)
+    [void]$pr.Lienzo.Children.Add($copia)
+    $a.Copia = $copia; $a.Marco = $marco
+    $b.Opacity = 0.3
+    $a.Activo = $true
+    $Script:ArrastreHecho = $true
+    # La capa se queda con el mouse: el botón ya no recibe el clic y el arrastre sigue aunque salgas del mosaico
+    [void]$pr.Capa.CaptureMouse()
+    $pr.Capa.Cursor = [System.Windows.Input.Cursors]::SizeAll
+}
+function Arrastre-Soltar {
+    param($e)
+    $pr = $Script:PanelR
+    if (-not $pr -or -not $pr.Arr) { return }
+    if (-not $pr.Arr.Activo) { $pr.Arr = $null; return }
+    $e.Handled = $true
+    Arrastre-Terminar
+}
+function Arrastre-Terminar {
+    param([switch]$Cancelar)
+    $pr = $Script:PanelR
+    if (-not $pr -or -not $pr.Arr) { return }
+    $a = $pr.Arr
+    $a.Soltando = $true
+    $pr.Arr = $null
+    try { $pr.Lienzo.Children.Clear() } catch { }
+    try { $a.B.Opacity = 1 } catch { }
+    try { $pr.Capa.Cursor = $null; $pr.Capa.ReleaseMouseCapture() } catch { }
+    Con-Retardo 'arrastre-fin' { $Script:ArrastreHecho = $false } 250
+    if (-not $Cancelar -and $a.Destino) { Intercambiar-Mosaicos $a.Clave $a.Destino.Clave }
+}
+
 function Pintar-Mosaico {
     param($B, [bool]$Activo)
+    $est = Estilo-BotonMini -Principal:$Activo
+    if (-not [object]::ReferenceEquals($B.Style, $est)) { $B.Style = $est }
     if ($Activo) {
         $B.SetResourceReference([System.Windows.Controls.Control]::BackgroundProperty, 'BrBoton')
         $B.SetResourceReference([System.Windows.Controls.Control]::ForegroundProperty, 'BrTextoBoton')
@@ -17600,6 +18159,18 @@ function Poner-SubMosaico {
         $sb.Visibility = $(if ($Texto) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed })
         if ($Texto) { $B.ToolTip = ('{0}: {1}' -f $B.Tag.Nombre, $Texto) }
     } catch { }
+}
+# Por qué un mosaico no se puede usar con estos datos ('' = se puede usar). Lo usa el panel al abrirse y al actualizarse.
+function Motivo-NoDisponible {
+    param([string]$Clave, $D)
+    switch ($Clave) {
+        'Hz' { if (-not $D.Pant -or @($D.Pant.Lista).Count -lt 2) { return 'Tu pantalla tiene una sola frecuencia.' } }
+        'Plan' { if (@($D.Planes).Count -lt 2) { return 'Hay un solo plan de energía.' } }
+        'Bri' { if (-not $D.Brillo) { return 'Tu monitor no permite cambiar el brillo desde Windows (en los externos hace falta DDC/CI).' } }
+        'Son' { if (@($D.Salidas).Count -eq 0) { return 'No hay salidas de audio conectadas.' } }
+        'Mic' { if (@($D.Entradas).Count -eq 0) { return 'No hay micrófonos conectados.' } }
+    }
+    return ''
 }
 function Mosaico-NoDisponible {
     param($B, [string]$Motivo)
@@ -17765,10 +18336,9 @@ function Mostrar-Globo {
         if ($Script:GloboTocado -and $AlClic) { & $AlClic }
     } catch { }
 }
+#endregion
 
-# =====================================================================
-#  ESTABILIDAD Y LATENCIA: energía de USB y de la placa de red
-# =====================================================================
+#region ESTABILIDAD Y LATENCIA: energía de USB y de la placa de red
 function Valores-UsbEnergia {
     param([switch]$SoloConectados)
     $res = [System.Collections.ArrayList]::new()
@@ -17883,10 +18453,9 @@ function Ajustar-RedAvanzado {
     }
     if (-not $Script:Simulacion) { Registrar ('{0}: se aplica al reiniciar la PC.' -f $Ac.Desc) 'INFO' }
 }
+#endregion
 
-# =====================================================================
-#  AJUSTES DEL DRIVER DE VIDEO (clave de clase de los adaptadores de pantalla)
-# =====================================================================
+#region AJUSTES DEL DRIVER DE VIDEO (clave de clase de los adaptadores de pantalla)
 function Valores-GpuReg {
     param([string]$Nombre, [int]$Valor)
     $res = [System.Collections.ArrayList]::new()
@@ -18032,7 +18601,7 @@ function Nueva-FilaDes {
             [void]$sp.Children.Add($tb)
             $td = [System.Windows.Controls.TextBlock]::new()
             $td.Text = $Detalle
-            $td.FontSize = 11.5
+            $td.FontSize = 12
             $td.Opacity = 0.75
             $td.TextWrapping = [System.Windows.TextWrapping]::Wrap
             $td.TextAlignment = [System.Windows.TextAlignment]::Center
@@ -18046,10 +18615,9 @@ function Nueva-FilaDes {
     }
     return $g
 }
+#endregion
 
-# =====================================================================
-#  MONITOR DE RECURSOS Y FUNCIONES DE RAMMAP
-# =====================================================================
+#region MONITOR DE RECURSOS Y FUNCIONES DE RAMMAP
 $Script:RecTimer = $null
 $Script:RecPs = $null
 $Script:RecDatos = $null
@@ -18364,6 +18932,7 @@ function Crear-AccesoMemoria {
         $a.WindowStyle = 7
         if ($ico) { $a.IconLocation = ($ico + ',0') }
         $a.Save()
+        try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($sh) } catch { }
         $Script:AccesoMemoria = $true
         Guardar-Config
         Actualizar-BotonMemoria
@@ -18412,6 +18981,7 @@ function Revisar-AccesoMemoria {
             $sh = New-Object -ComObject WScript.Shell
             $a = $sh.CreateShortcut($lnk)
             if ([string]$a.IconLocation -notmatch 'liberar-memoria-4') { $a.IconLocation = ((Crear-IconoMemoria) + ',0'); $a.Save() }
+            try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($sh) } catch { }
         }
     } catch { }
 }
@@ -18540,10 +19110,9 @@ function Tick-MemAuto {
         else { Registrar ('Limpieza automática: memoria en espera vaciada (había {0} libres).' -f (Texto-Bytes $m[2])) 'INFO' }
     }
 }
+#endregion
 
-# =====================================================================
-#  BATERÍA BLUETOOTH, MODO PARTIDA Y BRILLO DE MONITORES
-# =====================================================================
+#region BATERÍA BLUETOOTH, MODO PARTIDA Y BRILLO DE MONITORES
 $Script:BatAviso = $false
 $Script:BatLimite = 20
 $Script:BatTimer = $null
@@ -18978,6 +19547,8 @@ function Recuperar-Sesion {
     $Script:NoInstantanea = $true   # lo que se leyó al abrir era el estado de la partida, no el de siempre
     # El plan de energía que se leyó en paralelo al abrir era el de la partida: se descarta para volver a leerlo.
     try { if ($Script:Previos -and $Script:Previos.ContainsKey('Energia')) { [void](Leer-Previo 'Energia' -EsperaMs 1) } } catch { }
+    # Lo mismo con los chequeos de estado que se largaron al abrir: se vuelven a hacer al revisar.
+    try { Descartar-YaParalelo } catch { }
     [void](Terminar-Sesion -Estado $s -SinReabrir)
     return $true
 }
@@ -19342,10 +19913,9 @@ function Agregar-FilaBrillo {
     }
     [void]$Script:Ctl.PanelBrillo.Children.Add($fila)
 }
+#endregion
 
-# =====================================================================
-#  PACKS DE PROGRAMAS, ACCESOS RÁPIDOS Y GUÍAS
-# =====================================================================
+#region PACKS DE PROGRAMAS, ACCESOS RÁPIDOS Y GUÍAS
 $Script:Packs = @{
     basico     = @('7zip.7zip', 'VideoLAN.VLC', 'Notepad++.Notepad++', 'Microsoft.PowerToys', 'Microsoft.VCRedist.2015+.x64', 'Microsoft.VCRedist.2015+.x86', 'Microsoft.DotNet.DesktopRuntime.8', 'Microsoft.DirectX', 'SumatraPDF.SumatraPDF')
     gaming     = @('7zip.7zip', 'VideoLAN.VLC', 'Microsoft.VCRedist.2015+.x64', 'Microsoft.VCRedist.2015+.x86', 'Microsoft.DotNet.DesktopRuntime.8', 'Microsoft.DirectX', 'Valve.Steam', 'EpicGames.EpicGamesLauncher', 'Discord.Discord', 'Guru3D.Afterburner', 'CPUID.CPU-Z', 'TechPowerUp.GPU-Z', 'REALiX.HWiNFO', 'OBSProject.OBSStudio', 'Wagnardsoft.DisplayDriverUninstaller', 'Intel.PresentMon.Console', 'LibreHardwareMonitor.LibreHardwareMonitor', 'CrystalDewWorld.CrystalDiskInfo')
@@ -19417,7 +19987,7 @@ Consejo: igual bajá el driver de video más nuevo de la web de tu marca. El res
     @{ T = 'Dónde instalar Windows y los juegos: HDD, SSD SATA o NVMe (M.2)'; Hw = ''; Texto = @'
 Qué conviene según tu disco:
 
-- HDD (mecánico): es lo más lento. Windows tarda mucho en arrancar y los juegos en cargar. Lo ideal es pasar Windows y los juegos a un SSD. Si no se puede: no desactives SysMain (Superfetch) ni el Inicio rápido, apagá la indexación, desmarcá programas de la pestaña Inicio y desfragmentá de vez en cuando (Configuración > Optimizar unidades).
+- HDD (mecánico): es lo más lento. Windows tarda mucho en arrancar y los juegos en cargar. Lo ideal es pasar Windows y los juegos a un SSD. Si no se puede: no desactives SysMain (Superfetch) ni el Inicio rápido, apagá la indexación, desmarcá programas de la pestaña Arranque y desfragmentá de vez en cuando (Configuración > Optimizar unidades).
 - SSD SATA: una mejora enorme frente al HDD. Dejá 15 a 20 % libre, verificá que el TRIM esté activo y no lo desfragmentes. Ideal para Windows y juegos.
 - SSD NVMe (M.2): el más rápido. Dejá 15 a 20 % libre y verificá el TRIM. Instalá ahí los juegos más exigentes; DirectStorage rinde mejor en NVMe. Mirá que el SSD tenga buena temperatura (un disipador ayuda).
 - Mezcla de discos: Windows y los juegos que más cargan en el más rápido; videos, fotos y copias de seguridad en el HDD.
@@ -19798,13 +20368,13 @@ function Quitar-CarpetaTareasVacia {
         $cf = $null
         try { $cf = $sv.GetFolder('\OptimizadorChauri') } catch { return }
         if ($cf.GetTasks(1).Count -eq 0 -and $cf.GetFolders(0).Count -eq 0) { $raiz.DeleteFolder('OptimizadorChauri', 0) }
+        try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($sv) } catch { }
     } catch { }
 }
+#endregion
 
-# =====================================================================
-#  MODO RESCATE: deshacer todo sin abrir la ventana
-#  (se usa con Rescate-ChauriTune.bat si la ventana no abre)
-# =====================================================================
+#region MODO RESCATE: deshacer todo sin abrir la ventana
+# (se usa con Rescate-ChauriTune.bat si la ventana no abre)
 # Antes de leer cualquier archivo de datos (también en modo rescate y en las tareas automáticas): apartar los
 # que no son de confianza y dejar la carpeta solo escribible por administradores. Las tareas automáticas corren
 # con permisos elevados y ejecutan archivos de acá: si un usuario común pudiera modificarlos, podría obtener
@@ -19896,10 +20466,9 @@ function Migrar-Tareas55 {
         }
     } catch { }
 }
+#endregion
 
-# =====================================================================
-#  TAREAS AUTOMÁTICAS SIN VENTANA (las ejecuta el Programador de tareas)
-# =====================================================================
+#region TAREAS AUTOMÁTICAS SIN VENTANA (las ejecuta el Programador de tareas)
 if ($Tarea) {
     $Script:Simulacion = $false
     Cargar-Respaldo
@@ -19947,10 +20516,9 @@ if ($Tarea) {
     } catch { Registrar ('Error en la tarea automática: {0}' -f $_.Exception.Message) 'ERROR' }
     exit 0
 }
+#endregion
 
-# =====================================================================
-#  ESTILOS VISUALES (con respaldo: si fallan, se usa la apariencia simple)
-# =====================================================================
+#region ESTILOS VISUALES (con respaldo: si fallan, se usa la apariencia simple)
 $estilosSimples = @'
 <Style TargetType="ComboBox"><Setter Property="Background" Value="{DynamicResource BrBotonGris}"/><Setter Property="Foreground" Value="{DynamicResource BrTexto}"/></Style>
 <Style TargetType="ListBox">
@@ -19992,7 +20560,7 @@ $estilosAvanzados = @'
   <Setter Property="Template">
     <Setter.Value>
       <ControlTemplate TargetType="ContextMenu">
-        <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="5" Padding="3" Margin="0,3,0,0">
+        <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBordeControl}" BorderThickness="1" CornerRadius="8" Padding="4" Margin="0,4,0,0">
           <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
         </Border>
       </ControlTemplate>
@@ -20042,6 +20610,7 @@ $estilosAvanzados = @'
   <Setter Property="Foreground" Value="{DynamicResource BrTextoBotonGris}"/>
   <Setter Property="Padding" Value="10,7"/>
   <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTeclado}"/>
   <Setter Property="Template">
     <Setter.Value>
       <ControlTemplate TargetType="ComboBox">
@@ -20049,9 +20618,13 @@ $estilosAvanzados = @'
           <ToggleButton Focusable="False" ClickMode="Press" IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
             <ToggleButton.Template>
               <ControlTemplate TargetType="ToggleButton">
-                <Border x:Name="Fondo" Background="{DynamicResource BrBotonGris}" CornerRadius="5"/>
+                <Grid SnapsToDevicePixels="True">
+                  <Border x:Name="Fondo" Background="{DynamicResource BrBotonGris}" BorderBrush="{DynamicResource BrBordeControl}" BorderThickness="1" CornerRadius="4"/>
+                  <Border x:Name="Capa" CornerRadius="4" Background="{DynamicResource BrCapaHover}" Visibility="Collapsed"/>
+                </Grid>
                 <ControlTemplate.Triggers>
-                  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Fondo" Property="Opacity" Value="0.85"/></Trigger>
+                  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Capa" Property="Visibility" Value="Visible"/></Trigger>
+                  <Trigger Property="IsChecked" Value="True"><Setter TargetName="Capa" Property="Visibility" Value="Visible"/><Setter TargetName="Capa" Property="Background" Value="{DynamicResource BrCapaPresionado}"/></Trigger>
                 </ControlTemplate.Triggers>
               </ControlTemplate>
             </ToggleButton.Template>
@@ -20061,7 +20634,7 @@ $estilosAvanzados = @'
             <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
           </DockPanel>
           <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
-            <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="5" Padding="3" Margin="0,3,0,0" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
+            <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBordeControl}" BorderThickness="1" CornerRadius="8" Padding="4" Margin="0,4,0,0" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
               <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained"/>
               </ScrollViewer>
@@ -20107,6 +20680,7 @@ $estilosAvanzados = @'
 <Style TargetType="RadioButton">
   <Setter Property="Foreground" Value="{DynamicResource BrTexto}"/>
   <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTeclado}"/>
   <Setter Property="Template">
     <Setter.Value>
       <ControlTemplate TargetType="RadioButton">
@@ -20132,6 +20706,7 @@ $estilosAvanzados = @'
 <Style TargetType="CheckBox">
   <Setter Property="Foreground" Value="{DynamicResource BrTexto}"/>
   <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTeclado}"/>
   <Setter Property="Template">
     <Setter.Value>
       <ControlTemplate TargetType="CheckBox">
@@ -20216,21 +20791,50 @@ $estilosAvanzados = @'
     </Setter.Value>
   </Setter>
 </Style>
-<Style x:Key="ScrollPulgar" TargetType="Thumb">
+<Style x:Key="ScrollPulgarV" TargetType="Thumb">
   <Setter Property="OverridesDefaultStyle" Value="True"/>
   <Setter Property="IsTabStop" Value="False"/>
   <Setter Property="Template">
     <Setter.Value>
       <ControlTemplate TargetType="Thumb">
-        <Border x:Name="Pulgar" CornerRadius="6" Margin="3,2" Background="{DynamicResource BrTextoSuave}" Opacity="0.6"/>
+        <Grid Background="Transparent">
+          <Border x:Name="Pulgar" Width="3" CornerRadius="1.5" Margin="0,2" HorizontalAlignment="Center" Background="{DynamicResource BrTextoSuave}"/>
+        </Grid>
         <ControlTemplate.Triggers>
-          <Trigger Property="IsMouseOver" Value="True">
-            <Setter TargetName="Pulgar" Property="Background" Value="{DynamicResource BrAcento}"/>
-            <Setter TargetName="Pulgar" Property="Opacity" Value="1"/>
-          </Trigger>
+          <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ScrollBar}}" Value="True">
+            <Setter TargetName="Pulgar" Property="Width" Value="8"/>
+            <Setter TargetName="Pulgar" Property="CornerRadius" Value="4"/>
+          </DataTrigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Pulgar" Property="Background" Value="{DynamicResource BrAcento}"/></Trigger>
           <Trigger Property="IsDragging" Value="True">
+            <Setter TargetName="Pulgar" Property="Width" Value="8"/>
+            <Setter TargetName="Pulgar" Property="CornerRadius" Value="4"/>
             <Setter TargetName="Pulgar" Property="Background" Value="{DynamicResource BrAcento}"/>
-            <Setter TargetName="Pulgar" Property="Opacity" Value="1"/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+    </Setter.Value>
+  </Setter>
+</Style>
+<Style x:Key="ScrollPulgarH" TargetType="Thumb">
+  <Setter Property="OverridesDefaultStyle" Value="True"/>
+  <Setter Property="IsTabStop" Value="False"/>
+  <Setter Property="Template">
+    <Setter.Value>
+      <ControlTemplate TargetType="Thumb">
+        <Grid Background="Transparent">
+          <Border x:Name="Pulgar" Height="3" CornerRadius="1.5" Margin="2,0" VerticalAlignment="Center" Background="{DynamicResource BrTextoSuave}"/>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ScrollBar}}" Value="True">
+            <Setter TargetName="Pulgar" Property="Height" Value="8"/>
+            <Setter TargetName="Pulgar" Property="CornerRadius" Value="4"/>
+          </DataTrigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Pulgar" Property="Background" Value="{DynamicResource BrAcento}"/></Trigger>
+          <Trigger Property="IsDragging" Value="True">
+            <Setter TargetName="Pulgar" Property="Height" Value="8"/>
+            <Setter TargetName="Pulgar" Property="CornerRadius" Value="4"/>
+            <Setter TargetName="Pulgar" Property="Background" Value="{DynamicResource BrAcento}"/>
           </Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate>
@@ -20238,48 +20842,61 @@ $estilosAvanzados = @'
   </Setter>
 </Style>
 <ControlTemplate x:Key="ScrollVertical" TargetType="ScrollBar">
-  <Grid Background="Transparent" Width="18">
-    <Border CornerRadius="6" Margin="3,2" Background="{DynamicResource BrBorde}" Opacity="0.5"/>
+  <Grid Background="Transparent">
+    <Border x:Name="Carril" Width="8" CornerRadius="4" Margin="0,2" HorizontalAlignment="Center" Background="{DynamicResource BrBorde}" Visibility="Hidden"/>
     <Track x:Name="PART_Track" IsDirectionReversed="True">
       <Track.DecreaseRepeatButton>
         <RepeatButton Style="{StaticResource ScrollFondoInvisible}" Command="ScrollBar.PageUpCommand"/>
       </Track.DecreaseRepeatButton>
       <Track.Thumb>
-        <Thumb Style="{StaticResource ScrollPulgar}"/>
+        <Thumb Style="{StaticResource ScrollPulgarV}"/>
       </Track.Thumb>
       <Track.IncreaseRepeatButton>
         <RepeatButton Style="{StaticResource ScrollFondoInvisible}" Command="ScrollBar.PageDownCommand"/>
       </Track.IncreaseRepeatButton>
     </Track>
   </Grid>
+  <ControlTemplate.Triggers>
+    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Carril" Property="Visibility" Value="Visible"/></Trigger>
+  </ControlTemplate.Triggers>
 </ControlTemplate>
 <ControlTemplate x:Key="ScrollHorizontal" TargetType="ScrollBar">
-  <Grid Background="Transparent" Height="18">
-    <Border CornerRadius="5" Margin="2" Background="{DynamicResource BrBorde}" Opacity="0.5"/>
+  <Grid Background="Transparent">
+    <Border x:Name="Carril" Height="8" CornerRadius="4" Margin="2,0" VerticalAlignment="Center" Background="{DynamicResource BrBorde}" Visibility="Hidden"/>
     <Track x:Name="PART_Track" IsDirectionReversed="False">
       <Track.DecreaseRepeatButton>
         <RepeatButton Style="{StaticResource ScrollFondoInvisible}" Command="ScrollBar.PageLeftCommand"/>
       </Track.DecreaseRepeatButton>
       <Track.Thumb>
-        <Thumb Style="{StaticResource ScrollPulgar}"/>
+        <Thumb Style="{StaticResource ScrollPulgarH}"/>
       </Track.Thumb>
       <Track.IncreaseRepeatButton>
         <RepeatButton Style="{StaticResource ScrollFondoInvisible}" Command="ScrollBar.PageRightCommand"/>
       </Track.IncreaseRepeatButton>
     </Track>
   </Grid>
+  <ControlTemplate.Triggers>
+    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Carril" Property="Visibility" Value="Visible"/></Trigger>
+  </ControlTemplate.Triggers>
 </ControlTemplate>
 <Style TargetType="ScrollBar">
   <Setter Property="Template" Value="{StaticResource ScrollVertical}"/>
+  <Setter Property="Width" Value="12"/>
+  <Setter Property="MinWidth" Value="12"/>
   <Style.Triggers>
     <Trigger Property="Orientation" Value="Horizontal">
       <Setter Property="Template" Value="{StaticResource ScrollHorizontal}"/>
+      <Setter Property="Width" Value="Auto"/>
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="Height" Value="12"/>
+      <Setter Property="MinHeight" Value="12"/>
     </Trigger>
   </Style.Triggers>
 </Style>
 
 <Style TargetType="ListBoxItem">
   <Setter Property="Foreground" Value="{DynamicResource BrTexto}"/>
+  <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTeclado}"/>
   <Setter Property="Template">
     <Setter.Value>
       <ControlTemplate TargetType="ListBoxItem">
@@ -20329,7 +20946,7 @@ $estilosAvanzados = @'
               <Button x:Name="BtnConfigLateral" Style="{DynamicResource BotonLista}" HorizontalAlignment="Stretch"/>
               <Button x:Name="BtnComunidadLateral" Style="{DynamicResource BotonLista}" Visibility="Collapsed" HorizontalAlignment="Stretch"/>
               <Button x:Name="BtnApoyoLateral" Style="{DynamicResource BotonLista}" Visibility="Collapsed" HorizontalAlignment="Stretch"/>
-              <TextBlock x:Name="TxtVersionLateral" FontSize="11" Foreground="{DynamicResource BrTextoSuave}" Margin="10,4,0,0"/>
+              <TextBlock x:Name="TxtVersionLateral" FontSize="{StaticResource TamPie}" Foreground="{DynamicResource BrTextoSuave}" Margin="12,4,0,0"/>
             </StackPanel>
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
               <StackPanel x:Name="Lateral" IsItemsHost="True" Width="200" Background="Transparent" KeyboardNavigation.DirectionalNavigation="Contained"/>
@@ -20345,14 +20962,15 @@ $estilosAvanzados = @'
 </Style>
 <Style TargetType="TabItem">
   <Setter Property="Foreground" Value="{DynamicResource BrTexto}"/>
-  <Setter Property="Padding" Value="12,7"/>
+  <Setter Property="Padding" Value="12,8"/>
+  <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTeclado}"/>
   <Setter Property="Template">
     <Setter.Value>
       <ControlTemplate TargetType="TabItem">
         <StackPanel Margin="0,0,0,2">
-          <TextBlock x:Name="Grupo" Text="{TemplateBinding Uid}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}" Margin="12,11,0,4"/>
+          <TextBlock x:Name="Grupo" Text="{TemplateBinding Uid}" FontSize="{StaticResource TamPie}" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}" Margin="12,12,0,4"/>
           <Grid Cursor="Hand">
-            <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
+            <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
               <ContentPresenter ContentSource="Header" HorizontalAlignment="Left" VerticalAlignment="Center"/>
             </Border>
             <Border x:Name="Linea" Width="3" Height="18" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="2" Background="{DynamicResource BrAcento}" Visibility="Hidden"/>
@@ -20396,15 +21014,15 @@ function Cargar-Ventana {
     }
     throw $Script:ErrorEstilos
 }
+#endregion
 
-# =====================================================================
-#  VENTANA (XAML)
-# =====================================================================
+#region VENTANA (XAML)
 $xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sys="clr-namespace:System;assembly=mscorlib"
         Title="Chauri Tune" Width="1220" Height="860" MinWidth="900" MinHeight="620"
-        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="13"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="{DynamicResource TamTexto}"
         Background="{DynamicResource BrFondo}" Foreground="{DynamicResource BrTexto}">
   <Window.Resources>
     <SolidColorBrush x:Key="BrFondo" Color="#F3F3F3"/>
@@ -20429,6 +21047,81 @@ $xaml = @'
     <SolidColorBrush x:Key="BrBoton" Color="#0067C0"/>
     <SolidColorBrush x:Key="BrTextoBoton" Color="#FFFFFF"/>
 
+    <!-- Escala tipográfica: seis tamaños para toda la interfaz -->
+    <sys:Double x:Key="TamPie">12</sys:Double>
+    <sys:Double x:Key="TamTexto">13</sys:Double>
+    <sys:Double x:Key="TamCuerpo">14</sys:Double>
+    <sys:Double x:Key="TamSubtitulo">16</sys:Double>
+    <sys:Double x:Key="TamTitulo">20</sys:Double>
+    <sys:Double x:Key="TamPortada">28</sys:Double>
+    <!-- Anillo de foco del teclado: 2 px, redondeado, con el acento del tema (solo al moverse con Tab) -->
+    <Style x:Key="FocoTeclado">
+      <Setter Property="Control.Template">
+        <Setter.Value>
+          <ControlTemplate>
+            <Border Margin="-3" BorderThickness="2" CornerRadius="6" BorderBrush="{DynamicResource BrAcento}" SnapsToDevicePixels="True"/>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="{x:Static SystemParameters.FocusVisualStyleKey}">
+      <Setter Property="Control.Template">
+        <Setter.Value>
+          <ControlTemplate>
+            <Border Margin="-3" BorderThickness="2" CornerRadius="6" BorderBrush="{DynamicResource BrAcento}" SnapsToDevicePixels="True"/>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- Botones: al pasar el mouse y al apretar cambia el fondo con una capa entre el fondo y el texto (el texto queda
+         nítido; antes se bajaba la opacidad de todo el botón). Las capas salen de cada tema (Colores-Tema). -->
+    <ControlTemplate x:Key="PlantillaBoton" TargetType="Button">
+      <Grid SnapsToDevicePixels="True">
+        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4"/>
+        <Border x:Name="Capa" CornerRadius="4" Background="{DynamicResource BrCapaPrincipalHover}" Visibility="Collapsed"/>
+        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Grid>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Capa" Property="Visibility" Value="Visible"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Capa" Property="Visibility" Value="Visible"/><Setter TargetName="Capa" Property="Background" Value="{DynamicResource BrCapaPrincipalPresionado}"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Capa" Property="Visibility" Value="Collapsed"/><Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrDeshabilitado}"/><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrDeshabilitado}"/><Setter Property="Foreground" Value="{DynamicResource BrTextoDeshabilitado}"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <ControlTemplate x:Key="PlantillaBotonNeutro" TargetType="Button">
+      <Grid SnapsToDevicePixels="True">
+        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4"/>
+        <Border x:Name="Capa" CornerRadius="4" Background="{DynamicResource BrCapaHover}" Visibility="Collapsed"/>
+        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Grid>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Capa" Property="Visibility" Value="Visible"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Capa" Property="Visibility" Value="Visible"/><Setter TargetName="Capa" Property="Background" Value="{DynamicResource BrCapaPresionado}"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Capa" Property="Visibility" Value="Collapsed"/><Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrDeshabilitado}"/><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrDeshabilitado}"/><Setter Property="Foreground" Value="{DynamicResource BrTextoDeshabilitado}"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <ControlTemplate x:Key="PlantillaBotonRojo" TargetType="Button">
+      <Grid SnapsToDevicePixels="True">
+        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4"/>
+        <Border x:Name="Capa" CornerRadius="4" Background="#1A000000" Visibility="Collapsed"/>
+        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Grid>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Capa" Property="Visibility" Value="Visible"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Capa" Property="Visibility" Value="Visible"/><Setter TargetName="Capa" Property="Background" Value="#2E000000"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Capa" Property="Visibility" Value="Collapsed"/><Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrDeshabilitado}"/><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrDeshabilitado}"/><Setter Property="Foreground" Value="{DynamicResource BrTextoDeshabilitado}"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <ControlTemplate x:Key="PlantillaBotonAcento" TargetType="Button">
+      <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" SnapsToDevicePixels="True">
+        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrSel}"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrSel}"/><Setter TargetName="Bd" Property="BorderThickness" Value="2"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrDeshabilitado}"/><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrDeshabilitado}"/><Setter Property="Foreground" Value="{DynamicResource BrTextoDeshabilitado}"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate>
+
     <!--ESTILOS-->
     <Style TargetType="ProgressBar">
       <Setter Property="Foreground" Value="{DynamicResource BrAcento}"/>
@@ -20440,7 +21133,7 @@ $xaml = @'
       <Setter Property="BorderBrush" Value="{DynamicResource BrBorde}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="Padding" Value="12,6,10,2"/>
+      <Setter Property="Padding" Value="12,8,12,4"/>
       <Setter Property="Margin" Value="0,0,8,8"/>
       <Setter Property="SnapsToDevicePixels" Value="True"/>
       <Style.Triggers>
@@ -20450,64 +21143,147 @@ $xaml = @'
       </Style.Triggers>
     </Style>
     <Style TargetType="TextBox">
-      <Setter Property="Background" Value="{DynamicResource BrPanel}"/>
+      <Setter Property="Background" Value="{DynamicResource BrCampo}"/>
       <Setter Property="Foreground" Value="{DynamicResource BrTexto}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource BrBorde}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BrBordeControl}"/>
+      <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CaretBrush" Value="{DynamicResource BrTexto}"/>
-    </Style>
-
-    <Style x:Key="Boton" TargetType="Button">
-      <Setter Property="Background" Value="{DynamicResource BrBoton}"/>
-      <Setter Property="Foreground" Value="{DynamicResource BrTextoBoton}"/>
-      <Setter Property="Padding" Value="14,7"/>
-      <Setter Property="Margin" Value="0,0,8,0"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="5" Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          <ControlTemplate TargetType="TextBox">
+            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" SnapsToDevicePixels="True">
+              <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.85"/></Trigger>
-              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.4"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrTextoSuave}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrAcento}"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrDeshabilitado}"/><Setter Property="Foreground" Value="{DynamicResource BrTextoDeshabilitado}"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
+    <!-- Buscadores (#12): lupa a la izquierda y el texto de ayuda adentro de la caja (lo pone una TextBlock encima) -->
+    <Style x:Key="CajaBuscar" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+      <Setter Property="Padding" Value="30,6,8,6"/>
+      <Setter Property="FontSize" Value="{StaticResource TamTexto}"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" SnapsToDevicePixels="True">
+              <Grid>
+                <TextBlock x:Name="Lupa" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE721;" FontSize="{StaticResource TamTexto}" Foreground="{DynamicResource BrTextoSuave}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="11,0,0,0" IsHitTestVisible="False"/>
+                <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrTextoSuave}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrAcento}"/><Setter TargetName="Lupa" Property="Foreground" Value="{DynamicResource BrAcento}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="AyudaBuscar" TargetType="TextBlock">
+      <Setter Property="IsHitTestVisible" Value="False"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Margin" Value="33,0,10,0"/>
+      <Setter Property="FontSize" Value="{StaticResource TamTexto}"/>
+      <Setter Property="Foreground" Value="{DynamicResource BrTextoSuave}"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <!-- "Ver qué cambia" en las tarjetas (#7): un enlace con flecha, sin recuadro -->
+    <Style x:Key="ExpanderEnlace" TargetType="Expander">
+      <Setter Property="Foreground" Value="{DynamicResource BrAcento}"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Expander">
+            <StackPanel>
+              <ToggleButton x:Name="Cabecera" HorizontalAlignment="Left" Cursor="Hand" Content="{TemplateBinding Header}" FocusVisualStyle="{StaticResource FocoTeclado}"
+                            IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                <ToggleButton.Template>
+                  <ControlTemplate TargetType="ToggleButton">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                      <TextBlock x:Name="Texto" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource BrAcento}" VerticalAlignment="Center"/>
+                      <TextBlock x:Name="Flecha" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Margin="4,1,0,0" Foreground="{DynamicResource BrAcento}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Texto" Property="TextDecorations" Value="Underline"/></Trigger>
+                      <Trigger Property="IsChecked" Value="False"><Setter TargetName="Flecha" Property="Text" Value="&#xE76C;"/></Trigger>
+                      <Trigger Property="IsChecked" Value="True"><Setter TargetName="Flecha" Property="Text" Value="&#xE70D;"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </ToggleButton.Template>
+              </ToggleButton>
+              <ContentPresenter x:Name="Contenido" Margin="0,4,0,0" Visibility="Collapsed"/>
+            </StackPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsExpanded" Value="True"><Setter TargetName="Contenido" Property="Visibility" Value="Visible"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="Boton" TargetType="Button">
+      <Setter Property="Background" Value="{DynamicResource BrBoton}"/>
+      <Setter Property="Foreground" Value="{DynamicResource BrTextoBoton}"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="14,7"/>
+      <Setter Property="Margin" Value="0,0,8,0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTeclado}"/>
+      <Setter Property="Template" Value="{StaticResource PlantillaBoton}"/>
+    </Style>
+    <!-- Acciones secundarias en toda la interfaz (Tanda 2B), como en Inicio y Ajustes: sin relleno, con el borde fino y el
+         texto normal; al pasar el mouse aparece la capa. Conservan el tamaño del botón principal para no desalinear filas. -->
     <Style x:Key="BotonGris" TargetType="Button" BasedOn="{StaticResource Boton}">
-      <Setter Property="Background" Value="{DynamicResource BrBotonGris}"/>
-      <Setter Property="Foreground" Value="{DynamicResource BrTextoBotonGris}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource BrTexto}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BrBordeControl}"/>
+      <Setter Property="FontWeight" Value="Normal"/>
+      <Setter Property="Template" Value="{StaticResource PlantillaBotonNeutro}"/>
     </Style>
     <Style x:Key="BotonRojo" TargetType="Button" BasedOn="{StaticResource Boton}">
       <Setter Property="Background" Value="#C42B1C"/>
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Template" Value="{StaticResource PlantillaBotonRojo}"/>
     </Style>
     <Style x:Key="BotonChico" TargetType="Button" BasedOn="{StaticResource Boton}">
-      <Setter Property="Background" Value="{DynamicResource BrBotonGris}"/>
-      <Setter Property="Foreground" Value="{DynamicResource BrTextoBotonGris}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource BrTexto}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BrBordeControl}"/>
       <Setter Property="Padding" Value="10,5"/>
       <Setter Property="Margin" Value="0,0,6,6"/>
-      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="FontSize" Value="{StaticResource TamTexto}"/>
       <Setter Property="FontWeight" Value="Normal"/>
+      <Setter Property="Template" Value="{StaticResource PlantillaBotonNeutro}"/>
     </Style>
     <Style x:Key="BotonLista" TargetType="Button">
       <Setter Property="Foreground" Value="{DynamicResource BrTexto}"/>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="FontSize" Value="{StaticResource TamTexto}"/>
       <Setter Property="Margin" Value="0,0,0,2"/>
       <Setter Property="BorderBrush" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTeclado}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="9,6">
-              <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
-            </Border>
+            <Grid SnapsToDevicePixels="True">
+              <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4"/>
+              <Border x:Name="Capa" CornerRadius="4" Background="{DynamicResource BrCapaHover}" Visibility="Collapsed"/>
+              <ContentPresenter Margin="9,6" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+            </Grid>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrBotonGris}"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Capa" Property="Visibility" Value="Visible"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Capa" Property="Visibility" Value="Visible"/><Setter TargetName="Capa" Property="Background" Value="{DynamicResource BrCapaPresionado}"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -20518,6 +21294,7 @@ $xaml = @'
       <Setter Property="Foreground" Value="{DynamicResource BrHeaderTexto}"/>
       <Setter Property="Padding" Value="14,5"/>
       <Setter Property="Margin" Value="0"/>
+      <Setter Property="Template" Value="{StaticResource PlantillaBotonNeutro}"/>
     </Style>
     <Style x:Key="BotonSegmentoActivo" TargetType="Button" BasedOn="{StaticResource Boton}">
       <Setter Property="Padding" Value="14,5"/>
@@ -20526,6 +21303,42 @@ $xaml = @'
     <Style x:Key="BotonHeader" TargetType="Button" BasedOn="{StaticResource Boton}">
       <Setter Property="Background" Value="{DynamicResource BrHeaderBoton}"/>
       <Setter Property="Foreground" Value="{DynamicResource BrHeaderTexto}"/>
+      <Setter Property="Template" Value="{StaticResource PlantillaBotonNeutro}"/>
+    </Style>
+    <!-- Prototipo de Inicio y Ajustes (#11): acciones secundarias sutiles, una de acento y los perfiles como grupo -->
+    <Style x:Key="BotonSutil" TargetType="Button" BasedOn="{StaticResource Boton}">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource BrTexto}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BrBordeControl}"/>
+      <Setter Property="Padding" Value="12,4"/>
+      <Setter Property="Margin" Value="0,0,4,4"/>
+      <Setter Property="FontSize" Value="{StaticResource TamTexto}"/>
+      <Setter Property="FontWeight" Value="Normal"/>
+      <Setter Property="Template" Value="{StaticResource PlantillaBotonNeutro}"/>
+    </Style>
+    <Style x:Key="BotonAcento" TargetType="Button" BasedOn="{StaticResource Boton}">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource BrAcento}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BrAcento}"/>
+      <Setter Property="Template" Value="{StaticResource PlantillaBotonAcento}"/>
+    </Style>
+    <Style x:Key="BotonPerfil" TargetType="Button" BasedOn="{StaticResource Boton}">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource BrTexto}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="12,4"/>
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="FontSize" Value="{StaticResource TamTexto}"/>
+      <Setter Property="FontWeight" Value="Normal"/>
+      <Setter Property="Template" Value="{StaticResource PlantillaBotonNeutro}"/>
+    </Style>
+    <Style x:Key="GrupoSegmentado" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource BrCampo}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BrBordeControl}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="Padding" Value="2"/>
+      <Setter Property="SnapsToDevicePixels" Value="True"/>
     </Style>
   </Window.Resources>
   <Grid>
@@ -20547,7 +21360,7 @@ $xaml = @'
         <!-- Si la ventana es angosta, los botones pasan a una segunda fila en vez de cortarse -->
         <WrapPanel x:Name="PanelBotonesHeader" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
           <Button x:Name="BtnModo" Style="{StaticResource BotonHeader}" Margin="0,0,10,0" Visibility="Collapsed">Modo</Button>
-          <Border Background="{DynamicResource BrHeaderBoton}" CornerRadius="7" Padding="3" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="Simple: solo lo esencial. Avanzado: todas las secciones y opciones (Ctrl + M).">
+          <Border Background="{DynamicResource BrHeaderBoton}" BorderBrush="{DynamicResource BrBordeControl}" BorderThickness="1" CornerRadius="4" Padding="2" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="Simple: solo lo esencial. Avanzado: todas las secciones y opciones (Ctrl + M).">
             <StackPanel Orientation="Horizontal">
               <Button x:Name="BtnModoSimple" Style="{StaticResource BotonSegmento}" Uid="sinicono">Simple</Button>
               <Button x:Name="BtnModoAvanzado" Style="{StaticResource BotonSegmento}" Uid="sinicono">Avanzado</Button>
@@ -20561,20 +21374,20 @@ $xaml = @'
         </WrapPanel>
         <Image x:Name="ImgLogo" DockPanel.Dock="Left" Width="40" Height="40" Margin="0,0,12,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
         <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
-          <TextBlock FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource BrHeaderTexto}">Chauri <Run FontWeight="Normal" Foreground="{DynamicResource BrHeaderAcento}">Tune</Run></TextBlock>
-          <TextBlock x:Name="TxtSistema" Foreground="{DynamicResource BrHeaderSub}" FontSize="12" Margin="0,2,0,0"/>
+          <TextBlock FontSize="{StaticResource TamTitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrHeaderTexto}">Chauri <Run FontWeight="Normal" Foreground="{DynamicResource BrHeaderAcento}">Tune</Run></TextBlock>
+          <TextBlock x:Name="TxtSistema" Foreground="{DynamicResource BrHeaderSub}" FontSize="{StaticResource TamPie}" Margin="0,2,0,0"/>
         </StackPanel>
         <!-- Buscador general: barra grande al centro del encabezado -->
-        <Button x:Name="BtnBuscarTodo" Uid="sinicono" Cursor="Hand" MinWidth="220" MaxWidth="600" Margin="24,0,24,0" VerticalAlignment="Center" ToolTip="Buscar en todo Chauri Tune: pestañas, secciones, ajustes, programas y herramientas (Ctrl + K)">
+        <Button x:Name="BtnBuscarTodo" Uid="sinicono" Cursor="Hand" MinWidth="44" MaxWidth="600" Margin="20,0,20,0" VerticalAlignment="Center" ToolTip="Buscar en todo Chauri Tune: pestañas, secciones, ajustes, programas y herramientas (Ctrl + K)">
           <Button.Template>
             <ControlTemplate TargetType="Button">
-              <Border x:Name="Bd" Background="{DynamicResource BrHeaderBoton}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="10" Padding="14,0,8,0" Height="42">
+              <Border x:Name="Bd" Background="{DynamicResource BrHeaderBoton}" BorderBrush="{DynamicResource BrBordeControl}" BorderThickness="1" CornerRadius="4" Padding="12,0,8,0" Height="36">
                 <DockPanel VerticalAlignment="Center">
-                  <Border DockPanel.Dock="Right" Background="{DynamicResource BrHeader}" CornerRadius="5" Padding="8,3" VerticalAlignment="Center">
-                    <TextBlock Text="Ctrl + K" FontSize="11.5" Foreground="{DynamicResource BrHeaderSub}"/>
+                  <Border x:Name="BuscaAtajo" DockPanel.Dock="Right" Background="{DynamicResource BrHeader}" CornerRadius="4" Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="Ctrl + K" FontSize="{StaticResource TamPie}" Foreground="{DynamicResource BrHeaderSub}"/>
                   </Border>
-                  <TextBlock DockPanel.Dock="Left" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE721;" FontSize="16" Foreground="{DynamicResource BrHeaderSub}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                  <TextBlock Text="Buscar en todo Chauri Tune: ajustes, programas, herramientas..." FontSize="14" Foreground="{DynamicResource BrHeaderSub}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock x:Name="BuscaLupa" DockPanel.Dock="Left" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE721;" FontSize="{StaticResource TamCuerpo}" Foreground="{DynamicResource BrHeaderSub}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <TextBlock x:Name="BuscaTexto" Text="Buscar en todo Chauri Tune: ajustes, programas, herramientas..." FontSize="{StaticResource TamCuerpo}" Foreground="{DynamicResource BrHeaderSub}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
               </Border>
               <ControlTemplate.Triggers>
@@ -20587,7 +21400,7 @@ $xaml = @'
       </DockPanel>
     </Border>
 
-    <Border Grid.Row="1" Grid.ColumnSpan="3" x:Name="Banner" Padding="20,6" Background="{DynamicResource BrBannerSim}">
+    <Border Grid.Row="1" Grid.ColumnSpan="3" x:Name="Banner" Padding="20,8" Background="{DynamicResource BrBannerSim}">
       <DockPanel>
         <CheckBox x:Name="ChkSim" DockPanel.Dock="Left" IsChecked="True" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,18,0">Modo simulación</CheckBox>
         <CheckBox x:Name="ChkPuntoAuto" DockPanel.Dock="Right" IsChecked="True" VerticalAlignment="Center" Margin="18,0,0,0" ToolTip="Si está marcada, antes de aplicar te pregunta si querés crear un punto de restauración. Si la desmarcás, aplica directo sin preguntar.">Ofrecer punto de restauración</CheckBox>
@@ -20595,55 +21408,55 @@ $xaml = @'
       </DockPanel>
     </Border>
 
-    <TabControl Grid.Row="2" Grid.ColumnSpan="3" x:Name="Tabs" Margin="12,10,12,6" FontSize="14">
+    <TabControl Grid.Row="2" Grid.ColumnSpan="3" x:Name="Tabs" Margin="12,12,12,8" FontSize="{StaticResource TamCuerpo}">
 
       <TabItem Header="Inicio" Tag="Mi PC">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="18,14,18,18">
+          <StackPanel Margin="20,16,20,20">
             <TextBlock x:Name="TxtIntro" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource BrTextoSuave}">Optimizá tu PC al máximo en pocos clics y tené a mano las herramientas de todos los días.</TextBlock>
             <TextBlock x:Name="TxtPaso1" Visibility="Collapsed">1. Optimizá respondiendo unas preguntas (recomendado)</TextBlock>
-            <Border x:Name="BrdAsistente" Background="{DynamicResource BrSel}" BorderBrush="{DynamicResource BrAcento}" BorderThickness="1" CornerRadius="10" Padding="20,18" Margin="0,0,0,14">
+            <Border x:Name="BrdAsistente" Background="{DynamicResource BrSel}" BorderBrush="{DynamicResource BrAcento}" BorderThickness="1" CornerRadius="8" Padding="20,16" Margin="0,0,0,16">
               <DockPanel>
-                <Button x:Name="BtnAsistente" DockPanel.Dock="Right" Style="{StaticResource Boton}" VerticalAlignment="Center" Margin="16,0,0,0" Padding="26,11" FontSize="15">Empezar</Button>
+                <Button x:Name="BtnAsistente" DockPanel.Dock="Right" Style="{StaticResource Boton}" VerticalAlignment="Center" Margin="16,0,0,0" Padding="24,12" FontSize="{StaticResource TamSubtitulo}">Empezar</Button>
                 <Border x:Name="BrdAsistIcono" DockPanel.Dock="Left" Width="56" Height="56" CornerRadius="28" Background="{DynamicResource BrAcento}" Margin="0,0,16,0" VerticalAlignment="Center">
-                  <TextBlock x:Name="TxtAsistIcono" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="26" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Text="&#xE945;"/>
+                  <TextBlock x:Name="TxtAsistIcono" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="{StaticResource TamPortada}" Foreground="{DynamicResource BrSobreAcento}" HorizontalAlignment="Center" VerticalAlignment="Center" Text="&#xE945;"/>
                 </Border>
                 <StackPanel VerticalAlignment="Center">
-                  <TextBlock x:Name="TxtAsistTitulo" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap">Optimizar mi PC: respondé unas preguntas</TextBlock>
+                  <TextBlock x:Name="TxtAsistTitulo" FontSize="{StaticResource TamTitulo}" FontWeight="SemiBold" TextWrapping="Wrap">Optimizar mi PC: respondé unas preguntas</TextBlock>
                   <TextBlock x:Name="TxtAsistDesc" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource BrTextoSuave}">Te preguntamos para qué usás la PC y qué cosas usás (Bluetooth, impresora, VPN...). Con eso elegimos solo lo que te conviene y al final optimizás con un botón, o revisás todo antes en Ajustes. Tarda menos de un minuto.</TextBlock>
                 </StackPanel>
               </DockPanel>
             </Border>
-            <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,14">
+            <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="8" Padding="16,12" Margin="0,0,0,16">
               <StackPanel>
                 <TextBlock x:Name="TxtEstadoMiPc" TextWrapping="Wrap" FontWeight="SemiBold">Revisando el estado actual de tu Windows...</TextBlock>
-                <TextBlock x:Name="TxtAcumulado" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource BrTextoSuave}" Margin="0,6,0,0" Visibility="Collapsed"/>
+                <TextBlock x:Name="TxtAcumulado" TextWrapping="Wrap" FontSize="{StaticResource TamPie}" Foreground="{DynamicResource BrTextoSuave}" Margin="0,4,0,0" Visibility="Collapsed"/>
                 <WrapPanel>
-                  <Button x:Name="BtnMarcarPerdidas" Style="{StaticResource Boton}" HorizontalAlignment="Left" Margin="0,8,10,0" Visibility="Collapsed" ToolTip="Las vuelve a aplicar (antes te muestra la lista para confirmar).">Restaurar las optimizaciones que se perdieron</Button>
-                  <Button x:Name="BtnVerPerdidas" Style="{StaticResource BotonGris}" HorizontalAlignment="Left" Margin="0,8,10,0" Visibility="Collapsed" ToolTip="Muestra cuáles se perdieron y por qué, antes de decidir.">Ver cuáles se perdieron</Button>
-                  <Button x:Name="BtnCuidado" Style="{StaticResource BotonGris}" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed" ToolTip="Activa tres avisos automáticos que no borran ni cambian nada solos: si Windows deshizo optimizaciones, una revisión mensual de espacio y programas nuevos al inicio, y si al disco le queda poco espacio. Se apagan en Herramientas > Tareas automáticas.">Activar el cuidado automático</Button>
+                  <Button x:Name="BtnMarcarPerdidas" Style="{StaticResource Boton}" HorizontalAlignment="Left" Margin="0,8,8,0" Visibility="Collapsed" ToolTip="Las vuelve a aplicar (antes te muestra la lista para confirmar).">Restaurar las optimizaciones que se perdieron</Button>
+                  <Button x:Name="BtnVerPerdidas" Style="{StaticResource BotonSutil}" HorizontalAlignment="Left" Margin="0,8,8,0" Visibility="Collapsed" ToolTip="Muestra cuáles se perdieron y por qué, antes de decidir.">Ver cuáles se perdieron</Button>
+                  <Button x:Name="BtnCuidado" Style="{StaticResource BotonSutil}" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed" ToolTip="Activa tres avisos automáticos que no borran ni cambian nada solos: si Windows deshizo optimizaciones, una revisión mensual de espacio y programas nuevos al inicio, y si al disco le queda poco espacio. Se apagan en Herramientas > Tareas automáticas.">Activar el cuidado automático</Button>
                 </WrapPanel>
               </StackPanel>
             </Border>
-            <Border x:Name="BrdUltima" Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,14" Visibility="Collapsed">
+            <Border x:Name="BrdUltima" Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="8" Padding="16,12" Margin="0,0,0,16" Visibility="Collapsed">
               <DockPanel>
-                <Button x:Name="BtnDeshacerUltima" DockPanel.Dock="Right" Style="{StaticResource BotonGris}" VerticalAlignment="Center" Margin="12,0,0,0">Deshacer la última optimización</Button>
+                <Button x:Name="BtnDeshacerUltima" DockPanel.Dock="Right" Style="{StaticResource BotonSutil}" VerticalAlignment="Center" Margin="12,0,0,0">Deshacer la última optimización</Button>
                 <StackPanel>
                   <TextBlock x:Name="TxtUltima" TextWrapping="Wrap"/>
-                  <TextBlock x:Name="TxtProblemas" TextWrapping="Wrap" Margin="0,6,0,0" FontWeight="SemiBold" Foreground="{DynamicResource BrAviso}" Visibility="Collapsed"/>
-                  <Button x:Name="BtnOcultarProblemas" Style="{StaticResource BotonGris}" HorizontalAlignment="Left" Margin="0,6,0,0" Visibility="Collapsed" ToolTip="Deja de mostrar este aviso. Vuelve a aparecer solo si Windows registra problemas nuevos.">Ocultar este aviso</Button>
+                  <TextBlock x:Name="TxtProblemas" TextWrapping="Wrap" Margin="0,8,0,0" FontWeight="SemiBold" Foreground="{DynamicResource BrAviso}" Visibility="Collapsed"/>
+                  <Button x:Name="BtnOcultarProblemas" Style="{StaticResource BotonSutil}" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="Collapsed" ToolTip="Deja de mostrar este aviso. Vuelve a aparecer solo si Windows registra problemas nuevos.">Ocultar este aviso</Button>
                 </StackPanel>
               </DockPanel>
             </Border>
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,18,0,0">Antes y después</TextBlock>
-            <TextBlock TextWrapping="Wrap" Margin="0,2,0,8" Foreground="{DynamicResource BrTextoSuave}">Medí tu PC antes de optimizar y después, y compará: arranque, procesos, memoria, programas al inicio y FPS. Con el resultado se arma una imagen para compartir.</TextBlock>
-            <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="6" Padding="12,10">
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,20,0,0">Antes y después</TextBlock>
+            <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Medí tu PC antes de optimizar y después, y compará: arranque, procesos, memoria, programas al inicio y FPS. Con el resultado se arma una imagen para compartir.</TextBlock>
+            <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="8" Padding="16,12">
               <StackPanel>
                 <StackPanel x:Name="PanelAntesDespues"/>
-                <WrapPanel Margin="0,10,0,0">
-                  <Button x:Name="BtnMedirAntes" Style="{StaticResource BotonGris}">Medir ahora como antes</Button>
-                  <Button x:Name="BtnMedirDespues" Style="{StaticResource BotonGris}">Medir el después</Button>
-                  <Button x:Name="BtnTarjeta" Style="{StaticResource Boton}" IsEnabled="False">Crear imagen para compartir</Button>
+                <WrapPanel Margin="0,12,0,0">
+                  <Button x:Name="BtnMedirAntes" Style="{StaticResource BotonSutil}">Medir ahora como antes</Button>
+                  <Button x:Name="BtnMedirDespues" Style="{StaticResource BotonSutil}">Medir el después</Button>
+                  <Button x:Name="BtnTarjeta" Style="{StaticResource BotonSutil}" IsEnabled="False">Crear imagen para compartir</Button>
                 </WrapPanel>
               </StackPanel>
             </Border>
@@ -20662,8 +21475,8 @@ $xaml = @'
             <Button x:Name="BtnGuiaCopiar" Style="{StaticResource BotonGris}">Copiar</Button>
             <Button x:Name="BtnGuiaTexto" Style="{StaticResource BotonGris}" ToolTip="Muestra la guía como texto (el mismo que se guarda en TXT)">Ver como texto</Button>
           </WrapPanel>
-          <TextBlock Grid.Row="1" Foreground="{DynamicResource BrTextoSuave}" FontSize="12" Margin="0,0,0,8" TextWrapping="Wrap">Guía paso a paso armada con TU hardware: qué configurar en la BIOS, los drivers, Windows, el panel de tu placa de video y dentro de los juegos para obtener más FPS y más estabilidad. Tildá cada paso a medida que lo hacés, o guardala como PDF o TXT para seguirla con calma.</TextBlock>
-          <TextBox Grid.Row="2" x:Name="TxtGuia" IsReadOnly="True" AcceptsReturn="True" FontFamily="Consolas" FontSize="13" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="10" Visibility="Collapsed"/>
+          <TextBlock Grid.Row="1" Foreground="{DynamicResource BrTextoSuave}" FontSize="{StaticResource TamPie}" Margin="0,0,0,8" TextWrapping="Wrap">Guía paso a paso armada con TU hardware: qué configurar en la BIOS, los drivers, Windows, el panel de tu placa de video y dentro de los juegos para obtener más FPS y más estabilidad. Tildá cada paso a medida que lo hacés, o guardala como PDF o TXT para seguirla con calma.</TextBlock>
+          <TextBox Grid.Row="2" x:Name="TxtGuia" IsReadOnly="True" AcceptsReturn="True" FontFamily="Consolas" FontSize="{StaticResource TamTexto}" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="10" Visibility="Collapsed"/>
           <ScrollViewer Grid.Row="2" x:Name="SvGuia" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="PanelGuia" Margin="0,0,6,0"/>
           </ScrollViewer>
@@ -20671,61 +21484,73 @@ $xaml = @'
       </TabItem>
 
       <TabItem x:Name="TabAjustes" Header="Ajustes" Tag="Ajustes">
-        <Grid Margin="12,10,12,8">
+        <Grid Margin="12,12,12,8">
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-          <DockPanel Margin="0,0,0,4">
+          <DockPanel Margin="0,0,0,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
               <Button x:Name="BtnAplicar" Style="{StaticResource Boton}">Aplicar seleccionados</Button>
               <Button x:Name="BtnDeshacer" Style="{StaticResource BotonGris}" Margin="0">Deshacer seleccionados</Button>
             </StackPanel>
             <WrapPanel VerticalAlignment="Center">
-              <TextBlock VerticalAlignment="Center" Margin="0,0,8,6" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Marcar perfil:</TextBlock>
-              <Button x:Name="BtnRec" Style="{StaticResource BotonChico}" ToolTip="Lo básico para cualquier uso: privacidad, interfaz y limpieza">Básico</Button>
-              <Button x:Name="BtnGaming" Style="{StaticResource BotonChico}">Gaming</Button>
-              <Button x:Name="BtnProd" Style="{StaticResource BotonChico}">Producción</Button>
-              <Button x:Name="BtnTrabajo" Style="{StaticResource BotonChico}">Trabajo</Button>
-              <Button x:Name="BtnMin" Style="{StaticResource BotonChico}" ToolTip="Solo privacidad y lo esencial: no toca servicios, energía, apps ni el aspecto de Windows">Mínimo</Button>
-              <Button x:Name="BtnNada" Style="{StaticResource BotonChico}" Visibility="Collapsed">Ninguno</Button>
-              <Button x:Name="BtnDesmarcar" Style="{StaticResource BotonChico}" ToolTip="Quita todas las marcas de la lista (no deshace nada)">Desmarcar todo</Button>
+              <TextBlock VerticalAlignment="Center" Margin="0,0,8,4" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Marcar perfil:</TextBlock>
+              <Border Style="{StaticResource GrupoSegmentado}" Margin="0,0,8,4" VerticalAlignment="Center">
+                <WrapPanel>
+                    <Button x:Name="BtnRec" Style="{StaticResource BotonPerfil}" ToolTip="Lo básico para cualquier uso: privacidad, interfaz y limpieza">Básico</Button>
+                    <Button x:Name="BtnGaming" Style="{StaticResource BotonPerfil}">Gaming</Button>
+                    <Button x:Name="BtnProd" Style="{StaticResource BotonPerfil}">Producción</Button>
+                    <Button x:Name="BtnTrabajo" Style="{StaticResource BotonPerfil}">Trabajo</Button>
+                    <Button x:Name="BtnMin" Style="{StaticResource BotonPerfil}" ToolTip="Solo privacidad y lo esencial: no toca servicios, energía, apps ni el aspecto de Windows">Mínimo</Button>
+                    <Button x:Name="BtnNada" Style="{StaticResource BotonPerfil}" Visibility="Collapsed">Ninguno</Button>
+                  <WrapPanel x:Name="PanelMisPerfiles" VerticalAlignment="Center"/>
+                </WrapPanel>
+              </Border>
+              <Button x:Name="BtnDesmarcar" Style="{StaticResource BotonSutil}" ToolTip="Quita todas las marcas de la lista (no deshace nada)">Desmarcar todo</Button>
             </WrapPanel>
-            <WrapPanel x:Name="PanelMisPerfiles" VerticalAlignment="Center"/>
           </DockPanel>
           <DockPanel x:Name="FilaEstadoAj" Grid.Row="1" Margin="0,0,0,8">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-              <TextBlock VerticalAlignment="Center" Margin="10,0,6,6" Foreground="{DynamicResource BrTextoSuave}" ToolTip="Esc borra la búsqueda">Buscar (Ctrl + F):</TextBlock>
-              <TextBox x:Name="TxtBuscarAj" Width="200" Padding="6,5" VerticalAlignment="Top"/>
-            </StackPanel>
+            <Grid DockPanel.Dock="Right" Width="260" Margin="12,0,0,4" VerticalAlignment="Top">
+              <TextBox x:Name="TxtBuscarAj" Style="{StaticResource CajaBuscar}" ToolTip="Esc borra la búsqueda"/>
+              <TextBlock>
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock" BasedOn="{StaticResource AyudaBuscar}">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Text, ElementName=TxtBuscarAj}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBlock.Style>Buscar (Ctrl + F):</TextBlock>
+            </Grid>
             <WrapPanel VerticalAlignment="Center">
-              <TextBlock VerticalAlignment="Center" Margin="0,0,8,6" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Estado:</TextBlock>
-              <Button x:Name="BtnEstado" Style="{StaticResource BotonChico}">Revisar (F5)</Button>
-              <Button x:Name="BtnMarcarActivos" Style="{StaticResource BotonChico}">Marcar los que están en efecto</Button>
-              <Button x:Name="BtnMarcarParcial" Style="{StaticResource BotonChico}">Marcar los que están en parte</Button>
-              <Button x:Name="BtnMasAj" Style="{StaticResource BotonChico}" ToolTip="Guardar los ajustes marcados como un perfil tuyo, exportarlos a un archivo o importar un perfil">Mis perfiles</Button>
+              <TextBlock VerticalAlignment="Center" Margin="0,0,8,4" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Estado:</TextBlock>
+              <Button x:Name="BtnEstado" Style="{StaticResource BotonSutil}">Revisar (F5)</Button>
+              <Button x:Name="BtnMarcarActivos" Style="{StaticResource BotonSutil}">Marcar los que están en efecto</Button>
+              <Button x:Name="BtnMarcarParcial" Style="{StaticResource BotonSutil}">Marcar los que están en parte</Button>
+              <Button x:Name="BtnMasAj" Style="{StaticResource BotonSutil}" ToolTip="Guardar los ajustes marcados como un perfil tuyo, exportarlos a un archivo o importar un perfil">Mis perfiles</Button>
               <StackPanel x:Name="PanelMasAj" Orientation="Horizontal" Visibility="Collapsed">
-              <Button x:Name="BtnGuardarSel" Style="{StaticResource BotonChico}" ToolTip="Guarda los ajustes marcados como un perfil tuyo: aparece como un botón más al lado de Gaming, Producción, etc.">Guardar como perfil</Button>
-              <Button x:Name="BtnExportarPerfil" Style="{StaticResource BotonChico}" ToolTip="Guarda los ajustes marcados en un archivo para llevarlo a otra PC o compartirlo">Exportar</Button>
-              <Button x:Name="BtnCargarSel" Style="{StaticResource BotonChico}" ToolTip="Abre un perfil exportado (de esta u otra PC) y lo suma a tus perfiles">Importar</Button>
+              <Button x:Name="BtnGuardarSel" Style="{StaticResource BotonSutil}" ToolTip="Guarda los ajustes marcados como un perfil tuyo: aparece como un botón más al lado de Gaming, Producción, etc.">Guardar como perfil</Button>
+              <Button x:Name="BtnExportarPerfil" Style="{StaticResource BotonSutil}" ToolTip="Guarda los ajustes marcados en un archivo para llevarlo a otra PC o compartirlo">Exportar</Button>
+              <Button x:Name="BtnCargarSel" Style="{StaticResource BotonSutil}" ToolTip="Abre un perfil exportado (de esta u otra PC) y lo suma a tus perfiles">Importar</Button>
               </StackPanel>
             </WrapPanel>
           </DockPanel>
           <Grid Grid.Row="2">
             <Grid.ColumnDefinitions><ColumnDefinition Width="280"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="8" Padding="12,12,8,10" Margin="0,0,14,0">
+            <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="8" Padding="12,12,8,12" Margin="0,0,16,0">
               <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
               <StackPanel>
                 <StackPanel Margin="0,0,0,6">
                   <TextBlock x:Name="TxtContador" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource BrTexto}" Margin="0,0,0,8"/>
-                  <Button x:Name="BtnMarcarRec" Style="{StaticResource Boton}" Margin="0,0,0,10" HorizontalAlignment="Stretch" ToolTip="Marca los ajustes con la etiqueta verde &quot;Recomendado&quot; para tu equipo que todavía no están en efecto. Los &quot;Recomendado si...&quot; elegilos vos.">Marcar recomendados para mi PC</Button>
+                  <Button x:Name="BtnMarcarRec" Style="{StaticResource BotonAcento}" Margin="0,0,0,12" HorizontalAlignment="Stretch" ToolTip="Marca los ajustes con la etiqueta verde &quot;Recomendado&quot; para tu equipo que todavía no están en efecto. Los &quot;Recomendado si...&quot; elegilos vos.">Marcar recomendados para mi PC</Button>
                   <CheckBox x:Name="ChkSoloPerf" Margin="0,0,0,6" ToolTip="Muestra solo los ajustes que afectan el rendimiento o los FPS">Solo rendimiento</CheckBox>
                   <CheckBox x:Name="ChkSoloRec" Margin="0,0,0,8" ToolTip="Oculta los opcionales, los que son solución a un problema y los no recomendados">Solo recomendados</CheckBox>
-                  <TextBlock FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource BrAcento}" Margin="0,2,0,4">Mostrar según el estado:</TextBlock>
+                  <TextBlock FontWeight="SemiBold" FontSize="{StaticResource TamTexto}" Foreground="{DynamicResource BrAcento}" Margin="0,4,0,4">Mostrar según el estado:</TextBlock>
                   <RadioButton x:Name="RbEstTodos" GroupName="EstadoAj" IsChecked="True" Margin="0,0,0,4">Todos</RadioButton>
                   <RadioButton x:Name="RbEstEfecto" GroupName="EstadoAj" Margin="0,0,0,4" ToolTip="Los que ya están aplicados en tu Windows">En efecto</RadioButton>
                   <RadioButton x:Name="RbEstParte" GroupName="EstadoAj" Margin="0,0,0,4" ToolTip="Los que están aplicados a medias: debajo de cada uno dice qué les falta">En parte</RadioButton>
                   <RadioButton x:Name="RbEstSin" GroupName="EstadoAj" Margin="0,0,0,4" ToolTip="Los que todavía no están aplicados">Sin aplicar</RadioButton>
-                  <RadioButton x:Name="RbEstMarcados" GroupName="EstadoAj" Margin="0,0,0,10" ToolTip="Los que tenés tildados ahora: revisalos antes de aplicar y destildá los que marcaste por error">Marcados por vos</RadioButton>
-                  <TextBlock TextWrapping="Wrap" FontSize="11.5" Foreground="{DynamicResource BrTextoSuave}" Margin="0,0,0,10">Cada ajuste dice si es Recomendado (verde), Recomendado si... (depende de lo que uses), Opcional, Solo si te pasa o No recomendado, según tu equipo. Marcá lo que quieras y tocá "Aplicar".</TextBlock>
-                  <TextBlock FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource BrAcento}" Margin="0,4,0,4">Ir a una categoría:</TextBlock>
+                  <RadioButton x:Name="RbEstMarcados" GroupName="EstadoAj" Margin="0,0,0,12" ToolTip="Los que tenés tildados ahora: revisalos antes de aplicar y destildá los que marcaste por error">Marcados por vos</RadioButton>
+                  <TextBlock TextWrapping="Wrap" FontSize="{StaticResource TamPie}" Foreground="{DynamicResource BrTextoSuave}" Margin="0,0,0,12">Cada ajuste dice si es Recomendado (verde), Recomendado si... (depende de lo que uses), Opcional, Solo si te pasa o No recomendado, según tu equipo. Marcá lo que quieras y tocá "Aplicar".</TextBlock>
+                  <TextBlock FontWeight="SemiBold" FontSize="{StaticResource TamTexto}" Foreground="{DynamicResource BrAcento}" Margin="0,4,0,4">Ir a una categoría:</TextBlock>
                 </StackPanel>
                 <StackPanel x:Name="PanelIrA"/>
               </StackPanel>
@@ -20737,9 +21562,9 @@ $xaml = @'
       </TabItem>
 
       <TabItem Header="Historial" Tag="Historial">
-        <DockPanel Margin="14">
+        <DockPanel Margin="12">
           <StackPanel DockPanel.Dock="Top">
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Cambios aplicados por Chauri Tune</TextBlock>
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Cambios aplicados por Chauri Tune</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Todo lo que la herramienta cambió y tiene guardado para deshacer, del más reciente al más viejo. Podés deshacer cada ajuste por separado.</TextBlock>
             <WrapPanel Margin="0,0,0,6">
               <Button x:Name="BtnHistActualizar" Style="{StaticResource BotonGris}">Actualizar lista</Button>
@@ -20755,25 +21580,35 @@ $xaml = @'
               <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
               <StackPanel>
                 <StackPanel Margin="0,0,0,6">
-                  <TextBlock FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource BrAcento}" Margin="0,0,0,4">Buscar:</TextBlock>
-                  <TextBox x:Name="TxtBuscarHist" Padding="6,5" Margin="0,0,4,10" ToolTip="Por nombre del ajuste, servicio, tarea o clave del registro (Esc borra la búsqueda)"/>
-                  <TextBlock FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource BrAcento}" Margin="0,2,0,4">Mostrar:</TextBlock>
+                  <Grid Margin="0,0,4,12">
+                    <TextBox x:Name="TxtBuscarHist" Style="{StaticResource CajaBuscar}" ToolTip="Por nombre del ajuste, servicio, tarea o clave del registro (Esc borra la búsqueda)"/>
+                    <TextBlock>
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource AyudaBuscar}">
+                          <Setter Property="Visibility" Value="Collapsed"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Text, ElementName=TxtBuscarHist}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>Buscar:</TextBlock>
+                  </Grid>
+                  <TextBlock FontWeight="SemiBold" FontSize="{StaticResource TamTexto}" Foreground="{DynamicResource BrAcento}" Margin="0,2,0,4">Mostrar:</TextBlock>
                   <RadioButton x:Name="RbHistTodos" GroupName="TipoHist" IsChecked="True" Margin="0,0,0,4">Todos</RadioButton>
                   <RadioButton x:Name="RbHistDeshacer" GroupName="TipoHist" Margin="0,0,0,4" ToolTip="Los que tienen guardado el valor anterior">Se pueden deshacer</RadioButton>
                   <RadioButton x:Name="RbHistHecho" GroupName="TipoHist" Margin="0,0,0,10" ToolTip="Limpiezas y apps quitadas">No se pueden deshacer</RadioButton>
-                  <TextBlock FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource BrAcento}" Margin="0,2,0,4">Cuándo:</TextBlock>
+                  <TextBlock FontWeight="SemiBold" FontSize="{StaticResource TamTexto}" Foreground="{DynamicResource BrAcento}" Margin="0,2,0,4">Cuándo:</TextBlock>
                   <RadioButton x:Name="RbHistSiempre" GroupName="FechaHist" IsChecked="True" Margin="0,0,0,4">Cualquier fecha</RadioButton>
                   <RadioButton x:Name="RbHistHoy" GroupName="FechaHist" Margin="0,0,0,4">Hoy</RadioButton>
                   <RadioButton x:Name="RbHistSemana" GroupName="FechaHist" Margin="0,0,0,4">Últimos 7 días</RadioButton>
                   <RadioButton x:Name="RbHistMes" GroupName="FechaHist" Margin="0,0,0,10">Últimos 30 días</RadioButton>
-                  <TextBlock FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource BrAcento}" Margin="0,4,0,4">Categoría:</TextBlock>
+                  <TextBlock FontWeight="SemiBold" FontSize="{StaticResource TamTexto}" Foreground="{DynamicResource BrAcento}" Margin="0,4,0,4">Categoría:</TextBlock>
                 </StackPanel>
                 <StackPanel x:Name="PanelHistCat"/>
               </StackPanel>
               </ScrollViewer>
             </Border>
             <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-              <StackPanel Margin="0,0,8,0"><TextBlock x:Name="TxtHistDeshechos" Visibility="Collapsed" TextWrapping="Wrap" FontSize="12.5" Margin="0,0,0,10" Foreground="{DynamicResource BrTextoSuave}"/><StackPanel x:Name="PanelHist"/></StackPanel>
+              <StackPanel Margin="0,0,8,0"><TextBlock x:Name="TxtHistDeshechos" Visibility="Collapsed" TextWrapping="Wrap" FontSize="{StaticResource TamTexto}" Margin="0,0,0,10" Foreground="{DynamicResource BrTextoSuave}"/><StackPanel x:Name="PanelHist"/></StackPanel>
             </ScrollViewer>
           </Grid>
         </DockPanel>
@@ -20790,20 +21625,32 @@ $xaml = @'
               <Button x:Name="BtnLimpiarInst" Style="{StaticResource BotonGris}">Limpiar selección</Button>
             </WrapPanel>
             <DockPanel Margin="0,4,0,0">
-              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                <TextBlock VerticalAlignment="Center" Margin="10,0,6,6" Foreground="{DynamicResource BrTextoSuave}">Buscar:</TextBlock>
-                <TextBox x:Name="TxtBuscarIn" Width="220" Padding="6,5" VerticalAlignment="Top"/>
-              </StackPanel>
+              <Grid DockPanel.Dock="Right" Width="240" Margin="12,0,0,4" VerticalAlignment="Top">
+                <TextBox x:Name="TxtBuscarIn" Style="{StaticResource CajaBuscar}"/>
+                <TextBlock>
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource AyudaBuscar}">
+                      <Setter Property="Visibility" Value="Collapsed"/>
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding Text, ElementName=TxtBuscarIn}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>Buscar:</TextBlock>
+              </Grid>
               <WrapPanel>
-                <TextBlock VerticalAlignment="Center" Margin="0,0,8,6" Foreground="{DynamicResource BrTextoSuave}">Packs:</TextBlock>
-                <Button x:Name="BtnPackBasico" Style="{StaticResource BotonGris}">Básico</Button>
-                <Button x:Name="BtnPackGaming" Style="{StaticResource BotonGris}">Gaming</Button>
-                <Button x:Name="BtnPackProd" Style="{StaticResource BotonGris}">Producción</Button>
-                <Button x:Name="BtnPackTrabajo" Style="{StaticResource BotonGris}">Trabajo</Button>
+                <TextBlock VerticalAlignment="Center" Margin="0,0,8,4" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Packs:</TextBlock>
+                <Border Style="{StaticResource GrupoSegmentado}" Margin="0,0,8,4" VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal">
+                    <Button x:Name="BtnPackBasico" Style="{StaticResource BotonPerfil}">Básico</Button>
+                    <Button x:Name="BtnPackGaming" Style="{StaticResource BotonPerfil}">Gaming</Button>
+                    <Button x:Name="BtnPackProd" Style="{StaticResource BotonPerfil}">Producción</Button>
+                    <Button x:Name="BtnPackTrabajo" Style="{StaticResource BotonPerfil}">Trabajo</Button>
+                  </StackPanel>
+                </Border>
               </WrapPanel>
             </DockPanel>
           </StackPanel>
-          <TextBlock Grid.Row="1" Foreground="{DynamicResource BrTextoSuave}" FontSize="12" Margin="0,0,0,8" TextWrapping="Wrap">Usa winget, el instalador oficial de Windows (en Windows 10, si no lo tenés, instalá "Instalador de aplicaciones" desde la Microsoft Store). Los programas se descargan desde sus repositorios oficiales. Los packs solo marcan casillas: revisá y tocá "Instalar".</TextBlock>
+          <TextBlock Grid.Row="1" Foreground="{DynamicResource BrTextoSuave}" FontSize="{StaticResource TamPie}" Margin="0,0,0,8" TextWrapping="Wrap">Usa winget, el instalador oficial de Windows (en Windows 10, si no lo tenés, instalá "Instalador de aplicaciones" desde la Microsoft Store). Los programas se descargan desde sus repositorios oficiales. Los packs solo marcan casillas: revisá y tocá "Instalar".</TextBlock>
           <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="PanelInstalar"/></ScrollViewer>
         </Grid>
       </TabItem>
@@ -20812,25 +21659,37 @@ $xaml = @'
         <Grid Margin="12">
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*" MinHeight="150"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <DockPanel Margin="0,0,0,2">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-              <TextBlock VerticalAlignment="Center" Margin="10,0,8,6" Foreground="{DynamicResource BrTextoSuave}">Buscar:</TextBlock>
-              <TextBox x:Name="TxtDesBuscar" Width="260" Padding="6,6" VerticalAlignment="Top"/>
-            </StackPanel>
+            <Grid DockPanel.Dock="Right" Width="260" Margin="12,0,0,4" VerticalAlignment="Top">
+              <TextBox x:Name="TxtDesBuscar" Style="{StaticResource CajaBuscar}"/>
+              <TextBlock>
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock" BasedOn="{StaticResource AyudaBuscar}">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Text, ElementName=TxtDesBuscar}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBlock.Style>Buscar:</TextBlock>
+            </Grid>
             <StackPanel Orientation="Horizontal">
               <Button x:Name="BtnDesDesinstalar" Style="{StaticResource BotonRojo}">Desinstalar seleccionados</Button>
               <Button x:Name="BtnDesActualizar" Style="{StaticResource BotonGris}">Actualizar lista</Button>
-              <TextBlock VerticalAlignment="Center" Margin="8,0,0,6" Foreground="{DynamicResource BrTextoSuave}" FontSize="12">Elegí uno o varios con Ctrl o Shift + clic.</TextBlock>
+              <TextBlock VerticalAlignment="Center" Margin="8,0,0,6" Foreground="{DynamicResource BrTextoSuave}" FontSize="{StaticResource TamPie}">Elegí uno o varios con Ctrl o Shift + clic.</TextBlock>
             </StackPanel>
           </DockPanel>
           <WrapPanel Grid.Row="1" Margin="0,0,0,6">
-            <TextBlock VerticalAlignment="Center" Margin="0,0,8,6" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Mostrar:</TextBlock>
-            <Button x:Name="BtnDesTodos" Style="{StaticResource BotonChico}">Todo</Button>
-            <Button x:Name="BtnDesProgramas" Style="{StaticResource BotonChico}">Programas</Button>
-            <Button x:Name="BtnDesJuegos" Style="{StaticResource BotonChico}">Juegos y lanzadores</Button>
-            <Button x:Name="BtnDesTienda" Style="{StaticResource BotonChico}">Apps de la Tienda</Button>
-            <Button x:Name="BtnDesMasUso" Style="{StaticResource BotonChico}" ToolTip="Los programas y juegos que más usás, de más a menos (horas de uso y uso reciente)">Lo que más usás</Button>
-            <Button x:Name="BtnDesSinUso" Style="{StaticResource BotonChico}">Los que no usás</Button>
-            <ComboBox x:Name="CmbDesDias" Width="82" Margin="0,0,6,6" Padding="10,5" FontSize="12.5" SelectedIndex="3" ToolTip="Cuántos días sin usar para que aparezca en &quot;Los que no usás&quot;">
+            <TextBlock VerticalAlignment="Center" Margin="0,0,8,4" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Mostrar:</TextBlock>
+            <Border Style="{StaticResource GrupoSegmentado}" Margin="0,0,8,4" VerticalAlignment="Center">
+              <WrapPanel>
+                <Button x:Name="BtnDesTodos" Style="{StaticResource BotonPerfil}">Todo</Button>
+                <Button x:Name="BtnDesProgramas" Style="{StaticResource BotonPerfil}">Programas</Button>
+                <Button x:Name="BtnDesJuegos" Style="{StaticResource BotonPerfil}">Juegos y lanzadores</Button>
+                <Button x:Name="BtnDesTienda" Style="{StaticResource BotonPerfil}">Apps de la Tienda</Button>
+                <Button x:Name="BtnDesMasUso" Style="{StaticResource BotonPerfil}" ToolTip="Los programas y juegos que más usás, de más a menos (horas de uso y uso reciente)">Lo que más usás</Button>
+                <Button x:Name="BtnDesSinUso" Style="{StaticResource BotonPerfil}">Los que no usás</Button>
+              </WrapPanel>
+            </Border>
+            <ComboBox x:Name="CmbDesDias" Width="82" Margin="0,0,8,4" Padding="10,5" FontSize="{StaticResource TamTexto}" SelectedIndex="3" VerticalAlignment="Center" ToolTip="Cuántos días sin usar para que aparezca en &quot;Los que no usás&quot;">
               <ComboBoxItem>5 días</ComboBoxItem>
               <ComboBoxItem>10 días</ComboBoxItem>
               <ComboBoxItem>15 días</ComboBoxItem>
@@ -20839,10 +21698,14 @@ $xaml = @'
               <ComboBoxItem>90 días</ComboBoxItem>
             </ComboBox>
             <StackPanel Orientation="Horizontal">
-            <TextBlock VerticalAlignment="Center" Margin="8,0,6,6" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Ordenar:</TextBlock>
-            <Button x:Name="BtnDesOrdNombre" Style="{StaticResource BotonChico}" ToolTip="Tocalo otra vez para invertir el orden">Nombre</Button>
-            <Button x:Name="BtnDesOrdTamano" Style="{StaticResource BotonChico}" ToolTip="Primero los que más ocupan; tocalo otra vez para ver primero los que menos ocupan">Tamaño</Button>
-            <Button x:Name="BtnDesOrdFecha" Style="{StaticResource BotonChico}" ToolTip="Primero los instalados hace menos; tocalo otra vez para ver primero los más antiguos">Más recientes</Button>
+            <TextBlock VerticalAlignment="Center" Margin="8,0,8,4" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Ordenar:</TextBlock>
+            <Border Style="{StaticResource GrupoSegmentado}" Margin="0,0,0,4" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal">
+                <Button x:Name="BtnDesOrdNombre" Style="{StaticResource BotonPerfil}" ToolTip="Tocalo otra vez para invertir el orden">Nombre</Button>
+                <Button x:Name="BtnDesOrdTamano" Style="{StaticResource BotonPerfil}" ToolTip="Primero los que más ocupan; tocalo otra vez para ver primero los que menos ocupan">Tamaño</Button>
+                <Button x:Name="BtnDesOrdFecha" Style="{StaticResource BotonPerfil}" ToolTip="Primero los instalados hace menos; tocalo otra vez para ver primero los más antiguos">Más recientes</Button>
+              </StackPanel>
+            </Border>
             </StackPanel>
           </WrapPanel>
           <Border Grid.Row="2" Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1,1,1,0" Padding="13,7,30,7">
@@ -20870,7 +21733,7 @@ $xaml = @'
                 <Button x:Name="BtnDesWinget" Style="{StaticResource BotonGris}">Probar con winget</Button>
                 <Button x:Name="BtnDesForzar" Style="{StaticResource BotonGris}">Forzar eliminación (programa roto)</Button>
               </WrapPanel>
-              <TextBlock TextWrapping="Wrap" FontWeight="Normal" FontSize="12" Margin="0,8,0,0" Foreground="{DynamicResource BrTextoSuave}">Se usa el desinstalador oficial de cada programa (algunos hacen preguntas) y después se verifica que de verdad se haya ido. Los juegos de Steam se desinstalan desde Steam. Las apps del sistema, la Tienda y winget no aparecen, para que no se puedan romper. Respeta el modo simulación.</TextBlock>
+              <TextBlock TextWrapping="Wrap" FontWeight="Normal" FontSize="{StaticResource TamPie}" Margin="0,8,0,0" Foreground="{DynamicResource BrTextoSuave}">Se usa el desinstalador oficial de cada programa (algunos hacen preguntas) y después se verifica que de verdad se haya ido. Los juegos de Steam se desinstalan desde Steam. Las apps del sistema, la Tienda y winget no aparecen, para que no se puedan romper. Respeta el modo simulación.</TextBlock>
             </StackPanel>
             </ScrollViewer>
           </Expander>
@@ -20897,24 +21760,32 @@ $xaml = @'
             <Button x:Name="BtnAppsDeshacer" Style="{StaticResource BotonGris}">Deshacer lo marcado</Button>
             <Button x:Name="BtnAppsMedir" Style="{StaticResource BotonGris}">Ver cuánto ocupa la caché</Button>
             <Button x:Name="BtnAppsActualizar" Style="{StaticResource BotonGris}">Actualizar</Button>
-            <TextBlock x:Name="TxtAppsResumen" VerticalAlignment="Center" Margin="8,0,0,6" FontSize="12" Foreground="{DynamicResource BrTextoSuave}"/>
+            <TextBlock x:Name="TxtAppsResumen" VerticalAlignment="Center" Margin="8,0,0,6" FontSize="{StaticResource TamPie}" Foreground="{DynamicResource BrTextoSuave}"/>
           </WrapPanel>
           <WrapPanel Grid.Row="1" Margin="0,0,0,4">
-            <TextBlock VerticalAlignment="Center" Margin="0,0,8,6" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Mostrar:</TextBlock>
-            <Button x:Name="BtnAppsTodas" Style="{StaticResource BotonChico}">Todas</Button>
-            <Button x:Name="BtnAppsNav" Style="{StaticResource BotonChico}">Navegadores</Button>
-            <Button x:Name="BtnAppsCom" Style="{StaticResource BotonChico}">Comunicación</Button>
-            <Button x:Name="BtnAppsJuegos" Style="{StaticResource BotonChico}">Juegos</Button>
-            <Button x:Name="BtnAppsMulti" Style="{StaticResource BotonChico}">Multimedia</Button>
-            <Button x:Name="BtnAppsTrabajo" Style="{StaticResource BotonChico}">Trabajo</Button>
+            <TextBlock VerticalAlignment="Center" Margin="0,0,8,4" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Mostrar:</TextBlock>
+            <Border Style="{StaticResource GrupoSegmentado}" Margin="0,0,8,4" VerticalAlignment="Center">
+              <WrapPanel>
+                <Button x:Name="BtnAppsTodas" Style="{StaticResource BotonPerfil}">Todas</Button>
+                <Button x:Name="BtnAppsNav" Style="{StaticResource BotonPerfil}">Navegadores</Button>
+                <Button x:Name="BtnAppsCom" Style="{StaticResource BotonPerfil}">Comunicación</Button>
+                <Button x:Name="BtnAppsJuegos" Style="{StaticResource BotonPerfil}">Juegos</Button>
+                <Button x:Name="BtnAppsMulti" Style="{StaticResource BotonPerfil}">Multimedia</Button>
+                <Button x:Name="BtnAppsTrabajo" Style="{StaticResource BotonPerfil}">Trabajo</Button>
+              </WrapPanel>
+            </Border>
             <StackPanel Orientation="Horizontal">
-            <TextBlock VerticalAlignment="Center" Margin="8,0,6,6" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Ordenar:</TextBlock>
-            <Button x:Name="BtnAppsOrdUso" Style="{StaticResource BotonChico}" ToolTip="Primero las que usaste hace menos; tocalo otra vez para invertir">Más usadas</Button>
-            <Button x:Name="BtnAppsOrdNombre" Style="{StaticResource BotonChico}" ToolTip="Tocalo otra vez para invertir el orden">Nombre (A-Z)</Button>
-            <Button x:Name="BtnAppsOrdCache" Style="{StaticResource BotonChico}" ToolTip="Primero las que más caché tienen; tocalo otra vez para invertir">Caché más pesada</Button>
+            <TextBlock VerticalAlignment="Center" Margin="0,0,8,4" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Ordenar:</TextBlock>
+            <Border Style="{StaticResource GrupoSegmentado}" Margin="0,0,0,4" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal">
+                <Button x:Name="BtnAppsOrdUso" Style="{StaticResource BotonPerfil}" ToolTip="Primero las que usaste hace menos; tocalo otra vez para invertir">Más usadas</Button>
+                <Button x:Name="BtnAppsOrdNombre" Style="{StaticResource BotonPerfil}" ToolTip="Tocalo otra vez para invertir el orden">Nombre (A-Z)</Button>
+                <Button x:Name="BtnAppsOrdCache" Style="{StaticResource BotonPerfil}" ToolTip="Primero las que más caché tienen; tocalo otra vez para invertir">Caché más pesada</Button>
+              </StackPanel>
+            </Border>
             </StackPanel>
           </WrapPanel>
-          <TextBlock Grid.Row="2" TextWrapping="Wrap" Margin="0,0,0,8" FontSize="12" Foreground="{DynamicResource BrTextoSuave}">Solo aparecen las apps que tenés instaladas. Marcá en cada tarjeta lo que quieras y tocá "Optimizar lo marcado". Todo se deshace desde acá (la telemetría también desde Historial). Para cambiar la aceleración o limpiar la caché, la app tiene que estar cerrada.</TextBlock>
+          <TextBlock Grid.Row="2" TextWrapping="Wrap" Margin="0,0,0,8" FontSize="{StaticResource TamPie}" Foreground="{DynamicResource BrTextoSuave}">Solo aparecen las apps que tenés instaladas. Marcá en cada tarjeta lo que quieras y tocá "Optimizar lo marcado". Todo se deshace desde acá (la telemetría también desde Historial). Para cambiar la aceleración o limpiar la caché, la app tiene que estar cerrada.</TextBlock>
           <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><WrapPanel x:Name="PanelMisApps"/></ScrollViewer>
         </Grid>
       </TabItem>
@@ -20929,10 +21800,21 @@ $xaml = @'
             <RadioButton x:Name="RbInicioTodos" GroupName="FiltroInicio" IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0">Todos</RadioButton>
             <RadioButton x:Name="RbInicioActivos" GroupName="FiltroInicio" VerticalAlignment="Center" Margin="0,0,14,0">Arrancan con Windows</RadioButton>
             <RadioButton x:Name="RbInicioDesact" GroupName="FiltroInicio" VerticalAlignment="Center" Margin="0,0,14,0">Deshabilitados</RadioButton>
-            <TextBox x:Name="TxtBuscarInicio" Width="180" VerticalAlignment="Center" VerticalContentAlignment="Center" Padding="6,3" ToolTip="Buscar por nombre o por ruta"/>
+            <Grid Width="240" VerticalAlignment="Center" Margin="0,0,0,4">
+              <TextBox x:Name="TxtBuscarInicio" Style="{StaticResource CajaBuscar}" ToolTip="Buscar por nombre o por ruta"/>
+              <TextBlock>
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock" BasedOn="{StaticResource AyudaBuscar}">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Text, ElementName=TxtBuscarInicio}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBlock.Style>Buscar por nombre o por ruta</TextBlock>
+            </Grid>
           </WrapPanel>
-          <StackPanel Grid.Row="1"><TextBlock Foreground="{DynamicResource BrTextoSuave}" FontSize="12" Margin="0,0,0,8" TextWrapping="Wrap">Programas que arrancan con Windows. Marcado = arranca con Windows. Desmarcá lo que no necesites para que el equipo inicie más rápido y use menos memoria, y tocá "Aplicar". No se desinstala nada y podés volver a marcarlo cuando quieras. Es la misma lista que el Administrador de tareas.</TextBlock>
-            <TextBlock x:Name="TxtArranque" Visibility="Collapsed" FontSize="12.5" FontWeight="SemiBold" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="{DynamicResource BrTexto}"/></StackPanel>
+          <StackPanel Grid.Row="1"><TextBlock Foreground="{DynamicResource BrTextoSuave}" FontSize="{StaticResource TamPie}" Margin="0,0,0,8" TextWrapping="Wrap">Programas que arrancan con Windows. Marcado = arranca con Windows. Desmarcá lo que no necesites para que el equipo inicie más rápido y use menos memoria, y tocá "Aplicar". No se desinstala nada y podés volver a marcarlo cuando quieras. Es la misma lista que el Administrador de tareas.</TextBlock>
+            <TextBlock x:Name="TxtArranque" Visibility="Collapsed" FontSize="{StaticResource TamTexto}" FontWeight="SemiBold" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="{DynamicResource BrTexto}"/></StackPanel>
           <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="PanelInicio"/></ScrollViewer>
           <Expander Grid.Row="3" Header="Arranques ocultos: servicios y tareas que instalan los programas" Margin="0,10,0,0" FontWeight="SemiBold">
             <StackPanel Margin="12,6,12,10">
@@ -20961,8 +21843,18 @@ $xaml = @'
           <DockPanel Grid.Row="1" Margin="0,0,0,6">
             <Button x:Name="BtnSvcActualizar" DockPanel.Dock="Right" Style="{StaticResource BotonChico}" Margin="10,0,0,6">Actualizar lista</Button>
             <WrapPanel>
-              <TextBlock VerticalAlignment="Center" Margin="0,0,8,6" Foreground="{DynamicResource BrTextoSuave}">Buscar:</TextBlock>
-              <TextBox x:Name="TxtSvcBuscar" Width="260" Padding="6,6" Margin="0,0,14,6" VerticalAlignment="Center"/>
+              <Grid Width="260" Margin="0,0,16,4" VerticalAlignment="Center">
+                <TextBox x:Name="TxtSvcBuscar" Style="{StaticResource CajaBuscar}"/>
+                <TextBlock>
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource AyudaBuscar}">
+                      <Setter Property="Visibility" Value="Collapsed"/>
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding Text, ElementName=TxtSvcBuscar}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>Buscar:</TextBlock>
+              </Grid>
               <CheckBox x:Name="ChkSvcAuto" VerticalAlignment="Center" Margin="0,0,0,6">Solo los que arrancan con Windows</CheckBox>
             </WrapPanel>
           </DockPanel>
@@ -20980,14 +21872,14 @@ $xaml = @'
           <Border Grid.Row="4" Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="4" Padding="12,8" Margin="0,8,0,0">
             <TextBlock x:Name="TxtSvcDesc" TextWrapping="Wrap"/>
           </Border>
-          <TextBlock Grid.Row="5" Foreground="{DynamicResource BrTextoSuave}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap">"Manual" es la opción más segura. Los servicios esenciales están protegidos y no se pueden cambiar. Cada cambio guarda el valor original y respeta el modo simulación. Para los casos más comunes conviene usar los ajustes del grupo "Servicios" de la pestaña Ajustes, que explican qué hace cada uno.</TextBlock>
+          <TextBlock Grid.Row="5" Foreground="{DynamicResource BrTextoSuave}" FontSize="{StaticResource TamPie}" Margin="0,6,0,0" TextWrapping="Wrap">"Manual" es la opción más segura. Los servicios esenciales están protegidos y no se pueden cambiar. Cada cambio guarda el valor original y respeta el modo simulación. Para los casos más comunes conviene usar los ajustes del grupo "Servicios" de la pestaña Ajustes, que explican qué hace cada uno.</TextBlock>
         </Grid>
       </TabItem>
 
       <TabItem x:Name="TabJuegos" Header="Juegos" Tag="Juegos">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="14">
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Tus juegos</TextBlock>
+          <StackPanel Margin="16">
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Tus juegos</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Marcá los juegos que jugás (los instalados con Steam, Epic, Riot, EA app y otros se detectan solos, en cualquier disco). Chauri Tune te da consejos para cada uno, revisa requisitos como Secure Boot, marca los ajustes de Windows que más les sirven y los suma a tu guía personalizada.</TextBlock>
             <WrapPanel Margin="0,0,0,6">
               <Button x:Name="BtnJuegosDetectar" Style="{StaticResource BotonGris}">Detectar mis juegos</Button>
@@ -20995,8 +21887,8 @@ $xaml = @'
               <Button x:Name="BtnJuegosGpu" Style="{StaticResource BotonGris}">GPU de alto rendimiento para mis juegos</Button>
             </WrapPanel>
             <WrapPanel x:Name="PanelMisJuegos" Margin="0,4,0,8"/>
-            <TextBox x:Name="TxtJuegosRecom" IsReadOnly="True" Height="260" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="10" FontSize="12.5"/>
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,18,0,0">Modo juego automático</TextBlock>
+            <TextBox x:Name="TxtJuegosRecom" IsReadOnly="True" Height="260" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="10" FontSize="{StaticResource TamTexto}"/>
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,18,0,0">Modo juego automático</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Cuando abrís uno de tus juegos, prepara la PC como el Modo partida: activa el plan de energía de alto rendimiento (el de Chauri Tune si lo creaste) y lo que marcaste más abajo, sin cerrar programas ni cambiar los Hz con el juego abierto. Al cerrarlo, vuelve todo a como estaba. Funciona mientras Chauri Tune esté abierto (podés minimizarlo). En Ryzen X3D de dos CCD no cambia el plan, porque AMD necesita Equilibrado. Nunca toca la prioridad ni la afinidad de juegos con anti-cheat.</TextBlock>
             <CheckBox x:Name="ChkAuto" Margin="0,2,0,6">Activar el modo juego automático</CheckBox>
             <CheckBox x:Name="ChkAutoPrioridad" Margin="0,2,0,6">También subir la prioridad del juego a "Alta" (opcional: puede quitarle recursos a Discord o a la música de fondo)</CheckBox>
@@ -21010,9 +21902,9 @@ $xaml = @'
               <Button x:Name="BtnVigiaInstalar" Style="{StaticResource Boton}">Dejarlo fijo (sin Chauri Tune abierto)</Button>
               <Button x:Name="BtnVigiaQuitar" Style="{StaticResource BotonGris}">Quitar el modo fijo</Button>
             </WrapPanel>
-            <TextBlock x:Name="TxtVigia" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource BrTextoSuave}"/>
+            <TextBlock x:Name="TxtVigia" TextWrapping="Wrap" FontSize="{StaticResource TamPie}" Foreground="{DynamicResource BrTextoSuave}"/>
             <Separator Margin="0,18,0,12"/>
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Modo partida</TextBlock>
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Modo partida</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Antes de jugar, prepara la PC con un botón (o desde el panel rápido) y al terminar vuelve todo a como estaba. Cierra los programas que elijas (navegador, launchers que no usás para ese juego, OneDrive, Teams, fondos animados...) y después los vuelve a abrir: los que tienen ventana se cierran como si tocaras la X (el navegador recupera sus pestañas y, si algo pregunta si guardar, queda abierto para que respondas); los que corren en segundo plano se terminan. Guardá lo que tengas abierto antes. Si se corta la luz o se reinicia la PC en medio de una partida, al volver a abrir Chauri Tune se restaura todo. Lo que marcás queda recordado para la próxima.</TextBlock>
             <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
               <WrapPanel x:Name="PanelPartida"/>
@@ -21024,13 +21916,13 @@ $xaml = @'
             <CheckBox x:Name="ChkSesMem" IsChecked="True" Margin="0,2,0,6">Vaciar una vez la memoria en espera, solo si queda poca libre (nunca la que usan los programas)</CheckBox>
             <CheckBox x:Name="ChkSesFondo" Margin="0,2,0,6">Bajar la prioridad de los programas de fondo (opcional: ayuda solo si algo de fondo usa el procesador; nunca toca juegos, anti-cheats, audio, Discord ni OBS)</CheckBox>
             <CheckBox x:Name="ChkSesTimer" Margin="0,2,0,6">Temporizador de Windows en 0,5 ms solo durante la partida (opcional, Windows 11: necesita el ajuste "Temporizador de alta resolución global")</CheckBox>
-            <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,8" Foreground="{DynamicResource BrTextoSuave}">El modo juego automático usa las mismas casillas (menos cerrar programas y los Hz) cuando abrís uno de tus juegos. La indexación de Windows no se pausa: Windows ya la frena sola mientras usás la PC.</TextBlock>
+            <TextBlock TextWrapping="Wrap" FontSize="{StaticResource TamPie}" Margin="0,0,0,8" Foreground="{DynamicResource BrTextoSuave}">El modo juego automático usa las mismas casillas (menos cerrar programas y los Hz) cuando abrís uno de tus juegos. La indexación de Windows no se pausa: Windows ya la frena sola mientras usás la PC.</TextBlock>
             <WrapPanel Margin="0,0,0,16">
               <Button x:Name="BtnPartidaIniciar" Style="{StaticResource Boton}">Empezar la partida</Button>
               <Button x:Name="BtnPartidaVolver" Style="{StaticResource BotonGris}" IsEnabled="False">Terminar la partida (volver todo como estaba)</Button>
               <Button x:Name="BtnPartidaLista" Style="{StaticResource BotonGris}">Actualizar lista de programas abiertos</Button>
             </WrapPanel>
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Optimizar un juego en particular</TextBlock>
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Optimizar un juego en particular</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,10" Foreground="{DynamicResource BrTextoSuave}">Elegí el ejecutable (.exe) de tu juego y aplicá ajustes solo para ese juego. No toca el resto del sistema y se puede quitar cuando quieras. Respeta el modo simulación.</TextBlock>
             <DockPanel Margin="0,0,0,10">
               <Button x:Name="BtnJuegoElegir" DockPanel.Dock="Left" Style="{StaticResource BotonGris}">Elegir juego (.exe)...</Button>
@@ -21039,19 +21931,19 @@ $xaml = @'
             <CheckBox x:Name="ChkJuegoGpu" IsChecked="True" Margin="0,4,0,8">
               <StackPanel>
                 <TextBlock FontWeight="SemiBold">Usar la GPU de alto rendimiento</TextBlock>
-                <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrTextoSuave}">Le indica a Windows que ese juego use siempre la placa de video más potente. Imprescindible en notebooks y en PC con gráficos integrados más placa dedicada. Equivale a Configuración > Sistema > Pantalla > Gráficos.</TextBlock>
+                <TextBlock FontSize="{StaticResource TamPie}" TextWrapping="Wrap" Foreground="{DynamicResource BrTextoSuave}">Le indica a Windows que ese juego use siempre la placa de video más potente. Imprescindible en notebooks y en PC con gráficos integrados más placa dedicada. Equivale a Configuración > Sistema > Pantalla > Gráficos.</TextBlock>
               </StackPanel>
             </CheckBox>
             <CheckBox x:Name="ChkJuegoFso" Margin="0,4,0,8">
               <StackPanel>
                 <TextBlock FontWeight="SemiBold">Desactivar las optimizaciones de pantalla completa (solo si da problemas)</TextBlock>
-                <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrTextoSuave}">Soluciona tirones, parpadeos o fallos de pantalla completa en algunos juegos viejos o puntuales. En la mayoría de los juegos modernos conviene dejarlas activadas.</TextBlock>
+                <TextBlock FontSize="{StaticResource TamPie}" TextWrapping="Wrap" Foreground="{DynamicResource BrTextoSuave}">Soluciona tirones, parpadeos o fallos de pantalla completa en algunos juegos viejos o puntuales. En la mayoría de los juegos modernos conviene dejarlas activadas.</TextBlock>
               </StackPanel>
             </CheckBox>
             <CheckBox x:Name="ChkJuegoPrioridad" Margin="0,4,0,8">
               <StackPanel>
                 <TextBlock FontWeight="SemiBold">Prioridad Alta fija para este juego</TextBlock>
-                <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource BrTextoSuave}">Windows le da prioridad Alta al juego cada vez que se abre, sin dejar nada corriendo de fondo (se guarda en las opciones del ejecutable, Image File Execution Options). Ayuda sobre todo si jugás con muchas cosas abiertas (navegador, Discord, OBS); con la PC tranquila la diferencia es mínima. Se aplica a todo programa con ese mismo nombre de .exe. Algunos anti-cheat pueden volver la prioridad a Normal: en ese caso simplemente no tiene efecto.</TextBlock>
+                <TextBlock FontSize="{StaticResource TamPie}" TextWrapping="Wrap" Foreground="{DynamicResource BrTextoSuave}">Windows le da prioridad Alta al juego cada vez que se abre, sin dejar nada corriendo de fondo (se guarda en las opciones del ejecutable, Image File Execution Options). Ayuda sobre todo si jugás con muchas cosas abiertas (navegador, Discord, OBS); con la PC tranquila la diferencia es mínima. Se aplica a todo programa con ese mismo nombre de .exe. Algunos anti-cheat pueden volver la prioridad a Normal: en ese caso simplemente no tiene efecto.</TextBlock>
               </StackPanel>
             </CheckBox>
             <WrapPanel Margin="0,10,0,0">
@@ -21059,7 +21951,7 @@ $xaml = @'
               <Button x:Name="BtnJuegoQuitar" Style="{StaticResource BotonRojo}">Quitar ajustes de este juego</Button>
               <Button x:Name="BtnJuegoListar" Style="{StaticResource BotonGris}">Actualizar lista</Button>
             </WrapPanel>
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,18,0,6">Juegos con ajustes propios</TextBlock>
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,18,0,6">Juegos con ajustes propios</TextBlock>
             <TextBox x:Name="TxtJuegosLista" IsReadOnly="True" Height="150" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="8"/>
           </StackPanel>
         </ScrollViewer>
@@ -21067,22 +21959,22 @@ $xaml = @'
 
       <TabItem x:Name="TabMedir" Header="Medir FPS" Tag="Medir FPS">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="14">
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Medí tus FPS reales antes y después</TextBlock>
+          <StackPanel Margin="16">
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Medí tus FPS reales antes y después</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,10" Foreground="{DynamicResource BrTextoSuave}">Usa PresentMon, la herramienta gratuita y de código abierto de Intel que usan los sitios de reviews. Mide cada cuadro que dibuja el juego y calcula el promedio, el 1 % low, el 0,1 % low y los tirones. Así comprobás con datos si un ajuste te sirvió en TU PC. Funciona también en modo simulación: medir no cambia nada en Windows.</TextBlock>
             <WrapPanel Margin="0,0,0,4">
               <Button x:Name="BtnPmInstalar" Style="{StaticResource Boton}">Instalar PresentMon</Button>
               <Button x:Name="BtnPmBuscar" Style="{StaticResource BotonGris}">Elegir PresentMon.exe...</Button>
             </WrapPanel>
-            <TextBlock x:Name="TxtPmEstado" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,12" Foreground="{DynamicResource BrTextoSuave}"/>
-            <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">1. Elegí el juego</TextBlock>
+            <TextBlock x:Name="TxtPmEstado" TextWrapping="Wrap" FontSize="{StaticResource TamPie}" Margin="0,0,0,12" Foreground="{DynamicResource BrTextoSuave}"/>
+            <TextBlock FontSize="{StaticResource TamCuerpo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">1. Elegí el juego</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,2,0,6" Foreground="{DynamicResource BrTextoSuave}">Abrí el juego, volvé a esta ventana y elegilo de la lista (o escribí el nombre de su .exe).</TextBlock>
             <DockPanel Margin="0,0,0,6">
               <Button x:Name="BtnPmProcesos" DockPanel.Dock="Right" Style="{StaticResource BotonGris}" Margin="8,0,0,0">Actualizar lista de programas abiertos</Button>
               <TextBox x:Name="TxtPmProceso" Padding="6,6" VerticalAlignment="Center"/>
             </DockPanel>
             <ListBox x:Name="LstPmProcesos" Height="130" Background="{DynamicResource BrPanel}" Foreground="{DynamicResource BrTexto}" BorderBrush="{DynamicResource BrBorde}"/>
-            <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,14,0,0">2. Medí</TextBlock>
+            <TextBlock FontSize="{StaticResource TamCuerpo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,14,0,0">2. Medí</TextBlock>
             <WrapPanel Margin="0,6,0,6">
               <TextBlock VerticalAlignment="Center" Margin="0,0,6,0">Duración (segundos):</TextBlock>
               <TextBox x:Name="TxtPmDuracion" Width="60" Padding="6,5" Text="60" VerticalAlignment="Center"/>
@@ -21097,16 +21989,16 @@ $xaml = @'
               <Button x:Name="BtnPmCarpeta" Style="{StaticResource BotonGris}">Abrir carpeta de mediciones</Button>
               <Button x:Name="BtnPmBorrar" Style="{StaticResource BotonRojo}">Borrar historial</Button>
             </WrapPanel>
-            <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,14,0,6">3. Resultados</TextBlock>
-            <TextBox x:Name="TxtPmResultados" IsReadOnly="True" FontFamily="Consolas" FontSize="12.5" Height="280" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="8"/>
+            <TextBlock FontSize="{StaticResource TamCuerpo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,14,0,6">3. Resultados</TextBlock>
+            <TextBox x:Name="TxtPmResultados" IsReadOnly="True" FontFamily="Consolas" FontSize="{StaticResource TamTexto}" Height="280" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="8"/>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
 
       <TabItem Header="Salud" Tag="Salud">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="14">
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Chequeo de salud del equipo</TextBlock>
+          <StackPanel Margin="16">
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Chequeo de salud del equipo</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Revisa el estado de los discos (SMART, desgaste del SSD, horas de uso y temperatura), la batería en notebooks y los errores de hardware, apagados inesperados y pantallazos azules de los últimos 30 días. Solo lee: no cambia nada.</TextBlock>
             <WrapPanel Margin="0,0,0,6">
               <Button x:Name="BtnSalud" Style="{StaticResource Boton}">Hacer el chequeo</Button>
@@ -21115,8 +22007,8 @@ $xaml = @'
               <Button x:Name="BtnSaludTexto" Style="{StaticResource BotonGris}" Visibility="Collapsed" ToolTip="Muestra el informe como texto (el mismo que se copia)">Ver como texto</Button>
             </WrapPanel>
             <StackPanel x:Name="PanelSalud"/>
-            <TextBox x:Name="TxtSalud" IsReadOnly="True" Height="320" FontFamily="Consolas" FontSize="12.5" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="8" Text="Tocá &quot;Hacer el chequeo&quot;."/>
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,18,0,0">Monitor de temperaturas en vivo</TextBlock>
+            <TextBox x:Name="TxtSalud" IsReadOnly="True" Height="320" FontFamily="Consolas" FontSize="{StaticResource TamTexto}" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="8" Text="Tocá &quot;Hacer el chequeo&quot;."/>
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,18,0,0">Monitor de temperaturas en vivo</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Muestra temperaturas y uso mientras usás la PC, guarda el máximo alcanzado y avisa con un sonido si algo pasa del límite. Para ver todos los sensores (procesador incluido), instalá Libre Hardware Monitor desde la pestaña Instalar, abrilo y dejalo abierto: Chauri Tune lee sus datos. Sin él se muestran la placa NVIDIA (si tenés), los discos y la zona térmica de la placa madre.</TextBlock>
             <WrapPanel Margin="0,0,0,6">
               <Button x:Name="BtnMonIniciar" Style="{StaticResource Boton}">Iniciar monitor</Button>
@@ -21127,61 +22019,61 @@ $xaml = @'
               <TextBox x:Name="TxtLimGpu" Width="50" Padding="6,5" Text="85" VerticalAlignment="Top"/>
               <TextBlock VerticalAlignment="Center" Margin="6,0,0,6">°C</TextBlock>
             </WrapPanel>
-            <TextBox x:Name="TxtMonitor" IsReadOnly="True" Height="240" FontFamily="Consolas" FontSize="12.5" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="8"/>
+            <TextBox x:Name="TxtMonitor" IsReadOnly="True" Height="240" FontFamily="Consolas" FontSize="{StaticResource TamTexto}" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="8"/>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
 
       <TabItem Header="Monitor de recursos" Tag="Monitor">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="14">
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Monitor de recursos en vivo</TextBlock>
+          <StackPanel Margin="16">
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Monitor de recursos en vivo</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,10" Foreground="{DynamicResource BrTextoSuave}">Procesador, memoria, placa de video, disco y red, actualizados cada segundo mientras esta pestaña está abierta (al salir de la pestaña se detiene y no consume nada). Solo lee: no cambia nada.</TextBlock>
             <UniformGrid x:Name="PanelMonTarjetas" Rows="1">
               <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,10,10">
                 <StackPanel>
                   <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Procesador</TextBlock>
-                  <TextBlock x:Name="TxtMonCpu" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource BrTexto}" Margin="0,2,0,0">-</TextBlock>
-                  <TextBlock x:Name="TxtMonCpuDet" FontSize="11.5" Foreground="{DynamicResource BrTextoSuave}" TextWrapping="Wrap" Margin="0,0,0,4"> </TextBlock>
+                  <TextBlock x:Name="TxtMonCpu" FontSize="{StaticResource TamTitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrTexto}" Margin="0,2,0,0">-</TextBlock>
+                  <TextBlock x:Name="TxtMonCpuDet" FontSize="{StaticResource TamPie}" Foreground="{DynamicResource BrTextoSuave}" TextWrapping="Wrap" Margin="0,0,0,4"> </TextBlock>
                   <Canvas x:Name="CnvMonCpu" Height="34" ClipToBounds="True"/>
                 </StackPanel>
               </Border>
               <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,10,10">
                 <StackPanel>
                   <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Memoria RAM</TextBlock>
-                  <TextBlock x:Name="TxtMonRam" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource BrTexto}" Margin="0,2,0,0">-</TextBlock>
-                  <TextBlock x:Name="TxtMonRamDet" FontSize="11.5" Foreground="{DynamicResource BrTextoSuave}" TextWrapping="Wrap" Margin="0,0,0,4"> </TextBlock>
+                  <TextBlock x:Name="TxtMonRam" FontSize="{StaticResource TamTitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrTexto}" Margin="0,2,0,0">-</TextBlock>
+                  <TextBlock x:Name="TxtMonRamDet" FontSize="{StaticResource TamPie}" Foreground="{DynamicResource BrTextoSuave}" TextWrapping="Wrap" Margin="0,0,0,4"> </TextBlock>
                   <Canvas x:Name="CnvMonRam" Height="34" ClipToBounds="True"/>
                 </StackPanel>
               </Border>
               <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,10,10">
                 <StackPanel>
                   <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Placa de video</TextBlock>
-                  <TextBlock x:Name="TxtMonGpu" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource BrTexto}" Margin="0,2,0,0">-</TextBlock>
-                  <TextBlock x:Name="TxtMonGpuDet" FontSize="11.5" Foreground="{DynamicResource BrTextoSuave}" TextWrapping="Wrap" Margin="0,0,0,4"> </TextBlock>
+                  <TextBlock x:Name="TxtMonGpu" FontSize="{StaticResource TamTitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrTexto}" Margin="0,2,0,0">-</TextBlock>
+                  <TextBlock x:Name="TxtMonGpuDet" FontSize="{StaticResource TamPie}" Foreground="{DynamicResource BrTextoSuave}" TextWrapping="Wrap" Margin="0,0,0,4"> </TextBlock>
                   <Canvas x:Name="CnvMonGpu" Height="34" ClipToBounds="True"/>
                 </StackPanel>
               </Border>
               <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,10,10">
                 <StackPanel>
                   <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Disco</TextBlock>
-                  <TextBlock x:Name="TxtMonDisco" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource BrTexto}" Margin="0,2,0,0">-</TextBlock>
-                  <TextBlock x:Name="TxtMonDiscoDet" FontSize="11.5" Foreground="{DynamicResource BrTextoSuave}" TextWrapping="Wrap" Margin="0,0,0,4"> </TextBlock>
+                  <TextBlock x:Name="TxtMonDisco" FontSize="{StaticResource TamTitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrTexto}" Margin="0,2,0,0">-</TextBlock>
+                  <TextBlock x:Name="TxtMonDiscoDet" FontSize="{StaticResource TamPie}" Foreground="{DynamicResource BrTextoSuave}" TextWrapping="Wrap" Margin="0,0,0,4"> </TextBlock>
                   <Canvas x:Name="CnvMonDisco" Height="34" ClipToBounds="True"/>
                 </StackPanel>
               </Border>
               <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,10,10">
                 <StackPanel>
                   <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Red</TextBlock>
-                  <TextBlock x:Name="TxtMonRed" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource BrTexto}" Margin="0,2,0,0">-</TextBlock>
-                  <TextBlock x:Name="TxtMonRedDet" FontSize="11.5" Foreground="{DynamicResource BrTextoSuave}" TextWrapping="Wrap" Margin="0,0,0,4"> </TextBlock>
+                  <TextBlock x:Name="TxtMonRed" FontSize="{StaticResource TamTitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrTexto}" Margin="0,2,0,0">-</TextBlock>
+                  <TextBlock x:Name="TxtMonRedDet" FontSize="{StaticResource TamPie}" Foreground="{DynamicResource BrTextoSuave}" TextWrapping="Wrap" Margin="0,0,0,4"> </TextBlock>
                   <Canvas x:Name="CnvMonRed" Height="34" ClipToBounds="True"/>
                 </StackPanel>
               </Border>
             </UniformGrid>
             <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,10,10">
               <StackPanel>
-                <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BrTexto}">Limpieza rápida</TextBlock>
+                <TextBlock FontSize="{StaticResource TamCuerpo}" FontWeight="SemiBold" Foreground="{DynamicResource BrTexto}">Limpieza rápida</TextBlock>
                 <TextBlock TextWrapping="Wrap" Margin="0,3,0,10" Foreground="{DynamicResource BrTextoSuave}">Liberá la memoria RAM que Windows guarda de más y borrá los archivos temporales con un clic. Los temporales de los últimos 2 días y los que están en uso se dejan, así no se rompe nada.</TextBlock>
                 <WrapPanel>
                   <Button x:Name="BtnRapRam" Style="{StaticResource Boton}" Margin="0,0,8,6" ToolTip="Libera la memoria en espera que Windows guarda de más.">Liberar RAM</Button>
@@ -21195,7 +22087,7 @@ $xaml = @'
               <TextBlock x:Name="TxtMonEstado" VerticalAlignment="Center" Margin="10,0,0,6" Foreground="{DynamicResource BrTextoSuave}"> </TextBlock>
             </WrapPanel>
 
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,16,0,0">Memoria en detalle</TextBlock>
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,16,0,0">Memoria en detalle</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">La memoria "en espera" es caché: datos de programas que ya cerraste o de archivos que leíste, guardados por si los volvés a necesitar. Windows la entrega al instante cuando un programa pide memoria, así que vaciarla no hace la PC más rápida (al contrario: lo próximo que abras tarda un poco más). Sirve en un caso puntual: algunos juegos dan tirones cuando la memoria libre se agota y la caché está llena. Si te pasa eso, usá "Vaciar memoria en espera" o la limpieza automática de abajo.</TextBlock>
             <Border Background="{DynamicResource BrPanel}" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
               <StackPanel>
@@ -21241,11 +22133,11 @@ $xaml = @'
                 </WrapPanel>
                 <CheckBox x:Name="ChkMemSinJuego" Margin="26,4,0,4" ToolTip="Sin esta opción, solo actúa mientras uno de tus juegos (pestaña Juegos) está abierto">Aunque no haya ningún juego abierto</CheckBox>
                 <CheckBox x:Name="ChkMemTarea" Margin="26,4,0,4">Que funcione siempre, aunque Chauri Tune esté cerrado (tarea de Windows al iniciar sesión)</CheckBox>
-                <TextBlock TextWrapping="Wrap" Margin="26,2,0,2" FontSize="12" Foreground="{DynamicResource BrTextoSuave}">Funciona igual que ISLC (Intelligent Standby List Cleaner): solo mientras uno de tus juegos (pestaña Juegos) está abierto, salvo que marques "Aunque no haya ningún juego abierto"; en ese caso actúa siempre que la memoria libre baje del valor elegido. Sin la última opción, funciona con Chauri Tune abierto (podés minimizarlo); con ella, una tarea de Windows lo hace en segundo plano desde que iniciás sesión, sin abrir nada (lo que hizo queda anotado en C:\ProgramData\ChauriTune\memoria.log). Revisa cada 5 segundos y como mucho vacía una vez por minuto. Activalo solo si tenés tirones en algún juego.</TextBlock>
+                <TextBlock TextWrapping="Wrap" Margin="26,2,0,2" FontSize="{StaticResource TamPie}" Foreground="{DynamicResource BrTextoSuave}">Funciona igual que ISLC (Intelligent Standby List Cleaner): solo mientras uno de tus juegos (pestaña Juegos) está abierto, salvo que marques "Aunque no haya ningún juego abierto"; en ese caso actúa siempre que la memoria libre baje del valor elegido. Sin la última opción, funciona con Chauri Tune abierto (podés minimizarlo); con ella, una tarea de Windows lo hace en segundo plano desde que iniciás sesión, sin abrir nada (lo que hizo queda anotado en C:\ProgramData\ChauriTune\memoria.log). Revisa cada 5 segundos y como mucho vacía una vez por minuto. Activalo solo si tenés tirones en algún juego.</TextBlock>
               </StackPanel>
             </Border>
 
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,16,0,0">Batería de mouse, teclado y auriculares Bluetooth</TextBlock>
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,16,0,0">Batería de mouse, teclado y auriculares Bluetooth</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">La batería que Windows conoce de tus dispositivos Bluetooth conectados. Los que usan su propio receptor USB (Logitech Lightspeed, Razer HyperSpeed y similares) no le informan la batería a Windows: esa la muestra el programa de cada marca.</TextBlock>
             <WrapPanel Margin="0,0,0,6">
               <Button x:Name="BtnBatRevisar" Style="{StaticResource BotonGris}">Revisar baterías</Button>
@@ -21255,33 +22147,33 @@ $xaml = @'
             </WrapPanel>
             <CheckBox x:Name="ChkBatTarea" Margin="0,0,0,6">Que avise aunque Chauri Tune esté cerrado (tarea de Windows al iniciar sesión)</CheckBox>
             <StackPanel x:Name="PanelBaterias" Margin="0,0,0,8"/>
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,16,0,0">Programas que más consumen</TextBlock>
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,16,0,0">Programas que más consumen</TextBlock>
             <WrapPanel Margin="0,6,0,6">
               <TextBlock VerticalAlignment="Center" Margin="0,0,8,6" FontWeight="SemiBold" Foreground="{DynamicResource BrTextoSuave}">Ordenar por:</TextBlock>
               <RadioButton x:Name="RbMonCpu" IsChecked="True" Margin="0,0,14,6">Procesador</RadioButton>
               <RadioButton x:Name="RbMonRam" Margin="0,0,14,6">Memoria</RadioButton>
               <RadioButton x:Name="RbMonIo" Margin="0,0,14,6">Disco y red (lectura y escritura)</RadioButton>
             </WrapPanel>
-            <TextBox x:Name="TxtMonProcesos" IsReadOnly="True" Height="230" FontFamily="Consolas" FontSize="12.5" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="8"/>
+            <TextBox x:Name="TxtMonProcesos" IsReadOnly="True" Height="230" FontFamily="Consolas" FontSize="{StaticResource TamTexto}" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="8"/>
 
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,16,0,0">Red por programa</TextBlock>
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,16,0,0">Red por programa</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Qué programas están usando internet ahora y cuánto bajan y suben. Sirve para encontrar la descarga o la actualización que te sube el ping. Windows solo da esta cuenta para las conexiones TCP (descargas, navegador, launchers); el tráfico UDP (el de las partidas y el chat de voz, y parte de YouTube) no tiene contador por programa, así que de esos solo se muestra cuántos puertos UDP tienen abiertos.</TextBlock>
-            <TextBox x:Name="TxtMonRedProg" IsReadOnly="True" Height="200" FontFamily="Consolas" FontSize="12.5" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="8"/>
+            <TextBox x:Name="TxtMonRedProg" IsReadOnly="True" Height="200" FontFamily="Consolas" FontSize="{StaticResource TamTexto}" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="8"/>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
 
       <TabItem Header="Respaldo" Tag="Respaldo">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="14">
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Antes de formatear: guardá todo en un disco externo</TextBlock>
+          <StackPanel Margin="16">
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Antes de formatear: guardá todo en un disco externo</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Elegí una carpeta en un disco externo o pendrive y tocá "Preparar todo para formatear": copia tus archivos marcados, la lista de programas (para reinstalarlos con un clic), tus drivers y tu perfil de Chauri Tune, con un LEEME de cómo restaurar. Copiar archivos funciona también en modo simulación, porque no cambia nada de Windows.</TextBlock>
             <DockPanel Margin="0,0,0,8">
               <Button x:Name="BtnRespElegir" DockPanel.Dock="Left" Style="{StaticResource BotonGris}">Elegir carpeta...</Button>
               <TextBox x:Name="TxtRespDestino" IsReadOnly="True" Padding="6,6" VerticalAlignment="Center"/>
             </DockPanel>
             <Button x:Name="BtnRespTodo" Style="{StaticResource Boton}" HorizontalAlignment="Left">Preparar todo para formatear</Button>
-            <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,18,0,4">Tus archivos</TextBlock>
+            <TextBlock FontSize="{StaticResource TamCuerpo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,18,0,4">Tus archivos</TextBlock>
             <WrapPanel>
               <CheckBox x:Name="ChkRespEscritorio" IsChecked="True" Width="200" Margin="0,3,12,5">Escritorio</CheckBox>
               <CheckBox x:Name="ChkRespDocumentos" IsChecked="True" Width="200" Margin="0,3,12,5">Documentos</CheckBox>
@@ -21292,15 +22184,15 @@ $xaml = @'
               <CheckBox x:Name="ChkRespPartidas" IsChecked="True" Width="200" Margin="0,3,12,5">Partidas guardadas</CheckBox>
               <CheckBox x:Name="ChkRespNavegadores" IsChecked="True" Width="420" Margin="0,3,12,5">Favoritos de Chrome, Edge y Brave, y perfil de Firefox</CheckBox>
             </WrapPanel>
-            <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Si tus carpetas están en OneDrive con "Archivos a petición", copiar descarga los archivos que solo estaban en la nube. Muchos juegos guardan partidas en la nube (Steam, Epic, Xbox); otros, en Documentos o en "Partidas guardadas".</TextBlock>
+            <TextBlock TextWrapping="Wrap" FontSize="{StaticResource TamPie}" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Si tus carpetas están en OneDrive con "Archivos a petición", copiar descarga los archivos que solo estaban en la nube. Muchos juegos guardan partidas en la nube (Steam, Epic, Xbox); otros, en Documentos o en "Partidas guardadas".</TextBlock>
             <Button x:Name="BtnRespArchivos" Style="{StaticResource BotonGris}" HorizontalAlignment="Left">Copiar solo mis archivos</Button>
-            <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,18,0,4">Tus programas</TextBlock>
+            <TextBlock FontSize="{StaticResource TamCuerpo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,18,0,4">Tus programas</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource BrTextoSuave}">Guarda la lista de programas instalados para reinstalarlos de una con winget después de formatear, más una lista de texto completa para los que no estén en winget.</TextBlock>
             <WrapPanel>
               <Button x:Name="BtnRespProgramas" Style="{StaticResource BotonGris}">Exportar lista de programas</Button>
               <Button x:Name="BtnRespReinstalar" Style="{StaticResource BotonGris}">Reinstalar programas desde una lista...</Button>
             </WrapPanel>
-            <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,18,0,4">Tu configuración de Chauri Tune (para esta u otra PC)</TextBlock>
+            <TextBlock FontSize="{StaticResource TamCuerpo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,18,0,4">Tu configuración de Chauri Tune (para esta u otra PC)</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource BrTextoSuave}">Guarda qué optimizaciones tenés en efecto y marcadas, tus programas y tus juegos. Al importarlo en otra PC (o después de formatear), todo queda marcado para que lo revises y lo apliques. Ideal para dejar varias PC iguales.</TextBlock>
             <WrapPanel>
               <Button x:Name="BtnPerfilExportar" Style="{StaticResource BotonGris}">Exportar perfil</Button>
@@ -21312,16 +22204,16 @@ $xaml = @'
 
       <TabItem Header="Herramientas" Tag="Herramientas">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="14">
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Brillo de los monitores</TextBlock>
+          <StackPanel Margin="16">
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Brillo de los monitores</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Cambiá el brillo de cada monitor desde acá, sin tocar los botones del monitor. Funciona con los monitores externos que aceptan DDC/CI (casi todos; si no aparece, activá "DDC/CI" en el menú del monitor) y con la pantalla de las notebooks.</TextBlock>
             <Button x:Name="BtnBrilloDetectar" Style="{StaticResource BotonGris}" HorizontalAlignment="Left">Detectar monitores</Button>
             <StackPanel x:Name="PanelBrillo" Margin="0,6,0,16"/>
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Salida de audio (parlantes, auriculares, monitor)</TextBlock>
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Salida de audio (parlantes, auriculares, monitor)</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Elegí por dónde suena todo con un clic: juegos, música y llamadas. También está en el panel rápido junto al reloj (mosaico Sonido).</TextBlock>
             <Button x:Name="BtnAudioActualizar" Style="{StaticResource BotonGris}" HorizontalAlignment="Left">Actualizar la lista</Button>
             <WrapPanel x:Name="PanelAudio" Margin="0,8,0,16"/>
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Limpiar archivos temporales</TextBlock>
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}">Limpiar archivos temporales</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Borra lo que los programas y Windows dejan en las carpetas temporales (%TEMP% de tu usuario y C:\Windows\Temp). Los archivos que algún programa esté usando se dejan. Por defecto solo borra los de más de 2 días, que nunca están en uso por un instalador o una actualización.</TextBlock>
             <CheckBox x:Name="ChkTempUsuario" IsChecked="True" Margin="0,2,0,6">%TEMP% de tu usuario (la del usuario con la sesión abierta y la del administrador, si son distintos)</CheckBox>
             <CheckBox x:Name="ChkTempWindows" IsChecked="True" Margin="0,2,0,6">TEMP de Windows (C:\Windows\Temp)</CheckBox>
@@ -21333,7 +22225,7 @@ $xaml = @'
               <Button x:Name="BtnTempAbrir" Style="{StaticResource BotonGris}">Abrir %TEMP%</Button>
             </WrapPanel>
 
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,0">Limpieza profunda</TextBlock>
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,0">Limpieza profunda</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Lo que Windows y los drivers dejan y no borran solos. Tocá "Ver cuánto ocupan" para ver el tamaño de cada cosa antes de decidir. No toca tus archivos ni tus programas.</TextBlock>
             <CheckBox x:Name="ChkLimVolcados" IsChecked="True" Margin="0,2,0,6">Informes de cuelgues y errores (LiveKernelReports, minidumps, MEMORY.DMP e informes de errores de Windows y de las apps)</CheckBox>
             <CheckBox x:Name="ChkLimInstDrivers" IsChecked="True" Margin="0,2,0,6">Restos de instaladores de drivers (C:\NVIDIA y C:\AMD, lo que queda descomprimido después de instalar)</CheckBox>
@@ -21348,14 +22240,14 @@ $xaml = @'
             </WrapPanel>
             <TextBlock x:Name="TxtLimResumen" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource BrTextoSuave}"/>
 
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,0">Carpetas de juegos para excluir de Defender (manual)</TextBlock>
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,0">Carpetas de juegos para excluir de Defender (manual)</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Excluir del análisis en tiempo real las bibliotecas de juegos y las cachés de shaders acorta cargas y la compilación de shaders. A cambio, un archivo malicioso guardado ahí no se detectaría al abrirlo: hacelo solo si instalás juegos desde tiendas oficiales. Chauri Tune no cambia la configuración del antivirus: te muestra las carpetas detectadas en tu PC (y las copia al portapapeles) y abre Seguridad de Windows. Ahí: Protección contra virus y amenazas > Administrar la configuración > Exclusiones > Agregar o quitar exclusiones > Carpeta.</TextBlock>
             <WrapPanel Margin="0,0,0,4">
               <Button x:Name="BtnDefCarpetas" Style="{StaticResource BotonGris}">Ver y copiar las carpetas</Button>
               <Button x:Name="BtnDefAbrir" Style="{StaticResource BotonGris}">Abrir Seguridad de Windows</Button>
             </WrapPanel>
 
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,0">Pausar Windows Update</TextBlock>
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,0">Pausar Windows Update</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Lo mismo que el botón "Pausar actualizaciones" de Configuración: útil antes de un torneo, una entrega o un viaje. Pausa también las de seguridad, así que no lo dejes mucho tiempo. Al terminar la pausa, Windows instala lo pendiente antes de dejar pausar otra vez. Funciona también en Windows Home.</TextBlock>
             <WrapPanel Margin="0,0,0,4">
               <ComboBox x:Name="CmbPausaWU" Width="130" Margin="0,0,8,0" SelectedIndex="0" FontWeight="SemiBold">
@@ -21370,7 +22262,7 @@ $xaml = @'
             </WrapPanel>
             <TextBlock x:Name="TxtPausaWU" FontWeight="SemiBold"/>
 
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,0">Analizador de espacio en disco</TextBlock>
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,0">Analizador de espacio en disco</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Muestra qué carpetas ocupan más lugar, con una barra para cada una. Tocá una carpeta para ver qué tiene adentro. Solo lee: no borra nada.</TextBlock>
             <DockPanel Margin="0,0,0,6">
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -21385,15 +22277,15 @@ $xaml = @'
             <TextBlock x:Name="TxtEspacioInfo" FontWeight="SemiBold" Margin="0,0,0,6"/>
             <StackPanel x:Name="PanelEspacio"/>
 
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,0">Red para jugar</TextBlock>
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,0">Red para jugar</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Mide el ping, el jitter y la pérdida de paquetes hasta tu router y hasta servidores en Sudamérica y Estados Unidos, y la velocidad de tu conexión. Usa internet solo cuando tocás el botón (Cloudflare, Google y Amazon).</TextBlock>
             <WrapPanel Margin="0,0,0,6">
               <Button x:Name="BtnRedPing" Style="{StaticResource Boton}">Medir ping y pérdida</Button>
               <Button x:Name="BtnRedVelocidad" Style="{StaticResource BotonGris}">Prueba de velocidad</Button>
             </WrapPanel>
-            <TextBox x:Name="TxtRed" IsReadOnly="True" Height="230" FontFamily="Consolas" FontSize="12.5" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="8"/>
+            <TextBox x:Name="TxtRed" IsReadOnly="True" Height="230" FontFamily="Consolas" FontSize="{StaticResource TamTexto}" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="8"/>
 
-            <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,0">Tareas automáticas</TextBlock>
+            <TextBlock FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,0">Tareas automáticas</TextBlock>
             <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Foreground="{DynamicResource BrTextoSuave}">Crea tareas en el Programador de tareas de Windows para que Chauri Tune trabaje solo, sin abrir la ventana. Las semanales corren los domingos a las 12 (o apenas prendas la PC si estaba apagada). Si encuentran algo importante, te avisan con una notificación.</TextBlock>
             <CheckBox x:Name="ChkProgLimpieza" Margin="0,2,0,6">Limpiar archivos temporales cada semana</CheckBox>
             <CheckBox x:Name="ChkProgSalud" Margin="0,2,0,6">Hacer el chequeo de salud cada semana (avisa si hay errores de hardware o discos con problemas)</CheckBox>
@@ -21405,9 +22297,9 @@ $xaml = @'
             <CheckBox x:Name="ChkProgDisco" Margin="0,2,0,6">Al iniciar sesión, avisarme si al disco de Windows le queda poco espacio</CheckBox>
             <CheckBox x:Name="ChkProgTema" Margin="0,2,0,6">Tema automático: Windows claro de 8:00 a 20:00 y oscuro de noche</CheckBox>
             <Button x:Name="BtnProgGuardar" Style="{StaticResource Boton}" HorizontalAlignment="Left" Margin="0,6,0,0">Guardar tareas automáticas</Button>
-            <TextBlock Text="Reparaciones y accesos directos" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
+            <TextBlock Text="Reparaciones y accesos directos" FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
             <StackPanel x:Name="PanelFix"/>
-            <TextBlock Text="Características opcionales de Windows" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
+            <TextBlock Text="Características opcionales de Windows" FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
             <StackPanel x:Name="PanelFeat"/>
             <Button x:Name="BtnFeat" Style="{StaticResource Boton}" HorizontalAlignment="Left" Margin="0,6,0,0">Activar características seleccionadas</Button>
           </StackPanel>
@@ -21416,10 +22308,10 @@ $xaml = @'
 
       <TabItem Header="Guías y drivers" Tag="Guias">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="14">
-            <TextBlock Text="Accesos rápidos" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,0,0,8"/>
+          <StackPanel Margin="16">
+            <TextBlock Text="Accesos rápidos" FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,0,0,8"/>
             <StackPanel x:Name="PanelAcc"/>
-            <TextBlock Text="Guías paso a paso (BIOS, drivers y hardware)" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,16,0,8"/>
+            <TextBlock Text="Guías paso a paso (BIOS, drivers y hardware)" FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,16,0,8"/>
             <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{DynamicResource BrTextoSuave}">Tocá una guía para desplegarla. Las marcadas con una estrella son las que corresponden al hardware detectado en tu PC.</TextBlock>
             <StackPanel x:Name="PanelGuias"/>
           </StackPanel>
@@ -21430,7 +22322,7 @@ $xaml = @'
         <Grid Margin="12">
           <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>
-              <TextBlock Text="Al cerrar la ventana" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,4,0,6"/>
+              <TextBlock Text="Al cerrar la ventana" FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,4,0,6"/>
               <StackPanel Orientation="Horizontal">
                 <ComboBox x:Name="CmbAlCerrar" Width="300" HorizontalAlignment="Left">
                   <ComboBoxItem>Preguntar cada vez</ComboBoxItem>
@@ -21443,21 +22335,22 @@ $xaml = @'
               <CheckBox x:Name="ChkAtajo" Margin="0,6,0,0" ToolTip="Mientras Chauri Tune está abierto o junto al reloj, Ctrl + Alt + C abre el panel rápido desde cualquier programa.">Ctrl + Alt + C abre el panel rápido desde cualquier lado</CheckBox>
               <CheckBox x:Name="ChkAtajosExtra" Margin="0,6,0,0" ToolTip="Funcionan aunque Chauri Tune esté junto al reloj o estés jugando. Si otro programa ya usa alguna combinación, esa queda para el otro programa.">Ctrl + Alt + M abre el monitor de recursos, Ctrl + Alt + P el reproductor y Ctrl + Alt + R libera la RAM</CheckBox>
               <CheckBox x:Name="ChkAvisosJuego" Margin="0,6,0,0" ToolTip="Con el modo juego automático (pestaña Juegos): un aviso corto al empezar a jugar y otro al cerrar el juego con cuánto jugaste.">Avisar al empezar y al terminar de jugar</CheckBox>
-              <TextBlock Text="Versión" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
+              <TextBlock Text="Versión" FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
               <TextBlock x:Name="TxtVersionConfig" TextWrapping="Wrap" Foreground="{DynamicResource BrTextoSuave}" Margin="0,0,0,8"/>
               <WrapPanel>
                 <Button x:Name="BtnVersionNueva" Style="{StaticResource Boton}" ToolTip="Abre en tu navegador la página de versiones de Chauri Tune. El programa no se conecta solo a internet.">¿Hay una versión nueva?</Button>
                 <Button x:Name="BtnDriverVideo" Style="{StaticResource BotonGris}" Visibility="Collapsed" ToolTip="Abre en tu navegador la página oficial de drivers de tu placa de video">Actualizar el driver de video</Button>
               </WrapPanel>
-              <TextBlock Text="Ayuda y diagnóstico" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
+              <TextBlock Text="Ayuda y diagnóstico" FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
               <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource BrTextoSuave}" Margin="0,0,0,8">Si algo no funcionó como esperabas, el informe junta en un .zip del Escritorio el registro de actividad, el estado de cada ajuste y los datos de tu equipo, para que quien te ayude vea qué pasó. La autoprueba recorre toda la herramienta en modo simulación (sin cambiar nada) y deja un resumen.</TextBlock>
               <WrapPanel>
                 <Button x:Name="BtnInformeSoporte" Style="{StaticResource Boton}">Crear informe para soporte</Button>
                 <Button x:Name="BtnAutoprueba" Style="{StaticResource BotonGris}">Ejecutar autoprueba</Button>
                 <Button x:Name="BtnAccesoDirecto" Style="{StaticResource BotonGris}">Crear acceso directo en el Escritorio</Button>
+                <Button x:Name="BtnAccesoReloj" Style="{StaticResource BotonGris}" ToolTip="Un acceso directo que abre Chauri Tune solo junto al reloj, sin la ventana. Si ya está abierto, abre el panel rápido.">Crear acceso directo junto al reloj</Button>
                 <Button x:Name="BtnAperturaRapida" Style="{StaticResource BotonGris}" ToolTip="Que Windows pida permiso de administrador una sola vez, y no cada vez que abrís Chauri Tune">Abrir sin pedir permiso cada vez</Button>
               </WrapPanel>
-              <TextBlock x:Name="TxtApoyoTitulo" Text="Apoyar el proyecto" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
+              <TextBlock x:Name="TxtApoyoTitulo" Text="Apoyar el proyecto" FontSize="{StaticResource TamSubtitulo}" FontWeight="SemiBold" Foreground="{DynamicResource BrAcento}" Margin="0,22,0,6"/>
               <StackPanel x:Name="PanelApoyo"/>
             </StackPanel>
           </ScrollViewer>
@@ -21469,7 +22362,7 @@ $xaml = @'
     <GridSplitter x:Name="SepLogV" Grid.Row="2" Grid.RowSpan="3" Grid.Column="1" Width="7" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" Background="Transparent" Cursor="SizeWE" Visibility="Collapsed" ToolTip="Arrastrá para agrandar o achicar el registro de actividad"/>
     <GridSplitter x:Name="SepLogH" Grid.Row="3" Grid.ColumnSpan="3" Height="7" HorizontalAlignment="Stretch" VerticalAlignment="Center" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Background="Transparent" Cursor="SizeNS" ToolTip="Arrastrá para agrandar o achicar el registro de actividad"/>
 
-    <Border x:Name="BrdLog" Grid.Row="4" Grid.ColumnSpan="3" Background="{DynamicResource BrPanel}" CornerRadius="6" Margin="12,0,12,12" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1">
+    <Border x:Name="BrdLog" Grid.Row="4" Grid.ColumnSpan="3" Background="{DynamicResource BrPanel}" CornerRadius="8" Margin="12,0,12,12" BorderBrush="{DynamicResource BrBorde}" BorderThickness="1">
       <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <Grid Margin="12,8,12,4">
@@ -21477,16 +22370,16 @@ $xaml = @'
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <DockPanel Grid.Column="0" VerticalAlignment="Center">
             <TextBlock Text="Registro de actividad" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            <TextBlock x:Name="TxtLogUltimo" Margin="12,0,8,0" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrTextoSuave}" Visibility="Collapsed"/>
+            <TextBlock x:Name="TxtLogUltimo" Margin="12,0,8,0" VerticalAlignment="Center" FontSize="{StaticResource TamPie}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource BrTextoSuave}" Visibility="Collapsed"/>
           </DockPanel>
           <StackPanel x:Name="BotonesLog" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-            <CheckBox x:Name="ChkLogProblemas" VerticalAlignment="Center" Margin="0,0,10,0" FontSize="12" ToolTip="Muestra solo los avisos y los errores">Solo problemas</CheckBox>
-            <Button x:Name="BtnCopiarLog" Style="{StaticResource BotonGris}" Padding="10,3" Margin="6,0,0,0" FontSize="12">Copiar</Button>
-            <Button x:Name="BtnLimpiarLog" Style="{StaticResource BotonGris}" Padding="10,3" Margin="6,0,0,0" FontSize="12">Limpiar</Button>
-            <Button x:Name="BtnPlegarLog" Style="{StaticResource BotonGris}" Padding="10,3" Margin="6,0,0,0" FontSize="12" ToolTip="Achica el registro a una sola línea para dejar más lugar arriba">Ocultar</Button>
+            <CheckBox x:Name="ChkLogProblemas" VerticalAlignment="Center" Margin="0,0,10,0" FontSize="{StaticResource TamPie}" ToolTip="Muestra solo los avisos y los errores">Solo problemas</CheckBox>
+            <Button x:Name="BtnCopiarLog" Style="{StaticResource BotonGris}" Padding="10,3" Margin="6,0,0,0" FontSize="{StaticResource TamPie}">Copiar</Button>
+            <Button x:Name="BtnLimpiarLog" Style="{StaticResource BotonGris}" Padding="10,3" Margin="6,0,0,0" FontSize="{StaticResource TamPie}">Limpiar</Button>
+            <Button x:Name="BtnPlegarLog" Style="{StaticResource BotonGris}" Padding="10,3" Margin="6,0,0,0" FontSize="{StaticResource TamPie}" ToolTip="Achica el registro a una sola línea para dejar más lugar arriba">Ocultar</Button>
           </StackPanel>
         </Grid>
-        <RichTextBox Grid.Row="1" x:Name="TxtLog" IsReadOnly="True" BorderThickness="0" FontFamily="Consolas" FontSize="12"
+        <RichTextBox Grid.Row="1" x:Name="TxtLog" IsReadOnly="True" BorderThickness="0" FontFamily="Consolas" FontSize="{StaticResource TamPie}"
                  Background="Transparent" Foreground="{DynamicResource BrTexto}" VerticalScrollBarVisibility="Auto" Margin="8,0,8,8">
           <FlowDocument PagePadding="2"><Paragraph Margin="0"/></FlowDocument>
         </RichTextBox>
@@ -21495,14 +22388,14 @@ $xaml = @'
   </Grid>
 </Window>
 '@
+#endregion
 
-# =====================================================================
-#  CONSTRUCCIÓN DE LA INTERFAZ
-# =====================================================================
+#region CONSTRUCCIÓN DE LA INTERFAZ
 function Nuevo-Item {
-    param([string]$Nombre, [string]$Desc, [double]$Ancho = 0, [string]$Pie = '', [bool]$Avanzado = $false, [string]$Prueba = '', $Recom = $null)
-    $cb = [System.Windows.Controls.CheckBox]::new()
-    $cb.Margin = [System.Windows.Thickness]::new(0, 4, 18, 8)
+    param([string]$Nombre, [string]$Desc, [double]$Ancho = 0, [string]$Pie = '', [bool]$Avanzado = $false, [string]$Prueba = '', $Recom = $null, $CbExistente = $null)
+    # Con -CbExistente se completa una casilla ya creada (las tarjetas de ajustes se arman en dos pasos).
+    $cb = $(if ($null -ne $CbExistente) { $CbExistente } else { [System.Windows.Controls.CheckBox]::new() })
+    $cb.Margin = [System.Windows.Thickness]::new(0, 4, 16, 8)
     if ($Ancho -gt 0) { $cb.Width = $Ancho }
 
     $col = [System.Windows.Controls.StackPanel]::new()
@@ -21513,7 +22406,7 @@ function Nuevo-Item {
     $t = [System.Windows.Controls.TextBlock]::new()
     $t.Text = $Nombre
     $t.FontWeight = [System.Windows.FontWeights]::SemiBold
-    $t.FontSize = 13.5
+    $t.FontSize = (Tam-Letra 'TamCuerpo')
     $t.TextWrapping = [System.Windows.TextWrapping]::Wrap
     $t.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
     [void]$fila.Children.Add($t)
@@ -21532,18 +22425,18 @@ function Nuevo-Item {
     $d = [System.Windows.Controls.TextBlock]::new()
     $d.Text = $Desc
     $d.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
-    $d.FontSize = 12
+    $d.FontSize = (Tam-Letra 'TamPie')
     $d.TextWrapping = [System.Windows.TextWrapping]::Wrap
-    $d.Margin = [System.Windows.Thickness]::new(0, 2, 0, 0)
+    $d.Margin = [System.Windows.Thickness]::new(0, 4, 0, 0)
 
     [void]$col.Children.Add($fila)
     [void]$col.Children.Add($d)
 
     $fx = [System.Windows.Controls.TextBlock]::new()
     $fx.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrAviso')
-    $fx.FontSize = 12
+    $fx.FontSize = (Tam-Letra 'TamPie')
     $fx.TextWrapping = [System.Windows.TextWrapping]::Wrap
-    $fx.Margin = [System.Windows.Thickness]::new(0, 3, 0, 0)
+    $fx.Margin = [System.Windows.Thickness]::new(0, 4, 0, 0)
     $fx.Visibility = [System.Windows.Visibility]::Collapsed
     [void]$col.Children.Add($fx)
 
@@ -21551,10 +22444,10 @@ function Nuevo-Item {
         $pr = [System.Windows.Controls.TextBlock]::new()
         $pr.Text = 'Qué dicen las pruebas: ' + $Prueba
         $pr.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
-        $pr.FontSize = 11.5
+        $pr.FontSize = (Tam-Letra 'TamPie')
         $pr.FontStyle = [System.Windows.FontStyles]::Italic
         $pr.TextWrapping = [System.Windows.TextWrapping]::Wrap
-        $pr.Margin = [System.Windows.Thickness]::new(0, 3, 0, 0)
+        $pr.Margin = [System.Windows.Thickness]::new(0, 4, 0, 0)
         [void]$col.Children.Add($pr)
         [void]$Script:Detalles.Add($pr)
     }
@@ -21562,12 +22455,11 @@ function Nuevo-Item {
     if ($Pie) {
         $p = [System.Windows.Controls.TextBlock]::new()
         $p.Text = $Pie
-        # Datos de la tarjeta en gris tenue (el acento queda para títulos, botones y lo elegido)
+        # Datos de la tarjeta en el gris del texto secundario (sin transparencia: así cumple el contraste AA)
         $p.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
-        $p.Opacity = 0.85
-        $p.FontSize = 11
+        $p.FontSize = (Tam-Letra 'TamPie')
         $p.TextWrapping = [System.Windows.TextWrapping]::Wrap
-        $p.Margin = [System.Windows.Thickness]::new(0, 3, 0, 0)
+        $p.Margin = [System.Windows.Thickness]::new(0, 4, 0, 0)
         [void]$col.Children.Add($p)
         [void]$Script:Detalles.Add($p)
     }
@@ -21576,11 +22468,31 @@ function Nuevo-Item {
     return @{ Cb = $cb; Badge = $badge; Falta = $fx }
 }
 
+# Tamaño de letra de la escala tipográfica de la ventana (TamPie 12, TamTexto 13, TamCuerpo 14, TamSubtitulo 16,
+# TamTitulo 20, TamPortada 28): se lee una vez de los recursos y queda guardado.
+$Script:TamLetras = @{}
+function Tam-Letra {
+    param([string]$Clave)
+    $v = $Script:TamLetras[$Clave]
+    if ($null -eq $v) {
+        $v = @{ TamPie = 12.0; TamTexto = 13.0; TamCuerpo = 14.0; TamSubtitulo = 16.0; TamTitulo = 20.0; TamPortada = 28.0 }[$Clave]
+        try { if ($Script:Ventana) { $r = $Script:Ventana.TryFindResource($Clave); if ($r -is [double]) { $v = [double]$r } } } catch { }
+        $Script:TamLetras[$Clave] = $v
+    }
+    return $v
+}
+
 # Tarjeta con borde redondeado para cada ajuste o programa; el borde se resalta cuando está marcado.
 function Nueva-Tarjeta {
     param($Contenido, $Cb)
     $b = [System.Windows.Controls.Border]::new()
-    try { $b.Style = $Script:Ventana.FindResource('Tarjeta') } catch { }
+    # El estilo se busca una vez por ventana (se arman cientos de tarjetas).
+    if (-not [object]::ReferenceEquals($Script:EstTarjetaDe, $Script:Ventana)) {
+        $Script:EstTarjeta = $null
+        try { $Script:EstTarjeta = $Script:Ventana.FindResource('Tarjeta') } catch { }
+        $Script:EstTarjetaDe = $Script:Ventana
+    }
+    if ($Script:EstTarjeta) { $b.Style = $Script:EstTarjeta }
     $b.Child = $Contenido
     $Cb.Tag = $b
     $Cb.Add_Checked({ param($s, $e) try { $s.Tag.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, 'BrAcento') } catch { } })
@@ -21634,9 +22546,25 @@ function Texto-Acciones {
     return ($l -join "`r`n")
 }
 
+# Ajuste por su Id con un índice (recorrer la lista entera con Where-Object por cada fila del Historial
+# era lo que más demoraba). El índice se rehace solo si la lista de ajustes cambió.
+$Script:IdxAjustes = @{}
+$Script:IdxAjustesDe = $null
+function Ajuste-PorId {
+    param([string]$Id)
+    if (-not [object]::ReferenceEquals($Script:IdxAjustesDe, $Script:Ajustes)) {
+        $h = @{}
+        foreach ($x in $Script:Ajustes) { if ($x -and $x.Id -and -not $h.ContainsKey([string]$x.Id)) { $h[[string]$x.Id] = $x } }
+        $Script:IdxAjustes = $h
+        $Script:IdxAjustesDe = $Script:Ajustes
+    }
+    if (-not $Id) { return $null }
+    return $Script:IdxAjustes[$Id]
+}
+
 function Nombre-Modulo {
     param([string]$Id)
-    $a = $Script:Ajustes | Where-Object { $_.Id -eq $Id } | Select-Object -First 1
+    $a = Ajuste-PorId $Id
     if ($a) { return [string]$a.Nombre }
     switch ($Id) {
         'svc-manual'   { return 'Cambios hechos a mano en la pestaña Servicios' }
@@ -21665,13 +22593,34 @@ function Desc-Registro {
 # El Historial se arma recién cuando su pestaña está a la vista (rehacerlo cada vez que cambia algo
 # demoraba la apertura casi un segundo por vez). Si no se ve, queda marcado para armarlo al abrirla.
 $Script:HistSucio = $true
+$Script:HistFirma = ''
+# Huella de lo que muestra el Historial (respaldo, lo deshecho y el día, por los filtros "Hoy"/"Semana"):
+# si no cambió, volver a la pestaña no lo rearma.
+function Firma-Historial {
+    $sb = New-Object System.Text.StringBuilder
+    [void]$sb.Append((Get-Date).ToString('yyyyMMdd')).Append('|').Append($Script:Respaldo.Count)
+    foreach ($r in $Script:Respaldo) {
+        if (-not $r) { continue }
+        [void]$sb.Append('|').Append([string]$r.Tipo).Append(':').Append([string]$r.Modulo).Append(':').Append([string]$r.Id).Append(':').Append([string]$r.Fecha)
+        if ($r.PSObject.Properties['Otros']) { [void]$sb.Append(':').Append(@($r.Otros).Count) }
+    }
+    try {
+        $f = [IO.FileInfo](Join-Path $Script:Dir 'deshechos.json')
+        if ($f.Exists) { [void]$sb.Append('|d').Append($f.LastWriteTimeUtc.Ticks) }
+    } catch { }
+    return $sb.ToString()
+}
 function Mostrar-Historial {
     param([switch]$Forzar)
     if (-not $Script:Ctl.PanelHist) { return }
     $visible = $false
     try { $visible = ([string]$Script:Ctl.Tabs.SelectedItem.Tag -eq 'Historial') } catch { }
-    if (-not $Forzar -and -not $visible) { $Script:HistSucio = $true; return }
+    if (-not $Forzar -and -not $visible) {
+        if ($Script:HistSucio -or (Firma-Historial) -ne $Script:HistFirma) { $Script:HistSucio = $true }
+        return
+    }
     $Script:HistSucio = $false
+    $Script:HistFirma = Firma-Historial
     $mods = @{}
     foreach ($r in $Script:Respaldo) {
         if (-not $r) { continue }
@@ -21689,11 +22638,11 @@ function Mostrar-Historial {
             if ($f -and $f -gt [string]$e.Fecha) { $e.Fecha = $f }
         }
     }
-    $lista = @($mods.Values | Sort-Object @{ Expression = { [string]$_.Fecha }; Descending = $true }, @{ Expression = { Nombre-Modulo $_.Id } })
+    foreach ($e in $mods.Values) { $e.Nombre = Nombre-Modulo $e.Id }
+    $lista = @($mods.Values | Sort-Object @{ Expression = { [string]$_.Fecha }; Descending = $true }, @{ Expression = { [string]$_.Nombre } })
     # Datos para filtrar: nombre, categoría y texto de búsqueda de cada ajuste.
     foreach ($e in $lista) {
-        $e.Nombre = Nombre-Modulo $e.Id
-        $ah = $Script:Ajustes | Where-Object { $_.Id -eq $e.Id } | Select-Object -First 1
+        $ah = Ajuste-PorId $e.Id
         $e.Grupo = $(if ($ah -and $ah.Grupo) { [string]$ah.Grupo } elseif ($e.Id -eq 'svc-manual') { 'Servicios' } else { 'Otros cambios' })
         $e.Texto = ($e.Nombre + ' ' + $e.Grupo + ' ' + ((@($e.Recs) | ForEach-Object { Desc-Registro $_ }) -join ' '))
     }
@@ -21738,10 +22687,9 @@ function Marcar-Chip {
         }
     }
 }
+#endregion
 
-# =====================================================================
-#  BUSCADOR GENERAL (Ctrl + K): pestañas, secciones, ajustes, programas y acciones
-# =====================================================================
+#region BUSCADOR GENERAL (Ctrl + K): pestañas, secciones, ajustes, programas y acciones
 # Secciones de las pestañas largas (las anota Tarjetear-Pestana) para poder saltar directo a cada una.
 $Script:SeccionesIdx = [System.Collections.ArrayList]::new()
 $Script:PalabrasPestanas = @{
@@ -21771,7 +22719,14 @@ function Texto-Pestana {
     return [string]$h
 }
 
+# El índice se arma una vez y se reusa mientras no cambie lo que lista (se agregan secciones al abrir
+# por primera vez algunas pestañas). Cada entrada guarda sus textos ya normalizados para buscar rápido.
+$Script:IdxBuscador = $null
+$Script:IdxBuscadorFirma = ''
 function Indice-Buscador {
+    param([switch]$SoloPestanas)
+    $firma = '{0}|{1}|{2}|{3}|{4}|{5}' -f @($Script:Ctl.Tabs.Items).Count, @($Script:SeccionesIdx).Count, @($Script:Reparaciones).Count, @($Script:Caracteristicas).Count, @($Script:Ajustes).Count, @($Script:Programas).Count
+    if (-not $SoloPestanas -and $Script:IdxBuscador -and $firma -eq $Script:IdxBuscadorFirma) { return $Script:IdxBuscador }
     $r = [System.Collections.ArrayList]::new()
     $nomTab = @{}
     foreach ($ti in @($Script:Ctl.Tabs.Items)) {
@@ -21782,6 +22737,8 @@ function Indice-Buscador {
         $g = 0xE8A7; if ($Script:IconosTab.ContainsKey($tag)) { $g = $Script:IconosTab[$tag] }
         [void]$r.Add(@{ T = $n; S = ''; Tipo = 'Pestaña'; G = $g; Prio = 0; Busca = ($n + ' ' + [string]$Script:PalabrasPestanas[$tag]); Tab = $tag })
     }
+    # Sin nada escrito solo se muestran las pestañas: no hace falta armar el resto.
+    if ($SoloPestanas) { return $r }
     foreach ($s in @($Script:SeccionesIdx)) {
         [void]$r.Add(@{ T = $s.T; S = [string]$nomTab[$s.Tab]; Tipo = 'Sección'; G = (Glifo-Texto $s.T -Defecto 0xE90F); Prio = 1; Busca = $s.T; Tab = $s.Tab; El = $s.B })
     }
@@ -21798,25 +22755,58 @@ function Indice-Buscador {
         if (-not $p.N) { continue }
         [void]$r.Add(@{ T = [string]$p.N; S = [string]$p.G; Tipo = 'Programa'; G = $Script:IconosTab['Instalar']; Prio = 4; Busca = ([string]$p.N + ' ' + [string]$p.G); Tab = 'Instalar'; Prog = [string]$p.N })
     }
+    foreach ($x in $r) {
+        $x.NT = Normalizar-Texto $x.T
+        $x.NB = Normalizar-Texto $x.Busca
+        $x.NBj = $x.NB.Replace(' ', '')
+    }
+    $Script:IdxBuscador = $r
+    $Script:IdxBuscadorFirma = $firma
     return $r
 }
 
 function Buscar-General {
     param([string]$Q, $Indice)
     $q = Normalizar-Texto $Q
-    if (-not $q) { return @($Indice | Where-Object { $_.Tipo -eq 'Pestaña' }) }
-    $res = [System.Collections.ArrayList]::new()
+    if (-not $q) {
+        $pes = [System.Collections.ArrayList]::new()
+        foreach ($x in $Indice) { if ($x.Tipo -eq 'Pestaña') { [void]$pes.Add($x) } }
+        return $pes.ToArray()
+    }
+    # Lo mismo que Coincide-Busqueda, pero con los textos ya normalizados del índice (sin llamar funciones por fila).
+    $qj = $q.Replace(' ', '')
+    $palabras = $q.Split(' ')
+    $claves = New-Object 'System.Collections.Generic.List[long]'
+    $items = New-Object 'System.Collections.Generic.List[object]'
     foreach ($x in $Indice) {
-        $t = Normalizar-Texto $x.T
-        $p = $null
+        $t = [string]$x.NT
+        if ($null -eq $x.NT) { $t = Normalizar-Texto $x.T }
+        $p = -1
         if ($t.StartsWith($q)) { $p = 0 }
         elseif ($t.Contains(' ' + $q)) { $p = 1 }
         elseif ($t.Contains($q)) { $p = 2 }
-        elseif (Coincide-Busqueda $x.Busca $Q) { $p = 4 }
-        if ($null -eq $p) { continue }
-        [void]$res.Add(@{ X = $x; P = ($p * 10 + $x.Prio) })
+        else {
+            $b = [string]$x.NB; $bj = [string]$x.NBj
+            if ($null -eq $x.NB) { $b = Normalizar-Texto $x.Busca; $bj = $b.Replace(' ', '') }
+            $ok = $b.Contains($q) -or $bj.Contains($qj)
+            if (-not $ok) {
+                $ok = $true
+                foreach ($w in $palabras) { if (-not ($b.Contains($w) -or $bj.Contains($w))) { $ok = $false; break } }
+            }
+            if ($ok) { $p = 4 }
+        }
+        if ($p -lt 0) { continue }
+        # Orden: prioridad, después el nombre más corto y, a igualdad, el orden del índice.
+        $clave = ([long]($p * 10 + $x.Prio) * 100000 + [math]::Min(99999, ([string]$x.T).Length)) * 100000 + $items.Count
+        $claves.Add($clave)
+        $items.Add($x)
     }
-    return @($res | Sort-Object { $_.P }, { $_.X.T.Length } | Select-Object -First 40 | ForEach-Object { $_.X })
+    $ka = $claves.ToArray(); $ia = $items.ToArray()
+    [array]::Sort($ka, $ia)
+    $n = [math]::Min(40, $ia.Length)
+    $sal = New-Object object[] $n
+    [array]::Copy($ia, $sal, $n)
+    return $sal
 }
 
 # Marca un rato el recuadro o botón al que se saltó, para que se vea dónde quedó.
@@ -21873,7 +22863,8 @@ function Guardar-TamBuscador {
 function Abrir-BuscadorGeneral {
     if ($Script:VentanaBuscador -and $Script:VentanaBuscador.IsVisible) { try { [void]$Script:VentanaBuscador.Activate(); return } catch { } }
     # Lo que usan los bloques de abajo va en variables locales: dentro de GetNewClosure, $Script: no apunta a este script.
-    $indice = Indice-Buscador
+    # Al abrir solo hacen falta las pestañas; el índice completo se pide con la primera letra (y queda guardado).
+    $indice = @{ Pes = (Indice-Buscador -SoloPestanas); Todo = $null }
     $w = New-Object System.Windows.Window
     $w.WindowStyle = [System.Windows.WindowStyle]::None
     # Se agranda o achica arrastrando el borde o la esquina de abajo a la derecha; el tamaño queda guardado.
@@ -21933,7 +22924,12 @@ function Abrir-BuscadorGeneral {
     $w.Content = $g
     $llenar = {
         $lst.Items.Clear()
-        foreach ($x in @(Buscar-General $tb.Text $indice)) {
+        $fuente = $indice.Pes
+        if (([string]$tb.Text).Trim()) {
+            if (-not $indice.Todo) { $indice.Todo = Indice-Buscador }
+            $fuente = $indice.Todo
+        }
+        foreach ($x in @(Buscar-General $tb.Text $fuente)) {
             $fila = [System.Windows.Controls.DockPanel]::new()
             $ic = Nuevo-Glifo ([int]$x.G) 15 'BrAcento'
             $ic.Margin = [System.Windows.Thickness]::new(2, 2, 12, 0)
@@ -21994,6 +22990,8 @@ function Abrir-BuscadorGeneral {
     & $llenar
     $w.Show()
     [void]$tb.Focus()
+    # El índice completo (secciones, ajustes, programas) se arma apenas la ventana está a la vista, antes de escribir
+    [void]$w.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [Action]({ try { if (-not $indice.Todo) { $indice.Todo = Indice-Buscador } } catch { } }.GetNewClosure()))
 }
 
 # Pasa una pestaña larga (Herramientas, Configuración, Monitor) a tarjetas: cada sección (título + lo que sigue)
@@ -22155,6 +23153,7 @@ function Dibujar-Historial {
         $v.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
         [void]$panel.Children.Add($v)
     }
+    $estGris = $Script:Ventana.FindResource('BotonGris')
     foreach ($e in $lista) {
         $borde = [System.Windows.Controls.Border]::new()
         $borde.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, 'BrBorde')
@@ -22176,7 +23175,7 @@ function Dibujar-Historial {
         if (-not $e.SoloHecho) {
             $b = [System.Windows.Controls.Button]::new()
             $b.Content = 'Deshacer'
-            $b.Style = $Script:Ventana.FindResource('BotonGris')
+            $b.Style = $estGris
             Poner-IconoBoton $b 0xE7A7
             $b.VerticalAlignment = [System.Windows.VerticalAlignment]::Top
             $b.Margin = [System.Windows.Thickness]::new(12, 0, 0, 0)
@@ -22210,7 +23209,7 @@ function Dibujar-Historial {
             $det.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrTextoSuave')
             [void]$col.Children.Add($det)
         }
-        $ah = $Script:Ajustes | Where-Object { $_.Id -eq $e.Id } | Select-Object -First 1
+        $ah = Ajuste-PorId $e.Id
         $gh = if ($ah) { Glifo-Grupo $ah.Grupo } else { Glifo-Texto (Nombre-Modulo $e.Id) -Defecto 0xE81C }
         $ih = Nuevo-Icono $null $gh 30
         $ih.Margin = [System.Windows.Thickness]::new(0, 1, 12, 0)
@@ -22270,7 +23269,7 @@ function Deshacer-SeleccionHistorial {
     if (-not (Confirmar ((Cant $ids.Count "¿Deshacer este cambio?`n`n{1}`n`nVuelve al valor que había antes de aplicarlo." "¿Deshacer estos {0} cambios?`n`n{1}`n`nVuelven a los valores que había antes de aplicarlos.") -f $ids.Count, $lista))) { return }
     Correr-Tarea ('Deshacer {0} cambios' -f $ids.Count) {
         foreach ($i in $ids) {
-            $a = $Script:Ajustes | Where-Object { $_.Id -eq $i } | Select-Object -First 1
+            $a = (Ajuste-PorId $i)
             if ($a -and -not $a.Irreversible) { Deshacer-Modulo $a.Id $a.Nombre } else { Deshacer-Modulo $i (Nombre-Modulo $i) }
         }
         Refrescar-EnVivo @($ids)
@@ -22287,7 +23286,7 @@ function Deshacer-DesdeHistorial {
     $nom = Nombre-Modulo $Id
     if ($Script:Simulacion) { Registrar ('Se desharían los cambios de: {0}' -f $nom) 'SIM'; return }
     if (-not (Confirmar ("¿Deshacer ""{0}""?`n`nVuelve a los valores que había antes de aplicarlo." -f $nom))) { return }
-    $a = $Script:Ajustes | Where-Object { $_.Id -eq $Id } | Select-Object -First 1
+    $a = (Ajuste-PorId $Id)
     Correr-Tarea ('Deshacer: ' + $nom) {
         if ($a -and -not $a.Irreversible) { Deshacer-Modulo $a.Id $a.Nombre } else { Deshacer-Modulo $Id $nom }
         Refrescar-EnVivo @($Id)
@@ -22489,10 +23488,11 @@ function Fuente-Iconos {
 function Nueva-Pastilla {
     param([string]$Texto, [string]$Pincel, [int]$Glifo = 0, [string]$Ayuda = '')
     $b = [System.Windows.Controls.Border]::new()
-    $b.CornerRadius = [System.Windows.CornerRadius]::new(9)
+    $b.CornerRadius = [System.Windows.CornerRadius]::new(4)
     $b.BorderThickness = [System.Windows.Thickness]::new(1)
-    $b.Padding = [System.Windows.Thickness]::new(7, 1, 8, 1)
-    $b.Margin = [System.Windows.Thickness]::new(8, 1, 0, 1)
+    $b.Padding = [System.Windows.Thickness]::new(8, 0, 8, 0)
+    $b.MinHeight = 20
+    $b.Margin = [System.Windows.Thickness]::new(8, 2, 0, 2)
     $b.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
     $b.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, $Pincel)
     if ($Ayuda) { $b.ToolTip = $Ayuda }
@@ -22510,7 +23510,7 @@ function Nueva-Pastilla {
     }
     $t = [System.Windows.Controls.TextBlock]::new()
     $t.Text = $Texto
-    $t.FontSize = 11
+    $t.FontSize = (Tam-Letra 'TamPie')
     $t.FontWeight = [System.Windows.FontWeights]::SemiBold
     $t.TextWrapping = [System.Windows.TextWrapping]::Wrap
     $t.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
@@ -22788,10 +23788,9 @@ function Agregar-Acciones {
         [void]$Panel.Children.Add($fila)
     }
 }
+#endregion
 
-# =====================================================================
-#  ASISTENTE DE PREGUNTAS
-# =====================================================================
+#region ASISTENTE DE PREGUNTAS
 # Pocas preguntas de sí o no que resuelven los "Recomendado si..." para esta persona. Si una respuesta se
 # puede deducir del hardware (por ejemplo, no hay Bluetooth), la pregunta se salta.
 # ¿Hay una impresora de verdad? (sin contar las virtuales: PDF, XPS, OneNote, fax)
@@ -22950,7 +23949,7 @@ function Seleccion-Asistente {
         $queda = $null
         if ($gx.Ids -contains 'plan-equilibrado' -and $en -contains 'plan-equilibrado' -and @('trabajo', 'produccion') -contains $uso) { $queda = 'plan-equilibrado' }
         if (-not $queda) {
-            foreach ($id in $en) { $aj = $Script:Ajustes | Where-Object { $_.Id -eq $id } | Select-Object -First 1; if ((Recom-Ajuste $aj).N -eq 'si') { $queda = $id; break } }
+            foreach ($id in $en) { $aj = $null; foreach ($x in $Script:Ajustes) { if ($x.Id -eq $id) { $aj = $x; break } }; if ((Recom-Ajuste $aj).N -eq 'si') { $queda = $id; break } }
         }
         if (-not $queda) { $queda = $en[0] }
         foreach ($id in $en) { if ($id -ne $queda) { [void]$marcar.Remove($id) } }
@@ -23239,10 +24238,9 @@ function Abrir-Asistente {
         }
     }
 }
+#endregion
 
-# =====================================================================
-#  ANTES Y DESPUÉS
-# =====================================================================
+#region ANTES Y DESPUÉS
 # Se mide lo mismo antes de optimizar y después, y se arma una tarjeta para compartir.
 $Script:RutaAntesDespues = Join-Path $Script:Dir 'antes-despues.json'
 $Script:AntesDespues = @{ Antes = $null; Despues = $null }
@@ -23354,10 +24352,9 @@ function Delta-Metrica {
     if ([math]::Abs($pct) -lt 1) { return @{ T = 'igual'; Mejor = $null } }
     return @{ T = ('{0:+0;-0} %' -f $pct).Replace('-', [string][char]0x2212); Mejor = $mejor }
 }
+#endregion
 
-# =====================================================================
-#  ACCESO DIRECTO EN EL ESCRITORIO (con ícono propio, dibujado acá mismo, sin internet)
-# =====================================================================
+#region ACCESO DIRECTO EN EL ESCRITORIO (con ícono propio, dibujado acá mismo, sin internet)
 $Script:NombreAcceso = 'Chauri Tune.lnk'
 function Ruta-AccesoDirecto { return (Join-Path ([Environment]::GetFolderPath('Desktop')) $Script:NombreAcceso) }
 
@@ -23423,6 +24420,65 @@ function Ruta-IconoTema {
     } catch { return $base }
 }
 
+# Ícono del acceso directo "junto al reloj": el del tema con un relojito en la esquina, para distinguirlo del común.
+function Ruta-IconoReloj {
+    $base = Ruta-IconoTema
+    $ruta = Join-Path $Script:Dir ('chauritune-reloj-2-' + ([string]$Script:Tema).ToLowerInvariant() + '.ico')
+    if (Test-Path -LiteralPath $ruta) { return $ruta }
+    try {
+        $dec = [System.Windows.Media.Imaging.BitmapDecoder]::Create([Uri]$base, [System.Windows.Media.Imaging.BitmapCreateOptions]::None, [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad)
+        $oscuro = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x1B, 0x2B, 0x4B))
+        $blanco = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0xFA, 0xFB, 0xFD))
+        $verde = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x22, 0xC5, 0x5E))
+        $cuadros = [System.Collections.ArrayList]::new()
+        foreach ($f in $dec.Frames) {
+            $an = [double]$f.PixelWidth; $al = [double]$f.PixelHeight
+            $dv = [System.Windows.Media.DrawingVisual]::new()
+            $dc = $dv.RenderOpen()
+            $dc.DrawImage($f, [System.Windows.Rect]::new(0, 0, $an, $al))
+            # Insignia del panel rápido (cuatro mosaicos) en la esquina; en los tamaños chicos, proporcionalmente más grande
+            $d = $an * $(if ($an -le 24) { 0.62 } elseif ($an -le 48) { 0.54 } else { 0.48 })
+            $x = $an - $d - $an * 0.01; $y = $al - $d - $al * 0.01
+            $rr = $d * 0.24
+            $borde = [math]::Max(1.0, $an * 0.035)
+            $dc.DrawRoundedRectangle($blanco, $null, [System.Windows.Rect]::new($x, $y, $d, $d), $rr, $rr)
+            $dc.DrawRoundedRectangle($oscuro, $null, [System.Windows.Rect]::new($x + $borde, $y + $borde, $d - 2 * $borde, $d - 2 * $borde), $rr - $borde * 0.7, $rr - $borde * 0.7)
+            $pad = $d * 0.2; $gap = $d * 0.09; $tw = ($d - 2 * $pad - $gap) / 2
+            for ($i = 0; $i -lt 4; $i++) {
+                $tx = $x + $pad + ($i % 2) * ($tw + $gap); $ty = $y + $pad + [math]::Floor($i / 2) * ($tw + $gap)
+                $br = $(if ($i -eq 2) { $verde } else { $blanco })
+                $dc.DrawRoundedRectangle($br, $null, [System.Windows.Rect]::new($tx, $ty, $tw, $tw), $tw * 0.25, $tw * 0.25)
+            }
+            $dc.Close()
+            $rtb = [System.Windows.Media.Imaging.RenderTargetBitmap]::new([int]$an, [int]$al, 96, 96, [System.Windows.Media.PixelFormats]::Pbgra32)
+            $rtb.Render($dv)
+            $enc = [System.Windows.Media.Imaging.PngBitmapEncoder]::new()
+            $enc.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($rtb))
+            $ms = [IO.MemoryStream]::new(); $enc.Save($ms)
+            [void]$cuadros.Add(@([int]$an, [int]$al, $ms.ToArray()))
+        }
+        $out = [IO.MemoryStream]::new()
+        $bw = [IO.BinaryWriter]::new($out)
+        $bw.Write([uint16]0); $bw.Write([uint16]1); $bw.Write([uint16]$cuadros.Count)
+        $off = 6 + 16 * $cuadros.Count
+        foreach ($q in $cuadros) {
+            $bw.Write([byte]$(if ($q[0] -ge 256) { 0 } else { $q[0] })); $bw.Write([byte]$(if ($q[1] -ge 256) { 0 } else { $q[1] }))
+            $bw.Write([byte]0); $bw.Write([byte]0); $bw.Write([uint16]1); $bw.Write([uint16]32)
+            $bw.Write([uint32]$q[2].Length); $bw.Write([uint32]$off)
+            $off += $q[2].Length
+        }
+        foreach ($q in $cuadros) { $bw.Write([byte[]]$q[2]) }
+        $bw.Flush()
+        $tmp = $ruta + '.tmp'
+        [IO.File]::WriteAllBytes($tmp, $out.ToArray())
+        Move-Item -LiteralPath $tmp -Destination $ruta -Force
+        return $ruta
+    } catch {
+        Registrar ('No se pudo dibujar el ícono del acceso directo junto al reloj (se usa el común): {0}' -f $_.Exception.Message) 'AVISO'
+        return $base
+    }
+}
+
 # Pone el ícono del tema en la ventana (barra de tareas y título), el logo del encabezado, el ícono junto al reloj y los accesos directos.
 function Actualizar-IconoTema {
     if ($Script:IconoTemaPuesto -eq $Script:Tema) { return }
@@ -23442,7 +24498,7 @@ function Actualizar-IconoTema {
 # Los accesos directos de Chauri Tune (Escritorio, anclado en la barra de tareas, menú Inicio) con el ícono del tema.
 function Poner-IconoAccesos {
     param([string]$Ruta)
-    $sh = $null; $n = 0
+    $sh = $null; $n = 0; $rutaReloj = $null
     try {
         $sh = New-Object -ComObject WScript.Shell
         foreach ($c in @([Environment]::GetFolderPath('Desktop'), (Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'), [Environment]::GetFolderPath('Programs'))) {
@@ -23451,9 +24507,11 @@ function Poner-IconoAccesos {
                 try {
                     $a = $sh.CreateShortcut($f.FullName)
                     $il = [string]$a.IconLocation
-                    if ($il -notmatch 'chauritune-icono-6') { continue }
-                    if ($il -like ('*' + (Split-Path $Ruta -Leaf) + ',*')) { continue }
-                    $a.IconLocation = ($Ruta + ',0'); $a.Save(); $n++
+                    $nuevo = $Ruta
+                    if ($il -match 'chauritune-reloj-\d') { if (-not $rutaReloj) { $rutaReloj = Ruta-IconoReloj }; $nuevo = $rutaReloj }
+                    elseif ($il -notmatch 'chauritune-icono-6') { continue }
+                    if ($il -like ('*' + (Split-Path $nuevo -Leaf) + ',*')) { continue }
+                    $a.IconLocation = ($nuevo + ',0'); $a.Save(); $n++
                 } catch { }
             }
         }
@@ -23499,6 +24557,7 @@ function Poner-IdAcceso {
 # Una tarea programada con permisos máximos ejecuta la copia protegida del script (en ProgramData, donde los
 # programas comunes no pueden modificarla) y el acceso directo del Escritorio la dispara.
 $Script:TareaAbrir = 'Abrir Chauri Tune'
+$Script:TareaAbrirReloj = 'Abrir Chauri Tune junto al reloj'
 function Carpeta-App {
     # La carpeta donde está Iniciar-ChauriTune.bat (la que bajaste), aunque ahora se esté usando la copia protegida.
     if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'Iniciar-ChauriTune.bat')) { return $PSScriptRoot }
@@ -23535,6 +24594,7 @@ function Activar-AperturaRapida {
         $Script:AperturaRapida = $true
         Guardar-Config
         $ok = Crear-AccesoDirecto -Silencioso
+        if (Test-Path -LiteralPath (Ruta-AccesoReloj)) { [void](Crear-AccesoReloj -Silencioso) }
         Registrar 'Listo: Chauri Tune se abre desde el acceso directo del Escritorio sin pedir permiso.' 'OK'
         $msg = 'Listo. Desde ahora, el acceso directo "Chauri Tune" del Escritorio lo abre sin el cartel de permisos.'
         if (-not $ok) { $msg = 'La tarea quedó creada, pero no se pudo crear el acceso directo. Probá con "Crear acceso directo en el Escritorio".' }
@@ -23548,6 +24608,7 @@ function Activar-AperturaRapida {
 function Desactivar-AperturaRapida {
     if ($Script:Simulacion) { Registrar 'Se quitaría la tarea para abrir sin el cartel de permisos.' 'SIM'; return }
     try { Unregister-ScheduledTask -TaskPath $Script:CarpetaTareas -TaskName $Script:TareaAbrir -Confirm:$false -ErrorAction Stop } catch { }
+    try { Unregister-ScheduledTask -TaskPath $Script:CarpetaTareas -TaskName $Script:TareaAbrirReloj -Confirm:$false -ErrorAction Stop } catch { }
     $Script:AperturaRapida = $false
     Guardar-Config
     $lnk = Ruta-AccesoDirecto
@@ -23558,6 +24619,7 @@ function Desactivar-AperturaRapida {
         }
     }
     Registrar 'Chauri Tune vuelve a pedir permiso de administrador cada vez que se abre.' 'OK'
+    if (Test-Path -LiteralPath (Ruta-AccesoReloj)) { [void](Crear-AccesoReloj -Silencioso) }
     [void](Dialogo 'Listo: Chauri Tune vuelve a pedir permiso cada vez que lo abrís.' 'Chauri Tune' 'Ok')
 }
 function Actualizar-BotonApertura {
@@ -23580,8 +24642,14 @@ function Corregir-TareaTimer {
     param($Tareas)
     if ($Tareas -and -not $Tareas.ContainsKey($Script:TareaTimer)) { return }
     $t = Get-ScheduledTask -TaskPath $Script:CarpetaTareas -TaskName $Script:TareaTimer -ErrorAction SilentlyContinue
-    if (-not $t -or ([string]$t.Actions[0].Execute) -match 'conhost') { return }
-    $p = Start-Process powershell.exe -ArgumentList (Comando-Timer $Script:InstalarTimer) -WindowStyle Hidden -Wait -PassThru
+    if (-not $t) { return }
+    # Las versiones anteriores guardaban cómo deshacerlo en PowerShell codificado: pasa al script en texto plano.
+    $cambio = $false
+    foreach ($r in @($Script:Respaldo)) { if ($r.Tipo -eq 'Cmd' -and [string]$r.Modulo -eq 'rend-timer-fijo' -and [string]$r.Deshacer -match '-EncodedCommand') { $r.Deshacer = Argumentos-Timer 'quitar'; $cambio = $true } }
+    if ($cambio) { Asegurar-ScriptsTimer; Guardar-Respaldo }
+    if (([string]$t.Actions[0].Execute) -match 'conhost') { return }
+    Asegurar-ScriptsTimer
+    $p = Start-Process powershell.exe -ArgumentList (Argumentos-Timer 'instalar') -WindowStyle Hidden -Wait -PassThru
     if ($p.ExitCode -eq 0) { Registrar 'Se actualizó la tarea del temporizador fijo: ya no deja una ventana abierta.' 'INFO' }
 }
 
@@ -23700,6 +24768,7 @@ function Crear-AccesoDirecto {
         $a.WindowStyle = 7
         if ($ico) { $a.IconLocation = ($ico + ',0') }
         $a.Save()
+        try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($sh) } catch { }
         [void](Poner-IdAcceso $lnk)
         Registrar ('Acceso directo creado en el Escritorio: {0}' -f $lnk) 'OK'
         if (-not $Silencioso) { [void](Dialogo 'Listo: quedó el acceso directo "Chauri Tune" en tu Escritorio.' 'Chauri Tune' 'Ok') }
@@ -23708,6 +24777,69 @@ function Crear-AccesoDirecto {
         Registrar ('No se pudo crear el acceso directo: {0}' -f $_.Exception.Message) 'ERROR'
         return $false
     }
+}
+
+# Acceso directo "Chauri Tune (junto al reloj)": abre Chauri Tune solo en la bandeja, sin la ventana. Si ya está
+# abierto, muestra el panel rápido. Con "Abrir sin pedir permiso" activado usa su propia tarea (sin el cartel).
+# El acceso directo junto al reloj creado con el ícono anterior (el del relojito) pasa al nuevo.
+function Migrar-IconoReloj {
+    $lnk = Ruta-AccesoReloj
+    if (-not (Test-Path -LiteralPath $lnk)) { return }
+    $sh = New-Object -ComObject WScript.Shell
+    try {
+        if ([string]$sh.CreateShortcut($lnk).IconLocation -match 'chauritune-reloj-1') { Poner-IconoAccesos (Ruta-IconoTema) }
+    } finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($sh) }
+}
+function Ruta-AccesoReloj { return (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Chauri Tune (junto al reloj).lnk') }
+function Crear-AccesoReloj {
+    param([switch]$Silencioso)
+    if ($Script:Simulacion) { Registrar 'Se crearía el acceso directo "Chauri Tune (junto al reloj)" en el Escritorio.' 'SIM'; return $false }
+    $sh = $null
+    try {
+        $dirApp = Carpeta-App
+        $ps1 = $(if ($dirApp) { Join-Path $dirApp 'ChauriTune.ps1' } else { '' })
+        if (-not $Script:AperturaRapida -and -not ($ps1 -and (Test-Path -LiteralPath $ps1))) {
+            if (-not $Silencioso) { Aviso 'No encuentro ChauriTune.ps1 en la carpeta de Chauri Tune, así que no puedo crear el acceso directo.' 'Warning' }
+            return $false
+        }
+        if ($Script:AperturaRapida) {
+            # La misma tarea que "Abrir sin pedir permiso", pero arrancando junto al reloj
+            $ruta = Copiar-ScriptSeguro
+            $acc = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File "{0}" -Relanzado -JuntoAlReloj' -f $ruta)
+            $pri = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Highest
+            $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances Parallel -Priority 4
+            Register-ScheduledTask -TaskPath $Script:CarpetaTareas -TaskName $Script:TareaAbrirReloj -Action $acc -Principal $pri -Settings $set -Description 'Abre Chauri Tune junto al reloj (sin la ventana) con permisos de administrador y sin el cartel de Windows. La crea Chauri Tune (Configuración).' -Force | Out-Null
+        }
+        $lnk = Ruta-AccesoReloj
+        $sh = New-Object -ComObject WScript.Shell
+        $a = $sh.CreateShortcut($lnk)
+        if ($Script:AperturaRapida) {
+            $a.TargetPath = (Join-Path $env:windir 'System32\schtasks.exe')
+            $a.Arguments = ('/run /tn "{0}{1}"' -f $Script:CarpetaTareas, $Script:TareaAbrirReloj)
+            $a.WorkingDirectory = $Script:Dir
+        } else {
+            # Sin la tarea: Windows pide permiso y la copia con permisos arranca junto al reloj
+            $a.TargetPath = (Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\powershell.exe')
+            $a.Arguments = ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -STA -File "{0}" -JuntoAlReloj' -f $ps1)
+            $a.WorkingDirectory = $dirApp
+        }
+        $a.Description = 'Chauri Tune junto al reloj: abre solo el ícono y el panel rápido, sin la ventana.'
+        $a.WindowStyle = 7
+        $ico = $null; try { $ico = Ruta-IconoReloj } catch { }
+        if ($ico) { $a.IconLocation = ($ico + ',0') }
+        $a.Save()
+        Registrar ('Acceso directo creado en el Escritorio: {0}' -f $lnk) 'OK'
+        if (-not $Silencioso) {
+            $txt = 'Listo: quedó el acceso directo "Chauri Tune (junto al reloj)" en tu Escritorio, con un relojito en el ícono. Abre Chauri Tune solo junto al reloj; si ya está abierto, muestra el panel rápido. Lo podés anclar a la barra de tareas o al menú Inicio.'
+            if (-not $Script:AperturaRapida) { $txt += "`n`nWindows va a pedir permiso cada vez. Para que no lo pida, activá ""Abrir sin pedir permiso cada vez"" (acá mismo, en Configuración)." }
+            [void](Dialogo $txt 'Chauri Tune' 'Ok')
+        }
+        return $true
+    } catch {
+        Registrar ('No se pudo crear el acceso directo junto al reloj: {0}' -f $_.Exception.Message) 'ERROR'
+        if (-not $Silencioso) { Aviso ('No se pudo crear el acceso directo: {0}' -f $_.Exception.Message) 'Warning' }
+        return $false
+    } finally { if ($sh) { try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($sh) } catch { } } }
 }
 
 # Si quedó el acceso directo con el nombre anterior ("Optimizador by Chauri"), se reemplaza por el nuevo.
@@ -23747,10 +24879,9 @@ function Ofrecer-AccesoDirecto {
     $r = Dialogo "¿Querés un acceso directo en el Escritorio para abrir Chauri Tune la próxima vez?`n`nAsí no tenés que buscar la carpeta. Si después movés la carpeta de Chauri Tune, lo volvés a crear desde Configuración (en el modo avanzado)." 'Chauri Tune' 'Pregunta' @('Sí, crearlo', 'No, gracias')
     if ($r -eq 0) { [void](Crear-AccesoDirecto) }
 }
+#endregion
 
-# =====================================================================
-#  ANTES Y DESPUÉS AUTOMÁTICO (modo simple y "Optimizar ahora")
-# =====================================================================
+#region ANTES Y DESPUÉS AUTOMÁTICO (modo simple y "Optimizar ahora")
 # Después de optimizar y reiniciar, al abrir Chauri Tune se mide solo el "después" y se muestra la comparación.
 function Despues-Pendiente {
     $A = $Script:AntesDespues.Antes
@@ -23997,10 +25128,9 @@ function Crear-Tarjeta {
         Registrar ('No se pudo crear la tarjeta: {0}' -f $_.Exception.Message) 'ERROR'
     }
 }
+#endregion
 
-# =====================================================================
-#  INFORME PARA SOPORTE
-# =====================================================================
+#region INFORME PARA SOPORTE
 function Generar-InformeSoporte {
     $sello = Get-Date -Format 'yyyyMMdd-HHmm'
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('optimizador-soporte-' + $sello)
@@ -24043,10 +25173,9 @@ function Generar-InformeSoporte {
         Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
+#endregion
 
-# =====================================================================
-#  APOYO AL PROYECTO
-# =====================================================================
+#region APOYO AL PROYECTO
 function Construir-Apoyo {
     $p = $Script:Ctl.PanelApoyo
     if (-not $p) { return }
@@ -24077,10 +25206,9 @@ function Construir-Apoyo {
     }
     [void]$p.Children.Add($w)
 }
+#endregion
 
-# =====================================================================
-#  AUTOPRUEBA (sin cambiar nada)
-# =====================================================================
+#region AUTOPRUEBA (sin cambiar nada)
 # Recorre la herramienta en modo simulación y deja un informe: sirve para probar una versión nueva en una
 # máquina virtual o para que alguien con problemas mande el resultado.
 function Ejecutar-Autoprueba {
@@ -24269,10 +25397,9 @@ function Ejecutar-Autoprueba {
     Set-Content -LiteralPath $dest -Value $l -Encoding UTF8
     Aviso ("Autoprueba terminada: {0} pasos bien y {1} con error.`n`nEl informe quedó en el Escritorio:`n{2}" -f $ok, $mal, $dest) $(if ($mal) { 'Warning' } else { 'Information' })
 }
+#endregion
 
-# =====================================================================
-#  ÍCONOS EN TODA LA INTERFAZ (sin internet)
-# =====================================================================
+#region ÍCONOS EN TODA LA INTERFAZ (sin internet)
 # Símbolos de la fuente de íconos de Windows según el texto. El orden importa: gana la primera coincidencia.
 $Script:GlifosTexto = @(
     @('\d preguntas|empezar el asistente|\d questions|answer a few', 0xEA80),
@@ -24634,10 +25761,9 @@ $Script:GlifosFeat = @{
     'NetFx3' = 0xE943; 'Microsoft-Hyper-V-All' = 0xE7F4; 'Containers-DisposableClientVM' = 0xE72E
     'Microsoft-Windows-Subsystem-Linux' = 0xE756; 'VirtualMachinePlatform' = 0xE7B8; 'TelnetClient' = 0xE756
 }
+#endregion
 
-# =====================================================================
-#  MODO SIMPLE Y MODO AVANZADO
-# =====================================================================
+#region MODO SIMPLE Y MODO AVANZADO
 # Simple: solo lo esencial (Inicio con el asistente, Instalar, Salud e Historial) y textos más cortos.
 # Avanzado: todas las pestañas y todos los detalles. Se elige la primera vez y se cambia desde arriba (Ctrl + M).
 $Script:Modo = ''
@@ -24724,7 +25850,11 @@ function Aplicar-Modo {
 function Poner-IconoAsistente {
     param([int]$Glifo, [string]$Color)
     try {
-        if ($Script:Ctl.TxtAsistIcono) { $Script:Ctl.TxtAsistIcono.Text = [string][char]$Glifo }
+        if ($Script:Ctl.TxtAsistIcono) {
+            $Script:Ctl.TxtAsistIcono.Text = [string][char]$Glifo
+            # Blanco u oscuro, el que contraste con el círculo (Colores-Tema)
+            $Script:Ctl.TxtAsistIcono.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, $(if ($Color -eq 'BrOk') { 'BrSobreOk' } else { 'BrSobreAcento' }))
+        }
         if ($Script:Ctl.BrdAsistIcono) { $Script:Ctl.BrdAsistIcono.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, $Color) }
     } catch { }
 }
@@ -24779,6 +25909,19 @@ function Menu-MisPerfiles {
 $Script:LateralCompacto = $null
 $Script:LateralDenso = $null
 # Los botones del encabezado nunca ocupan el lugar del nombre y la frase: si no entran, pasan a una segunda fila.
+# Buscador del encabezado: según el lugar que le queda, primero se esconde "Ctrl + K", después el texto (queda la lupa).
+function Ajustar-Buscador {
+    try {
+        $b = $Script:Ctl.BtnBuscarTodo
+        if (-not $b -or -not $b.Template) { return }
+        $w = $b.ActualWidth
+        $at = $b.Template.FindName('BuscaAtajo', $b); $tx = $b.Template.FindName('BuscaTexto', $b); $lu = $b.Template.FindName('BuscaLupa', $b)
+        if ($at) { $at.Visibility = $(if ($w -lt 330) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }) }
+        if ($tx) { $tx.Visibility = $(if ($w -lt 150) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }) }
+        if ($tx) { $tx.Text = $(if ($w -lt 330) { 'Buscar en todo' } else { 'Buscar en todo Chauri Tune: ajustes, programas, herramientas...' }) }
+        if ($lu) { $lu.Margin = [System.Windows.Thickness]::new(0, 0, $(if ($w -lt 150) { 0 } else { 10 }), 0) }
+    } catch { }
+}
 function Ajustar-Encabezado {
     $p = $Script:Ctl.PanelBotonesHeader
     if (-not $p -or -not $Script:Ventana) { return }
@@ -24992,10 +26135,9 @@ function Elegir-Modo {
     [void]$w.ShowDialog()
     return $Script:ModoRespuesta
 }
+#endregion
 
-# =====================================================================
-#  ÚLTIMA OPTIMIZACIÓN: deshacerla con un clic y vigilar si algo falla
-# =====================================================================
+#region ÚLTIMA OPTIMIZACIÓN: deshacerla con un clic y vigilar si algo falla
 $Script:RutaUltima = Join-Path $Script:Dir 'ultima-optimizacion.json'
 $Script:Ultima = $null
 
@@ -25042,7 +26184,7 @@ function Deshacer-Ultima {
         $ids = @($u.Ids)
         [array]::Reverse($ids)
         foreach ($id in $ids) {
-            $a = $Script:Ajustes | Where-Object { $_.Id -eq $id } | Select-Object -First 1
+            $a = (Ajuste-PorId $id)
             if ($a -and $a.Irreversible) { continue }
             try { Deshacer-Modulo $id (Nombre-Modulo $id) } catch { Registrar ('No se pudo deshacer {0}: {1}' -f (Nombre-Modulo $id), $_.Exception.Message) 'ERROR' }
         }
@@ -25064,6 +26206,8 @@ function Deshacer-Ultima {
 # Problemas que aparecieron después de la última optimización: juegos o programas que se cerraron solos,
 # errores de hardware, apagados inesperados y pantallazos azules.
 function Problemas-DesdeUltima {
+    # Con -Bombear (al revisar el estado después de abrir) la ventana se dibuja y atiende entre una consulta y otra.
+    param([switch]$Bombear)
     if (-not $Script:Ultima) { return @() }
     $desde = $Script:Ultima.Fecha
     # Si tocaste "Ocultar este aviso", solo cuentan los problemas nuevos desde ese momento.
@@ -25073,8 +26217,10 @@ function Problemas-DesdeUltima {
         $cierres = @(Cierres-Programas -Desde $desde | Where-Object { $_.Juego })
         foreach ($c in $cierres) { $l += ('{0} se cerró solo {1} vez/veces' -f $c.App, $c.N) }
     } catch { }
+    if ($Bombear) { Actualizar-UI }
     try {
         $evW = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-WHEA-Logger'; StartTime = $desde } -ErrorAction SilentlyContinue)
+        if ($Bombear) { Actualizar-UI }
         # Los errores corregidos (PCI Express, procesador, memoria) que ya pasaban en el mes anterior a la optimización
         # no los causó la optimización: no se muestran acá (siguen en Salud > Chequeo de salud).
         if ($evW.Count) {
@@ -25088,8 +26234,10 @@ function Problemas-DesdeUltima {
             try { $det = Detalle-Whea $evW -Corto } catch { }
             $l += ('{0} {1} de hardware (WHEA){2}' -f $whea, $(if ($whea -eq 1) { 'error' } else { 'errores' }), $(if ($det) { ': ' + $det } else { '' }))
         }
+        if ($Bombear) { Actualizar-UI }
         $bsod = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-WER-SystemErrorReporting'; Id = 1001; StartTime = $desde } -ErrorAction SilentlyContinue).Count
         if ($bsod) { $l += ('{0} {1}' -f $bsod, $(if ($bsod -eq 1) { 'pantallazo azul' } else { 'pantallazos azules' })) }
+        if ($Bombear) { Actualizar-UI }
         $kp = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = 41; StartTime = $desde } -ErrorAction SilentlyContinue).Count
         if ($kp) { $l += ('{0} {1}' -f $kp, $(if ($kp -eq 1) { 'apagado inesperado' } else { 'apagados inesperados' })) }
     } catch { }
@@ -25106,7 +26254,7 @@ function Mostrar-Ultima {
     $u = $Script:Ultima
     $c.BrdUltima.Visibility = [System.Windows.Visibility]::Visible
     $c.TxtUltima.Text = ((Cant $u.Ids.Count 'Última optimización: {0:dd/MM/yyyy} a las {0:HH:mm} · 1 cambio que podés deshacer con un clic. Si notás algo raro desde entonces (algo que no conecta, un juego que se cierra), deshacela.' 'Última optimización: {0:dd/MM/yyyy} a las {0:HH:mm} · {1} cambios que podés deshacer con un clic. Si notás algo raro desde entonces (algo que no conecta, un juego que se cierra), deshacela.') -f $u.Fecha, $u.Ids.Count)
-    $p = @(Problemas-DesdeUltima)
+    $p = @(Problemas-DesdeUltima -Bombear:$Avisar)
     if ($p.Count -gt 0) {
         $txt = ('Desde esa optimización Windows registró: {0}. Puede no tener relación (RAM con overclock, drivers, temperatura), pero si antes no te pasaba, probá deshacerla. En Salud > Chequeo de salud está el detalle.' -f ($p -join '; '))
         $c.TxtProblemas.Text = $txt
@@ -25121,26 +26269,13 @@ function Mostrar-Ultima {
     }
 }
 
-# Salir del modo simulación desde el asistente (con su propia confirmación).
-function Salir-Simulacion {
-    if (-not $Script:Simulacion) { return $true }
-    if (-not (Confirmar "Para optimizar de verdad hay que salir del modo simulación.`n`nAntes del primer cambio se ofrece crear un punto de restauración, y después podés deshacer todo con el botón ""Deshacer la última optimización"" de Inicio.`n`n¿Continuar?")) { return $false }
-    $Script:IgnorarSim = $true
-    $Script:Ctl.ChkSim.IsChecked = $false
-    $Script:IgnorarSim = $false
-    $Script:Simulacion = $false
-    Actualizar-Banner
-    return $true
-}
-
 function Optimizar-Ahora {
     param([switch]$DesdeAsistente)
     Ejecutar-Ajustes $false -Directo -DesdeAsistente:$DesdeAsistente
 }
+#endregion
 
-# =====================================================================
-#  GLOSARIO Y "¿ES SEGURO?"
-# =====================================================================
+#region GLOSARIO Y "¿ES SEGURO?"
 $Script:Glosario = [ordered]@{
     'servicio'          = 'Programa de Windows que corre en segundo plano, sin ventana (por ejemplo, el de impresión o el de Bluetooth).'
     'tarea programada'  = 'Algo que Windows ejecuta solo, en cierto horario o al prender la PC.'
@@ -25281,10 +26416,9 @@ function Agregar-Glosario {
     $ex.Content = $cont
     $Script:Ctl.PanelGuias.Children.Insert(0, $ex)
 }
+#endregion
 
-# =====================================================================
-#  ATAJOS DE TECLADO
-# =====================================================================
+#region ATAJOS DE TECLADO
 $Script:TextoAtajos = @'
 Atajos de teclado
 
@@ -25341,10 +26475,9 @@ function Atajo-Teclado {
     }
     return $false
 }
+#endregion
 
-# =====================================================================
-#  LÍNEA DE COMANDOS (sin ventana)
-# =====================================================================
+#region LÍNEA DE COMANDOS (sin ventana)
 function Ejecutar-Consola {
     $Script:Consola = $true
     $Script:Simulacion = -not $Aplicar
@@ -25451,12 +26584,12 @@ function Construir-MiPc {
     if ($Script:Modo -eq 'simple') { $infoVer = @($infoVer | Where-Object { @('Sistema', 'Procesador', 'Gráficos', 'Memoria RAM', 'Disco de Windows', 'Equipo') -contains [string]$_.E }) }
     foreach ($i in $infoVer) {
         $fila = [System.Windows.Controls.DockPanel]::new()
-        $fila.Margin = [System.Windows.Thickness]::new(0, 3, 0, 3)
+        $fila.Margin = [System.Windows.Thickness]::new(0, 4, 0, 4)
         $gi = if ($Script:GlifosInfo.ContainsKey([string]$i.E)) { [int]$Script:GlifosInfo[[string]$i.E] } else { Glifo-Texto $i.E -Defecto 0xE946 }
         $ig = Nuevo-Glifo $gi 14 'BrAcento'
-        $ig.Width = 22
+        $ig.Width = 24
         $ig.VerticalAlignment = [System.Windows.VerticalAlignment]::Top
-        $ig.Margin = [System.Windows.Thickness]::new(0, 2, 6, 0)
+        $ig.Margin = [System.Windows.Thickness]::new(0, 2, 8, 0)
         [void][System.Windows.Controls.DockPanel]::SetDock($ig, [System.Windows.Controls.Dock]::Left)
         [void]$fila.Children.Add($ig)
         $l = [System.Windows.Controls.TextBlock]::new()
@@ -25492,11 +26625,11 @@ function Construir-MiPc {
         $esAviso = ($al.N -eq 'AVISO')
         if ($esAviso) { $t.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrAviso') }
         $ig = Nuevo-Glifo $(if ($esAviso) { 0xE7BA } else { 0xE946 }) 14 $(if ($esAviso) { 'BrAviso' } else { 'BrAcento' })
-        $ig.Width = 22
+        $ig.Width = 24
         $ig.VerticalAlignment = [System.Windows.VerticalAlignment]::Top
         $ig.Margin = [System.Windows.Thickness]::new(0, 2, 0, 0)
         $f = Fila-ConIcono $ig $t
-        $f.Margin = [System.Windows.Thickness]::new(0, 3, 0, 3)
+        $f.Margin = [System.Windows.Thickness]::new(0, 4, 0, 4)
         [void]$panel.Children.Add($f)
     }
 }
@@ -25561,20 +26694,31 @@ function Construir-Interfaz {
     $grupoActual = ''
     $Script:RecomAj = @{}
     $filtroLista = [System.Collections.ArrayList]::new()
-    foreach ($a in $Script:Ajustes) { $Script:RecomAj[$a.Id] = Recom-Ajuste $a }
+    # Una sola pasada para las recomendaciones y lo que se cuenta por grupo (antes se recorría la lista por cada grupo).
+    $nGrupo = @{}; $nSiGrupo = @{}
+    foreach ($a in $Script:Ajustes) {
+        $Script:RecomAj[$a.Id] = Recom-Ajuste $a
+        $kg = [string]$a.Grupo
+        $nGrupo[$kg] = 1 + [int]$nGrupo[$kg]
+        if ($Script:RecomAj[$a.Id].N -eq 'si') { $nSiGrupo[$kg] = 1 + [int]$nSiGrupo[$kg] }
+    }
+    $estChico = $Script:Ventana.FindResource('BotonSutil')
+    $estLista = $Script:Ventana.FindResource('BotonLista')
+    $fuenteIc = Fuente-Iconos
+    $Script:AjPendientes = [System.Collections.Queue]::new()
+    $Script:AjustesListos = $false
     foreach ($a in $Script:Ajustes) {
         if ($a.Grupo -ne $grupoActual) {
             $tit = Nuevo-TituloIcono $a.Grupo (Glifo-Grupo $a.Grupo)
-            $delGrupo = @($Script:Ajustes | Where-Object { $_.Grupo -eq $a.Grupo })
-            $nSi = @($delGrupo | Where-Object { $Script:RecomAj[$_.Id].N -eq 'si' }).Count
-            $sub = ('{0} ajustes' -f $delGrupo.Count)
+            $nSi = [int]$nSiGrupo[[string]$a.Grupo]
+            $sub = ('{0} ajustes' -f [int]$nGrupo[[string]$a.Grupo])
             if ($nSi -gt 0) { $sub += (' · {0} recomendados' -f $nSi) }
             if ($a.Hw -and (Coincide-Hw $a.Hw)) { $sub += ('   ' + [char]0x2605 + ' detectada en tu PC') }
             $tit.Tag.Sub.Text = $sub
             if ($nSi -gt 0) {
                 $bg = [System.Windows.Controls.Button]::new()
                 $bg.Content = 'Marcar recomendados'
-                $bg.Style = $Script:Ventana.FindResource('BotonChico')
+                $bg.Style = $estChico
                 $bg.Margin = [System.Windows.Thickness]::new(0)
                 $bg.ToolTip = 'Marca los ajustes de este grupo que dicen "Recomendado" (no desmarca nada).'
                 $bg.Tag = $a.Grupo
@@ -25587,7 +26731,7 @@ function Construir-Interfaz {
             $chipFila = [System.Windows.Controls.DockPanel]::new()
             $chipIc = [System.Windows.Controls.TextBlock]::new()
             $chipIc.Text = [string][char](Glifo-Grupo $a.Grupo)
-            $chipIc.FontFamily = Fuente-Iconos
+            $chipIc.FontFamily = $fuenteIc
             $chipIc.FontSize = 14
             $chipIc.Margin = [System.Windows.Thickness]::new(0, 1, 10, 0)
             $chipIc.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrAcento')
@@ -25599,112 +26743,25 @@ function Construir-Interfaz {
             $chipTxt.TextWrapping = [System.Windows.TextWrapping]::Wrap
             [void]$chipFila.Children.Add($chipTxt)
             $chip.Content = $chipFila
-            $chip.Style = $Script:Ventana.FindResource('BotonLista')
+            $chip.Style = $estLista
             $chip.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Stretch
             $chip.Tag = $tit
             $chip.Add_Click({ param($s, $e) Ir-Arriba $s.Tag; Marcar-Chip $Script:Ctl.PanelIrA $s })
             [void]$Script:Ctl.PanelIrA.Children.Add($chip)
             $grupoActual = $a.Grupo
         }
-        $pie = @()
-        $txtImp = switch ([string]$a.Impacto) {
-            'alto'   { 'Impacto en FPS: alto' }
-            'medio'  { 'Impacto en FPS: medio' }
-            'bajo'   { 'Impacto en FPS: bajo (sobre todo estabilidad)' }
-            'minimo' { 'Impacto en FPS: mínimo o sin efecto comprobado' }
-            'qol'    { 'No cambia los FPS: privacidad, comodidad o mantenimiento' }
-            default  { '' }
-        }
-        if ($txtImp) { $pie += $txtImp }
-        if ($a.Irreversible) { $pie += ([string][char]0x2716 + ' No se puede deshacer desde la herramienta') }
-        else { $pie += ([string][char]0x21A9 + ' Reversible desde acá') }
-        if ($a.Reinicio) { $pie += 'Requiere reiniciar la PC' }
-        $perf = @()
-        foreach ($p in @($a.Perfiles | Where-Object { $_ })) {
-            if ($p -eq 'gaming') { $perf += 'Gaming' } elseif ($p -eq 'produccion') { $perf += 'Producción' } elseif ($p -eq 'trabajo') { $perf += 'Trabajo' }
-        }
-        if ($a.Rec) { $pie += 'Incluido en todos los perfiles' }
-        elseif ($perf.Count -gt 0) { $pie += ('Incluido en: ' + ($perf -join ', ')) }
-        if ($a.Solo -eq 'desktop') { $pie += 'Pensado para PC de escritorio' }
+        # Esqueleto de la tarjeta: la casilla (lo que leen los perfiles, el asistente, los contadores, exportar y la
+        # autoprueba) y su borde (lo que muestran u ocultan los filtros y el buscador). El contenido se completa después
+        # de mostrar la ventana (Rellenar-Ajustes) o en el momento si hace falta antes (Asegurar-Ajustes).
         $rec = $Script:RecomAj[$a.Id]
-        $it = Nuevo-Item $a.Nombre $a.Desc 0 ($pie -join '   ·   ') ([bool]$a.Avanzado) ([string]$a.Prueba) $rec
-        # "¿Es seguro?" en una línea, y las palabras técnicas explicadas al pasar el mouse por la descripción.
-        $colA = $it.Cb.Content
-        $seg = Texto-Seguridad $a $rec
-        $tsg = [System.Windows.Controls.TextBlock]::new()
-        $tsg.Text = $seg.T
-        $tsg.FontSize = 11.5
-        $tsg.TextWrapping = [System.Windows.TextWrapping]::Wrap
-        $tsg.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, $seg.P)
-        $gsg = Nuevo-Glifo $seg.G 11 $seg.P
-        $gsg.VerticalAlignment = [System.Windows.VerticalAlignment]::Top
-        $fsg = Fila-ConIcono $gsg $tsg
-        $gsg.Margin = [System.Windows.Thickness]::new(0, 2, 6, 0)
-        $fsg.Margin = [System.Windows.Thickness]::new(0, 3, 0, 0)
-        $colA.Children.Insert(2, $fsg)
-        # Descripción en dos renglones como máximo (las tarjetas quedan más bajas y entran el doble por pantalla);
-        # el texto completo y las palabras técnicas se ven al pasar el mouse.
-        $dsc = $colA.Children[1]
-        $dsc.LineStackingStrategy = [System.Windows.LineStackingStrategy]::BlockLineHeight
-        $dsc.LineHeight = 16
-        $dsc.MaxHeight = 32
-        $dsc.TextTrimming = [System.Windows.TextTrimming]::WordEllipsis
-        $tip = $(if ([string]$a.Desc -and ([string]$a.Desc).Length -gt 150) { [string]$a.Desc } else { '' })
-        if (Tiene-Glosario ($a.Nombre + ' ' + $a.Desc)) {
-            # La lista de palabras explicadas se arma recién cuando se pasa el mouse (así la ventana abre antes)
-            $dsc.Cursor = [System.Windows.Input.Cursors]::Help
-            $dsc.Tag = @{ Tip = $tip; Texto = ($a.Nombre + ' ' + $a.Desc) }
-            $dsc.ToolTip = $(if ($tip) { $tip } else { ' ' })
-            $dsc.Add_ToolTipOpening({
-                param($s, $e)
-                $d = $s.Tag
-                if (-not $d -or $d.Listo) { return }
-                $d.Listo = $true
-                $glo = @(Glosario-De $d.Texto)
-                if ($glo.Count -gt 0) { $s.ToolTip = $(if ($d.Tip) { $d.Tip + "`n`n" } else { '' }) + ("Palabras técnicas:`n" + ($glo -join "`n")) }
-            })
-        } elseif ($tip) { $dsc.ToolTip = $tip }
-        $tipo = Tipo-Cambio $a
-        $ica = Nuevo-Icono $null $tipo.G 26
-        $ica.ToolTip = $tipo.T
-        Item-ConIcono $it.Cb $ica
-        $cont = [System.Windows.Controls.StackPanel]::new()
-        [void]$cont.Children.Add($it.Cb)
-        $ex = [System.Windows.Controls.Expander]::new()
-        $ex.Header = 'Ver qué cambia'
-        $ex.FontSize = 11.5
-        $ex.Margin = [System.Windows.Thickness]::new(62, -6, 0, 6)
-        $ex.SetResourceReference([System.Windows.Controls.Control]::ForegroundProperty, 'BrAcento')
-        $ex.Tag = $a
-        $ex.Add_Expanded({
-            param($s, $e)
-            if ($s.Content) { return }
-            $tb = [System.Windows.Controls.TextBox]::new()
-            $tb.Text = Texto-Acciones $s.Tag
-            $tb.IsReadOnly = $true
-            $tb.BorderThickness = [System.Windows.Thickness]::new(0)
-            $tb.Background = [System.Windows.Media.Brushes]::Transparent
-            $tb.FontFamily = [System.Windows.Media.FontFamily]::new('Consolas')
-            $tb.FontSize = 11.5
-            $tb.TextWrapping = [System.Windows.TextWrapping]::Wrap
-            $tb.Margin = [System.Windows.Thickness]::new(4, 4, 0, 0)
-            $tb.SetResourceReference([System.Windows.Controls.Control]::ForegroundProperty, 'BrTextoSuave')
-            $sc = [System.Windows.Controls.StackPanel]::new()
-            $bc = Boton-Copiar $tb.Text ('qué cambia "' + [string]$s.Tag.Nombre + '"')
-            $bc.Margin = [System.Windows.Thickness]::new(4, 6, 0, 0)
-            [void]$sc.Children.Add($bc)
-            [void]$sc.Children.Add($tb)
-            $s.Content = $sc
-        })
-        [void]$cont.Children.Add($ex)
-        [void]$Script:Detalles.Add($ex)
-        $tarjeta = Nueva-Tarjeta $cont $it.Cb
+        $cb = [System.Windows.Controls.CheckBox]::new()
+        $cb.Margin = [System.Windows.Thickness]::new(0, 4, 16, 8)
+        $tarjeta = Nueva-Tarjeta $null $cb
         [void]$filtroLista.Add(@{ Id = $a.Id; Cb = $tarjeta; G = $a.Grupo; Txt = ($a.Nombre + ' ' + $a.Desc + ' ' + $rec.T).ToLower(); Perf = (@('alto', 'medio', 'bajo') -contains [string]$a.Impacto); Rec = (@('si', 'cond') -contains [string]$rec.N) })
-        $Script:CbAjustes[$a.Id] = $it.Cb
-        $Script:Badges[$a.Id] = $it.Badge
-        $Script:FaltaTb[$a.Id] = $it.Falta
-        $it.Cb.Add_Click({ Actualizar-Contador -Clic })
+        $Script:CbAjustes[$a.Id] = $cb
+        $cb.Add_Click({ Actualizar-Contador -Clic })
         [void]$panel.Children.Add($tarjeta)
+        $Script:AjPendientes.Enqueue(@{ A = $a; Cb = $cb; Tarjeta = $tarjeta })
     }
     $Script:FiltroAj = @($Script:FiltroAj) + @($filtroLista)
 
@@ -25758,6 +26815,197 @@ function Construir-Interfaz {
     Agregar-Acciones $Script:Ctl.PanelFix $Script:Reparaciones
 }
 
+# Contenido de la tarjeta de un ajuste (antes se armaban las 197 juntas antes de mostrar la ventana: más de un segundo).
+function Completar-TarjetaAjuste {
+    param($Pend)   # (no $P: el bucle de perfiles usa $p)
+    $a = $Pend.A
+    $pie = @()
+    $txtImp = switch ([string]$a.Impacto) {
+        'alto'   { 'Impacto en FPS: alto' }
+        'medio'  { 'Impacto en FPS: medio' }
+        'bajo'   { 'Impacto en FPS: bajo (sobre todo estabilidad)' }
+        'minimo' { 'Impacto en FPS: mínimo o sin efecto comprobado' }
+        'qol'    { 'No cambia los FPS: privacidad, comodidad o mantenimiento' }
+        default  { '' }
+    }
+    if ($txtImp) { $pie += $txtImp }
+    if ($a.Irreversible) { $pie += ([string][char]0x2716 + ' No se puede deshacer desde la herramienta') }
+    else { $pie += ([string][char]0x21A9 + ' Reversible desde acá') }
+    if ($a.Reinicio) { $pie += 'Requiere reiniciar la PC' }
+    $perf = @()
+    foreach ($p in @($a.Perfiles | Where-Object { $_ })) {
+        if ($p -eq 'gaming') { $perf += 'Gaming' } elseif ($p -eq 'produccion') { $perf += 'Producción' } elseif ($p -eq 'trabajo') { $perf += 'Trabajo' }
+    }
+    if ($a.Rec) { $pie += 'Incluido en todos los perfiles' }
+    elseif ($perf.Count -gt 0) { $pie += ('Incluido en: ' + ($perf -join ', ')) }
+    if ($a.Solo -eq 'desktop') { $pie += 'Pensado para PC de escritorio' }
+    $rec = $Script:RecomAj[$a.Id]
+    $nDet = $Script:Detalles.Count
+    $it = Nuevo-Item $a.Nombre $a.Desc 0 ($pie -join '   ·   ') ([bool]$a.Avanzado) ([string]$a.Prueba) $rec -CbExistente $Pend.Cb
+    # "¿Es seguro?" en una línea, y las palabras técnicas explicadas al pasar el mouse por la descripción.
+    $colA = $it.Cb.Content
+    $seg = Texto-Seguridad $a $rec
+    $tsg = [System.Windows.Controls.TextBlock]::new()
+    $tsg.Text = $seg.T
+    $tsg.FontSize = (Tam-Letra 'TamPie')
+    $tsg.TextWrapping = [System.Windows.TextWrapping]::Wrap
+    $tsg.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, $seg.P)
+    $gsg = Nuevo-Glifo $seg.G 12 $seg.P
+    $gsg.VerticalAlignment = [System.Windows.VerticalAlignment]::Top
+    $fsg = Fila-ConIcono $gsg $tsg
+    $gsg.Margin = [System.Windows.Thickness]::new(0, 2, 8, 0)
+    $fsg.Margin = [System.Windows.Thickness]::new(0, 4, 0, 0)
+    $colA.Children.Insert(2, $fsg)
+    # Descripción en dos renglones como máximo (las tarjetas quedan más bajas y entran el doble por pantalla);
+    # el texto completo y las palabras técnicas se ven al pasar el mouse.
+    $dsc = $colA.Children[1]
+    $dsc.LineStackingStrategy = [System.Windows.LineStackingStrategy]::BlockLineHeight
+    $dsc.LineHeight = 16
+    $dsc.MaxHeight = 32
+    $dsc.TextTrimming = [System.Windows.TextTrimming]::WordEllipsis
+    $tip = $(if ([string]$a.Desc -and ([string]$a.Desc).Length -gt 150) { [string]$a.Desc } else { '' })
+    if (Tiene-Glosario ($a.Nombre + ' ' + $a.Desc)) {
+        # La lista de palabras explicadas se arma recién cuando se pasa el mouse (así la ventana abre antes)
+        $dsc.Cursor = [System.Windows.Input.Cursors]::Help
+        $dsc.Tag = @{ Tip = $tip; Texto = ($a.Nombre + ' ' + $a.Desc) }
+        $dsc.ToolTip = $(if ($tip) { $tip } else { ' ' })
+        $dsc.Add_ToolTipOpening({
+            param($s, $e)
+            $d = $s.Tag
+            if (-not $d -or $d.Listo) { return }
+            $d.Listo = $true
+            $glo = @(Glosario-De $d.Texto)
+            if ($glo.Count -gt 0) { $s.ToolTip = $(if ($d.Tip) { $d.Tip + "`n`n" } else { '' }) + ("Palabras técnicas:`n" + ($glo -join "`n")) }
+        })
+    } elseif ($tip) { $dsc.ToolTip = $tip }
+    $tipo = Tipo-Cambio $a
+    $ica = Nuevo-Icono $null $tipo.G 26
+    $ica.ToolTip = $tipo.T
+    Item-ConIcono $it.Cb $ica
+    $ica.Margin = [System.Windows.Thickness]::new(0, 0, 12, 0)
+    $cont = [System.Windows.Controls.StackPanel]::new()
+    [void]$cont.Children.Add($it.Cb)
+    $ex = [System.Windows.Controls.Expander]::new()
+    # Un enlace con flecha, sin recuadro (el estilo se busca una vez por ventana)
+    if (-not [object]::ReferenceEquals($Script:EstEnlaceDe, $Script:Ventana)) { $Script:EstEnlace = $null; try { $Script:EstEnlace = $Script:Ventana.FindResource('ExpanderEnlace') } catch { }; $Script:EstEnlaceDe = $Script:Ventana }
+    if ($Script:EstEnlace) { $ex.Style = $Script:EstEnlace }
+    $ex.Header = 'Ver qué cambia'
+    $ex.FontSize = (Tam-Letra 'TamPie')
+    $ex.Margin = [System.Windows.Thickness]::new(64, -4, 0, 8)
+    $ex.SetResourceReference([System.Windows.Controls.Control]::ForegroundProperty, 'BrAcento')
+    $ex.Tag = $a
+    $ex.Add_Expanded({
+        param($s, $e)
+        if ($s.Content) { return }
+        $tb = [System.Windows.Controls.TextBox]::new()
+        $tb.Text = Texto-Acciones $s.Tag
+        $tb.IsReadOnly = $true
+        $tb.BorderThickness = [System.Windows.Thickness]::new(0)
+        $tb.Background = [System.Windows.Media.Brushes]::Transparent
+        $tb.FontFamily = [System.Windows.Media.FontFamily]::new('Consolas')
+        $tb.FontSize = 11.5
+        $tb.TextWrapping = [System.Windows.TextWrapping]::Wrap
+        $tb.Margin = [System.Windows.Thickness]::new(4, 4, 0, 0)
+        $tb.SetResourceReference([System.Windows.Controls.Control]::ForegroundProperty, 'BrTextoSuave')
+        $sc = [System.Windows.Controls.StackPanel]::new()
+        $bc = Boton-Copiar $tb.Text ('qué cambia "' + [string]$s.Tag.Nombre + '"')
+        $bc.Margin = [System.Windows.Thickness]::new(4, 6, 0, 0)
+        [void]$sc.Children.Add($bc)
+        [void]$sc.Children.Add($tb)
+        $s.Content = $sc
+    })
+    [void]$cont.Children.Add($ex)
+    [void]$Script:Detalles.Add($ex)
+    $Pend.Tarjeta.Child = $cont
+    $Script:Badges[$a.Id] = $it.Badge
+    $Script:FaltaTb[$a.Id] = $it.Falta
+    # Lo que se oculta en modo simple queda como el modo actual (Aplicar-Modo ya pasó por las demás tarjetas)
+    if ($Script:Modo -eq 'simple') { for ($k = $nDet; $k -lt $Script:Detalles.Count; $k++) { try { $Script:Detalles[$k].Visibility = [System.Windows.Visibility]::Collapsed } catch { } } }
+}
+
+# Después de mostrar la ventana las tarjetas se completan de a poco, entre una cosa y otra: la ventana responde mientras
+# tanto. Si algo las necesita antes (abrir la pestaña, el buscador, la autoprueba), Asegurar-Ajustes las termina ya.
+function Iniciar-RellenoAjustes {
+    if ($Script:AjustesListos -or -not $Script:AjPendientes) { return }
+    Preparar-MedidaAjustes
+    Siguiente-RellenoAjustes
+}
+function Siguiente-RellenoAjustes {
+    [void]$Script:Ventana.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [Action]{ Rellenar-Ajustes })
+}
+function Rellenar-Ajustes {
+    if ($Script:AjustesListos -or -not $Script:AjPendientes) { return }
+    # Mientras se revisa el estado (que ya va en tramos cortos) se completan menos por vez.
+    $lim = $(if ($Script:Ocupado) { 15 } else { 50 })
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while ($Script:AjPendientes.Count -gt 0 -and $sw.ElapsedMilliseconds -lt $lim) {
+        $p = $Script:AjPendientes.Dequeue()
+        try { Completar-TarjetaAjuste $p } catch { Registrar ('Error: {0}' -f $_.Exception.Message) 'ERROR' }
+        Medir-TarjetaAjuste $p
+    }
+    if ($Script:AjPendientes.Count -gt 0) { Siguiente-RellenoAjustes } else { Fin-RellenoAjustes }
+}
+function Asegurar-Ajustes {
+    if ($Script:AjustesListos -or -not $Script:AjPendientes) { return }
+    while ($Script:AjPendientes.Count -gt 0) {
+        $p = $Script:AjPendientes.Dequeue()
+        try { Completar-TarjetaAjuste $p } catch { Registrar ('Error: {0}' -f $_.Exception.Message) 'ERROR' }
+    }
+    Fin-RellenoAjustes
+}
+function Fin-RellenoAjustes {
+    if ($Script:AjustesListos) { return }
+    $Script:AjustesListos = $true
+    # Al cargar junto al reloj se completan antes de pintar el estado (lo pinta Refrescar-Estados, como siempre).
+    if ($Script:LogListo) { try { Pintar-EstadosAj } catch { } }
+    $Script:MedidaAj = $null
+}
+
+# Medida previa de la pestaña Ajustes, sin mostrarla: cada tarjeta se mide al completarla (plantillas,
+# textos). Al abrir la pestaña, la lista con barra de desplazamiento automática se mide dos veces: primero a todo el
+# ancho (sin barra) y después con la barra. Las tarjetas quedan medidas para la primera de esas dos medidas, así que esa
+# sale gratis y la primera apertura cuesta bastante menos. Se mide tarjeta por tarjeta (y no la lista entera) para que
+# WPF no vuelva a acomodar toda la lista oculta cada vez que se completa una: así no hay trabas mientras tanto.
+$Script:MedidaAj = $null
+function Preparar-MedidaAjustes {
+    $Script:MedidaAj = $null
+    try {
+        if ($Script:Ctl.Tabs.SelectedItem -eq $Script:Ctl.TabAjustes) { return }
+        $tam = Tamano-ContenidoPestana
+        $w = Ancho-TarjetaAjuste $tam
+        if ($w -gt 0) { $Script:MedidaAj = @{ Tam = $tam; Ancho = $w } }
+    } catch { $Script:MedidaAj = $null }
+}
+# Ancho de cada tarjeta en la primera medida de la lista: el lugar de la pestaña menos los márgenes, la columna de la
+# izquierda y el margen de la lista (todo leído de los propios elementos de la ventana), sin la barra de desplazamiento.
+function Ancho-TarjetaAjuste {
+    param($Tam)
+    if (-not $Tam) { return 0 }
+    $g = $Script:Ctl.TabAjustes.Content
+    $sp = $Script:Ctl.PanelAjustes
+    $sv = $sp.Parent
+    $gi = $(if ($sv) { $sv.Parent } else { $null })
+    if (-not ($g -is [System.Windows.FrameworkElement]) -or -not ($sv -is [System.Windows.Controls.ScrollViewer]) -or -not ($gi -is [System.Windows.Controls.Grid]) -or $gi.ColumnDefinitions.Count -lt 2 -or -not $gi.ColumnDefinitions[0].Width.IsAbsolute) { return 0 }
+    $w = $Tam.Width - $g.Margin.Left - $g.Margin.Right
+    if ($w -gt $g.MaxWidth) { $w = $g.MaxWidth }
+    $w = $w - $gi.Margin.Left - $gi.Margin.Right - $gi.ColumnDefinitions[0].Width.Value - $sv.Margin.Left - $sv.Margin.Right - $sv.Padding.Left - $sv.Padding.Right - $sp.Margin.Left - $sp.Margin.Right
+    return $w
+}
+# Lugar que ocupa el contenido de las pestañas en la ventana (el de la pestaña abierta).
+function Tamano-ContenidoPestana {
+    $sel = $Script:Ctl.Tabs.SelectedContent
+    if (-not ($sel -is [System.Windows.Media.Visual])) { return $null }
+    $cp = [System.Windows.Media.VisualTreeHelper]::GetParent($sel)
+    if (-not ($cp -is [System.Windows.FrameworkElement]) -or $cp.ActualWidth -le 0 -or $cp.ActualHeight -le 0) { return $null }
+    return [System.Windows.Size]::new($cp.ActualWidth, $cp.ActualHeight)
+}
+function Medir-TarjetaAjuste {
+    param($Pend)
+    if (-not $Script:MedidaAj) { return }
+    # Solo se mide (al abrir se acomoda con el ancho final de todos modos)
+    try { $Pend.Tarjeta.Measure([System.Windows.Size]::new($Script:MedidaAj.Ancho, [double]::PositiveInfinity)) } catch { }
+}
+
 # Marca los ajustes con etiqueta "Recomendado" (adaptada a tu equipo). Con grupo, solo los de ese grupo.
 function Marcar-Recomendados {
     param([string]$Grupo = '')
@@ -25775,13 +27023,6 @@ function Marcar-Recomendados {
     if ($Grupo) { Registrar ('"{0}": se marcaron {1} ajustes recomendados{2}.' -f $Grupo, $n, $extra) 'INFO' }
     elseif ($n -eq 0 -and $ya -gt 0) { Registrar ('Todos los ajustes recomendados para tu equipo ya están en efecto ({0}). No hay nada nuevo para marcar.' -f $ya) 'OK' }
     else { Registrar ('Se marcaron {0} ajustes recomendados para tu equipo{1}. Los que dicen "Recomendado si..." elegilos vos según lo que uses.' -f $n, $extra) 'INFO' }
-}
-
-function Elegir-Perfil {
-    param([string]$Perfil, [string]$Nombre)
-    Marcar-Perfil $Perfil
-    $Script:Ctl.Tabs.SelectedItem = $Script:Ctl.TabAjustes
-    Registrar ('Perfil "{0}" marcado según tu hardware. Revisá la lista y tocá "Aplicar seleccionados".' -f $Nombre) 'INFO'
 }
 
 function Conectar-Eventos {
@@ -25870,6 +27111,7 @@ function Conectar-Eventos {
     $c.BtnMasAj.Add_Click({ param($s, $e) Menu-MisPerfiles $s })
     $c.BtnModoAvanzado.Add_Click({ if ($Script:Modo -eq 'simple') { Cambiar-Modo } })
     $c.BtnBuscarTodo.Add_Click({ Abrir-BuscadorGeneral })
+    $c.BtnBuscarTodo.Add_SizeChanged({ Ajustar-Buscador })
     $c.BtnDeshacerUltima.Add_Click({ Deshacer-Ultima })
     $c.BtnOcultarProblemas.Add_Click({
         $Script:AvisoVisto = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
@@ -25888,6 +27130,7 @@ function Conectar-Eventos {
     })
     $c.BtnTarjeta.Add_Click({ Crear-Tarjeta })
     $c.BtnAccesoDirecto.Add_Click({ [void](Crear-AccesoDirecto) })
+    $c.BtnAccesoReloj.Add_Click({ [void](Crear-AccesoReloj) })
     $c.BtnAperturaRapida.Add_Click({ Elegir-AperturaRapida })
     $c.BtnInformeSoporte.Add_Click({ Correr-Tarea 'Informe para soporte' { Evaluar-Estados; Generar-InformeSoporte } })
     $c.BtnAutoprueba.Add_Click({
@@ -26078,7 +27321,7 @@ function Conectar-Eventos {
     $c.BtnDesProgramas.Add_Click({ Filtrar-Instalados 'programas' })
     $c.BtnDesJuegos.Add_Click({ Filtrar-Instalados 'juegos' })
     $c.BtnDesTienda.Add_Click({ Filtrar-Instalados 'tienda' })
-    $c.TxtDesBuscar.Add_TextChanged({ Con-Retardo 'des' { if (-not $Script:Ocupado) { Mostrar-Instalados } } })
+    $c.TxtDesBuscar.Add_TextChanged({ Con-Retardo 'des' { if (-not $Script:Ocupado) { Mostrar-Instalados -SinMedir } } })
     $c.LstDes.Add_SelectionChanged({ Detalle-Instalado })
 
     $c.BtnRestosBuscar.Add_Click({ Correr-Tarea 'Buscar restos' { Buscar-Restos } })
@@ -26385,36 +27628,21 @@ function Mostrar-Consola {
         [void][Nativo.Consola]::ShowWindow([Nativo.Consola]::GetConsoleWindow(), $(if ($Visible) { 5 } else { 0 }))
     } catch { }
 }
+#endregion
 
-# =====================================================================
-#  LÍNEA DE COMANDOS: si vinieron parámetros, se trabaja sin ventana
-# =====================================================================
+#region LÍNEA DE COMANDOS: si vinieron parámetros, se trabaja sin ventana
 if ($Script:EsConsola) {
     $cod = 1
     try { $cod = @(Ejecutar-Consola)[-1] } catch { Write-Host ('Error: {0}' -f $_.Exception.Message) -ForegroundColor Red; $cod = 1 }
     if ($Pausar) { Read-Host 'Presioná Enter para salir' | Out-Null }
     exit ([int]$cod)
 }
+#endregion
 
-# =====================================================================
-#  INICIO
-# =====================================================================
-try {
-    if ($Script:Build -lt 17763) {
-        Aviso 'Chauri Tune funciona en Windows 11 y en Windows 10 versión 1809 o posterior (incluida la LTSC 2019). Actualizá Windows desde Windows Update y volvé a abrirlo.' 'Error'
-        exit 1
-    }
-
-    Write-Host 'Chauri Tune: iniciando...' -ForegroundColor Cyan
-    Marca-Tiempo 'programa cargado'
-    Marca-Detalle 'hasta aca'
-    Cargar-Respaldo
-    Marca-Detalle 'respaldo'
-    Cargar-Config
-    Cargar-Mediciones
-    Marca-Detalle 'config'
-    if (-not $JuntoAlReloj) { Mostrar-Splash }
-    if ($Script:Splash) { Mostrar-Consola $false }
+#region ARRANQUE POR ETAPAS
+# Se abre igual que siempre, pero en etapas. Junto al reloj, primero aparece el ícono (y el panel rápido ya se
+# puede usar) y las etapas de la ventana se cargan después, de a una, sin trabar el panel.
+function Carga-Hardware {
     Paso-Splash 'Detectando procesador, placa de video, memoria y discos...' 10
     Marca-Detalle 'splash'
     Detectar-Hardware
@@ -26424,6 +27652,9 @@ try {
     Detectar-Extras
     Marca-Tiempo 'BIOS y seguridad'
     Marca-Detalle 'extras'
+}
+
+function Carga-Ventana {
     Paso-Splash 'Armando la ventana...' 60
 
     $Script:Ventana = Cargar-Ventana
@@ -26437,8 +27668,11 @@ try {
     } catch { }
     Restaurar-Ventana
     try { $Script:Ventana.Add_SizeChanged({ Ajustar-BotonesEncabezado }) } catch { }
-    # Si se cambia la escala de Windows con Chauri Tune abierto, la ventana se vuelve a acomodar a la pantalla
-    try { $Script:Ventana.Add_DpiChanged({ Con-Retardo 'EncajarDpi' { Encajar-Ventana -Dpi } 400 }) } catch { }
+    # Si se cambia la escala de Windows con Chauri Tune abierto, la ventana se vuelve a acomodar a la pantalla.
+    # Solo cuando cambia la escala de la propia ventana: cada ícono nuevo (Image) también avisa "DpiChanged" la primera
+    # vez que aparece, con la misma escala, y ese aviso sube hasta acá. Si se atendiera, la ventana maximizada se
+    # restauraría y se volvería a maximizar al abrir por primera vez una pestaña con íconos (un pestañeo de toda la ventana).
+    try { $Script:Ventana.Add_DpiChanged({ param($s, $e) if ([object]::ReferenceEquals($e.OriginalSource, $Script:Ventana) -and ($e.OldDpi.DpiScaleX -ne $e.NewDpi.DpiScaleX -or $e.OldDpi.DpiScaleY -ne $e.NewDpi.DpiScaleY)) { Con-Retardo 'EncajarDpi' { Encajar-Ventana -Dpi } 400 } }) } catch { }
     # Al salir de maximizada vuelve a un tamaño que entra en la pantalla (el anterior pudo quedar grande si cambió la escala)
     try { $Script:Ventana.Add_StateChanged({ if ($Script:Ventana.WindowState -eq [System.Windows.WindowState]::Normal) { Con-Retardo 'EncajarVentana' { Encajar-Ventana } 200 } }) } catch { }
     try { Iniciar-Atajos } catch { }
@@ -26463,7 +27697,7 @@ try {
                    'BtnRespElegir', 'TxtRespDestino', 'BtnRespTodo', 'ChkRespEscritorio', 'ChkRespDocumentos', 'ChkRespDescargas', 'ChkRespImagenes', 'ChkRespMusica',
                    'ChkRespVideos', 'ChkRespPartidas', 'ChkRespNavegadores', 'BtnRespArchivos', 'BtnRespProgramas', 'BtnRespReinstalar', 'BtnPerfilExportar', 'BtnPerfilImportar',
                    'ChkAuto', 'ChkAutoPrioridad', 'ChkAutoPlan', 'ChkAutoAfinidad', 'BtnVigiaInstalar', 'BtnVigiaQuitar', 'TxtVigia', 'TxtAutoExtra', 'BtnJuegosDetectar', 'BtnJuegosMarcar', 'BtnJuegosGpu', 'PanelMisJuegos', 'TxtJuegosRecom', 'BtnMarcarParcial', 'TxtContador', 'TxtAcumulado', 'ChkInicioWindows', 'ChkAtajo', 'ChkAvisosJuego', 'TxtVersionConfig', 'BtnVersionNueva', 'BtnDriverVideo', 'TxtEstadoMiPc', 'BtnEstado', 'BtnMarcarActivos', 'BtnSvcManual', 'BtnSvcDesactivar', 'BtnSvcAuto', 'BtnSvcRestaurar', 'BtnSvcActualizar', 'TxtSvcBuscar', 'ChkSvcAuto', 'LstSvc', 'TxtSvcDesc', 'HdrSvcEstado', 'HdrSvcInicio', 'HdrSvcNota',
-                   'PanelIrA', 'ChkSoloPerf', 'ChkSoloRec', 'RbEstTodos', 'RbEstEfecto', 'RbEstParte', 'RbEstSin', 'RbEstMarcados', 'BtnMarcarRec', 'ImgLogo', 'BtnAsistente', 'TxtAsistTitulo', 'TxtAsistDesc', 'BrdAsistente', 'BrdAsistIcono', 'TxtAsistIcono', 'TxtPaso1', 'FilaEstadoAj', 'BtnModo', 'TxtIntro', 'BrdUltima', 'TxtUltima', 'TxtProblemas', 'BtnOcultarProblemas', 'BtnDeshacerUltima', 'PanelAntesDespues', 'BtnMedirAntes', 'BtnMedirDespues', 'BtnTarjeta', 'BtnInformeSoporte', 'BtnAutoprueba', 'BtnAccesoDirecto', 'BtnAperturaRapida', 'TxtApoyoTitulo', 'PanelApoyo', 'BtnPmInstalar', 'BtnPmBuscar', 'TxtPmEstado', 'BtnPmProcesos', 'TxtPmProceso',
+                   'PanelIrA', 'ChkSoloPerf', 'ChkSoloRec', 'RbEstTodos', 'RbEstEfecto', 'RbEstParte', 'RbEstSin', 'RbEstMarcados', 'BtnMarcarRec', 'ImgLogo', 'BtnAsistente', 'TxtAsistTitulo', 'TxtAsistDesc', 'BrdAsistente', 'BrdAsistIcono', 'TxtAsistIcono', 'TxtPaso1', 'FilaEstadoAj', 'BtnModo', 'TxtIntro', 'BrdUltima', 'TxtUltima', 'TxtProblemas', 'BtnOcultarProblemas', 'BtnDeshacerUltima', 'PanelAntesDespues', 'BtnMedirAntes', 'BtnMedirDespues', 'BtnTarjeta', 'BtnInformeSoporte', 'BtnAutoprueba', 'BtnAccesoDirecto', 'BtnAccesoReloj', 'BtnAperturaRapida', 'TxtApoyoTitulo', 'PanelApoyo', 'BtnPmInstalar', 'BtnPmBuscar', 'TxtPmEstado', 'BtnPmProcesos', 'TxtPmProceso',
                    'LstPmProcesos', 'TxtPmDuracion', 'TxtPmEspera', 'TxtPmEtiqueta', 'BtnPmMedir', 'BtnPmCarpeta', 'BtnPmBorrar', 'TxtPmResultados', 'BtnInicioAplicar', 'BtnInicioActualizar', 'PanelInicio', 'RbInicioTodos', 'RbInicioActivos', 'RbInicioDesact', 'TxtBuscarInicio', 'PanelFeat', 'BtnFeat', 'PanelFix',
                    'Progreso', 'TxtLog', 'BtnCopiarLog', 'BtnLimpiarLog', 'ChkLogProblemas', 'BtnPlegarLog', 'TxtLogUltimo', 'BtnModoSimple', 'BtnModoAvanzado', 'BtnBuscarTodo', 'BtnMasAj', 'FilaLog', 'ColLog', 'SepLogV', 'SepLogH', 'BrdLog', 'BotonesLog',
                    'BtnDefCarpetas', 'BtnDefAbrir', 'CmbPausaWU', 'BtnPausaWU', 'BtnReanudarWU', 'TxtPausaWU', 'PanelHist', 'BtnHistActualizar', 'BtnHistDeshacerTodo', 'BtnHistDeshacerSel', 'BtnHistLimpiarSel', 'TxtHistResumen', 'TxtBuscarHist', 'RbHistTodos', 'RbHistDeshacer', 'RbHistHecho', 'RbHistSiempre', 'RbHistHoy', 'RbHistSemana', 'RbHistMes', 'PanelHistCat') {
@@ -26471,6 +27705,9 @@ try {
         if (-not $Script:Ctl[$n]) { throw ('No se encontró el control de la interfaz: ' + $n) }
     }
     Marca-Detalle 'controles'
+    # El texto de ayuda del buscador de Ajustes es el de la etiqueta de antes ("Buscar (Ctrl + F):"); adentro de la caja
+    # va sin los dos puntos del final.
+    try { foreach ($h in @($Script:Ctl.TxtBuscarAj.Parent.Children)) { if ($h -is [System.Windows.Controls.TextBlock]) { $h.Text = $h.Text.TrimEnd(':', ' ') } } } catch { }
     $Script:TxtLog = $Script:Ctl.TxtLog
     $Script:Ctl.ChkMemAuto.IsChecked = $Script:MemAuto
     $Script:Ctl.ChkMemSinJuego.IsChecked = $Script:MemSinJuego
@@ -26502,15 +27739,100 @@ try {
     Marca-Detalle 'iconos-pestanas'
     Aplicar-Tema $Script:Tema
     Marca-Detalle 'tema'
+}
+
+function Carga-Interfaz {
     Paso-Splash 'Cargando ajustes, programas y guías...' 72
     try { $Script:TareasArranque = Tareas-Carpeta } catch { $Script:TareasArranque = $null }
     Construir-MiPc
     Marca-Detalle 'mipc'
     Construir-Interfaz
+    # Junto al reloj (ventana oculta) las tarjetas se completan al cargar, como antes: no hay nada que dibujar mientras.
+    if ($JuntoAlReloj) { Asegurar-Ajustes }
     Marca-Detalle 'tarjetas'
     Conectar-Eventos
     Marca-Detalle 'eventos'
     Marca-Tiempo 'interfaz'
+}
+
+# ¿La pestaña se eligió con un clic en el menú? (el botón sigue apretado sobre su título). Elegida desde el
+# código (buscador, perfiles, asistente) se carga en el momento, porque lo que sigue usa su contenido.
+function Es-ClicMenu {
+    try {
+        $ti = $Script:Ctl.Tabs.SelectedItem
+        return [bool]($ti -and $ti.IsMouseOver -and [System.Windows.Input.Mouse]::LeftButton -eq [System.Windows.Input.MouseButtonState]::Pressed)
+    } catch { return $false }
+}
+
+# Lo que cambia la parte de arriba de una pestaña queda resuelto antes de su primer cuadro: si no, en el cuadro siguiente
+# la barra o lo de abajo se corren. En Desinstalar los botones de orden cambian de texto y de ancho: se marcan ya.
+# En Arranque los filtros llevan la cantidad de programas y en Juegos la lista de juegos empuja todo lo que sigue: eso
+# queda oculto hasta que la pestaña se termina de armar (Tapar-HastaArmar).
+function Preparar-Pestana {
+    param([string]$Pest)
+    if ($Pest -eq 'Desinstalar' -and -not $Script:InstCargado) { Marcar-BotonesDes }
+    if ($Pest -eq 'Inicio' -and -not $Script:InicioArmado) { Tapar-HastaArmar 'Inicio' }
+    if ($Pest -eq 'Juegos' -and -not $Script:JuegosUIArmada) { Tapar-HastaArmar 'Juegos' }
+}
+
+# La primera vez que se arma una pestaña, lo que cambiaría o se correría queda oculto y aparece de una sola vez cuando
+# está listo, junto con la lista: en Arranque los filtros (llevan la cantidad de programas) y el buscador; en Juegos
+# todo lo que está debajo de los botones. El encabezado y los botones se ven fijos desde el primer cuadro. Se oculta
+# sin sacarlo del lugar (Hidden): así tampoco aparece ni desaparece la barra de desplazamiento.
+$Script:Tapados = @{}
+function Tapar-HastaArmar {
+    param([string]$Pest)
+    if ($Script:Tapados.ContainsKey($Pest)) { return }
+    $c = $Script:Ctl
+    $l = [System.Collections.ArrayList]::new()
+    if ($Pest -eq 'Inicio') {
+        $wp = $c.BtnInicioActualizar.Parent
+        for ($i = $wp.Children.IndexOf($c.BtnInicioActualizar) + 1; $i -lt $wp.Children.Count; $i++) { [void]$l.Add($wp.Children[$i]) }
+    } elseif ($Pest -eq 'Juegos') {
+        $sp = $c.PanelMisJuegos.Parent
+        for ($i = $sp.Children.IndexOf($c.PanelMisJuegos); $i -lt $sp.Children.Count; $i++) { [void]$l.Add($sp.Children[$i]) }
+    }
+    $tap = @($l | Where-Object { $_.Visibility -eq [System.Windows.Visibility]::Visible })
+    foreach ($x in $tap) { $x.Visibility = [System.Windows.Visibility]::Hidden }
+    $Script:Tapados[$Pest] = $tap
+}
+function Destapar {
+    param([string]$Pest)
+    $tap = $Script:Tapados[$Pest]
+    if ($null -eq $tap) { return }
+    [void]$Script:Tapados.Remove($Pest)
+    foreach ($x in $tap) { $x.Visibility = [System.Windows.Visibility]::Visible }
+}
+
+# Lo que se arma o se carga recién la primera vez que se abre cada pestaña.
+function Cargar-Pestana {
+    param([string]$Pest)
+    if ($Pest -eq 'Monitor') { try { Iniciar-MonitorRecursos } catch { } }
+    if ($Pest -eq 'Juegos') {
+        try {
+            if ($Script:Ctl.PanelPartida.Children.Count -eq 0) { try { Armar-ListaPartida } catch { } }
+            try { Asegurar-JuegosUI } catch { }
+        } finally { Destapar 'Juegos' }
+    }
+    if ($Pest -eq 'Monitor' -and -not $Script:BatRevisada -and -not $Script:Ocupado) { Correr-Carga 'Baterías Bluetooth' { [void](Mostrar-BateriasBt) } }
+    if ($Pest -eq 'Historial' -and $Script:HistSucio) { try { Mostrar-Historial -Forzar } catch { } }
+    if ($Pest -eq 'Instalar') { try { Asegurar-Instalar } catch { } }
+    if ($Pest -eq 'Inicio') { try { Asegurar-Inicio } catch { } finally { Destapar 'Inicio' } }
+    if ($Pest -eq 'MiGuia') { try { Asegurar-Guia } catch { } }
+    if ($Script:Ocupado) { return }
+    # Las listas pesadas se arman recién la primera vez que abrís su pestaña.
+    if ($Pest -eq 'Desinstalar' -and -not $Script:InstCargado) {
+        $Script:InstCargado = $true
+        Correr-Carga 'Lista de programas instalados' { Mostrar-Instalados }
+    } elseif ($Pest -eq 'MisApps' -and $null -eq $Script:MisApps) {
+        $Script:MisApps = @()
+        Correr-Carga 'Mis apps' { Cargar-MisApps }
+    } elseif ($Pest -eq 'Servicios' -and -not $Script:SvcCargado) {
+        Correr-Carga 'Lista de servicios' { Cargar-Servicios }
+    }
+}
+
+function Carga-Resto {
     # Los juegos se detectan apenas aparece la ventana (ver Add_ContentRendered) y su lista y la guía personalizada
     # se arman al abrir su pestaña: no se ven en la pestaña con la que arranca y así la ventana abre antes.
     # Mientras tanto, los juegos marcados salen de la configuración guardada más los detectados (Juegos-Seleccionados).
@@ -26522,26 +27844,28 @@ try {
         try {
             if ($e.Source -ne $Script:Ctl.Tabs) { return }
             $pest = [string]$Script:Ctl.Tabs.SelectedItem.Tag
-            # El monitor de recursos corre solo mientras su pestaña está a la vista.
-            try { if ($pest -eq 'Monitor') { Iniciar-MonitorRecursos } else { Detener-MonitorRecursos } } catch { }
-            if ($pest -eq 'Juegos' -and $Script:Ctl.PanelPartida.Children.Count -eq 0) { try { Armar-ListaPartida } catch { } }
-            if ($pest -eq 'Monitor' -and -not $Script:BatRevisada -and -not $Script:Ocupado) { Correr-Tarea 'Baterías Bluetooth' { [void](Mostrar-BateriasBt) } }
-            if ($pest -eq 'Historial' -and $Script:HistSucio) { try { Mostrar-Historial -Forzar } catch { } }
-            if ($pest -eq 'Instalar') { try { Asegurar-Instalar } catch { } }
-            if ($pest -eq 'Inicio') { try { Asegurar-Inicio } catch { } }
-            if ($pest -eq 'Juegos') { try { Asegurar-JuegosUI } catch { } }
-            if ($pest -eq 'MiGuia') { try { Asegurar-Guia } catch { } }
-            if ($Script:Ocupado) { return }
-            # Las listas pesadas se arman recién la primera vez que abrís su pestaña.
-            if ($pest -eq 'Desinstalar' -and -not $Script:InstCargado) {
-                $Script:InstCargado = $true
-                Correr-Tarea 'Lista de programas instalados' { Mostrar-Instalados }
-            } elseif ($pest -eq 'MisApps' -and $null -eq $Script:MisApps) {
-                $Script:MisApps = @()
-                Correr-Tarea 'Mis apps' { Cargar-MisApps }
-            } elseif ($pest -eq 'Servicios' -and -not $Script:SvcCargado) {
-                Correr-Tarea 'Lista de servicios' { Cargar-Servicios }
-            }
+            # Las tarjetas de ajustes que falten se completan antes de dibujar la pestaña.
+            if ($pest -eq 'Ajustes') { try { Asegurar-Ajustes } catch { } }
+            # Lo corto que cambia la parte de arriba de la pestaña, también (ver Preparar-Pestana).
+            try { Preparar-Pestana $pest } catch { }
+            # El monitor de recursos corre solo mientras su pestaña está a la vista (arranca en Cargar-Pestana).
+            try { if ($pest -ne 'Monitor') { Detener-MonitorRecursos } } catch { }
+            if (Es-ClicMenu) {
+                # Clic en el menú: primero se dibuja la pestaña elegida (resaltada) y después se carga lo que tarda.
+                # Si mientras tanto se elige otra, esta queda para cuando se vuelva a abrir. Lo que tarda no vuelve a
+                # dibujar a mitad de camino: aparece de una sola vez, en el cuadro siguiente.
+                $Script:PestanaPendiente = $pest
+                [void]$Script:Ventana.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [Action]{
+                    try {
+                        $p = $Script:PestanaPendiente
+                        if ([string]$Script:Ctl.Tabs.SelectedItem.Tag -eq $p) {
+                            $bombeo = $Script:SinBombear
+                            $Script:SinBombear = $true
+                            try { Cargar-Pestana $p } finally { $Script:SinBombear = $bombeo }
+                        }
+                    } catch { }
+                })
+            } else { Cargar-Pestana $pest }
         } catch { }
     })
     $tarCarpeta = $null
@@ -26561,6 +27885,7 @@ try {
     Marca-Detalle 'glosario'
     Poner-IconoBoton $Script:Ctl.BtnModo 0xE8AB
     try { Poner-IconoBoton $Script:Ctl.BtnAccesoDirecto 0xE71B } catch { }
+    try { Poner-IconoBoton $Script:Ctl.BtnAccesoReloj 0xE823 } catch { }
     try { Poner-IconoBoton $Script:Ctl.BtnAperturaRapida 0xE72E } catch { }
     Poner-IconoBoton $Script:Ctl.BtnPlegarLog 0xE70D
     try { Tarjetear-Pestana 'Herramientas' -Atajos } catch { }
@@ -26605,103 +27930,15 @@ try {
         if (-not $Script:EstadoRevisado) {
             $Script:EstadoRevisado = $true
             Marca-Detalle 'dibujar'
-            if ($JuntoAlReloj) {
+            if ($JuntoAlReloj -and -not $Script:VentanaPedida) {
                 # Abierto al iniciar Windows: directo junto al reloj, sin mostrar la ventana
                 Crear-Bandeja
                 $Script:Ventana.Hide()
                 $Script:Ventana.ShowInTaskbar = $true
                 Programar-Compactar
             }
-            if ($Script:EventoMostrar) {
-                # Cuando otra copia pide "mostrate", Windows avisa al momento (sin revisar cada 0,7 segundos);
-                # si no se puede, se revisa con un temporizador como antes.
-                $sinSondeo = $false
-                try {
-                    Asegurar-Recursos
-                    if ([Nativo.Avisos]::Preparar()) {
-                        [Nativo.Avisos]::add_Mostrar({ try { Pedido-Mostrar } catch { } })
-                        $sinSondeo = [Nativo.Avisos]::EscucharMostrar($Script:EventoMostrar)
-                    }
-                } catch { $sinSondeo = $false }
-                if (-not $sinSondeo) {
-                    $tm = New-Object System.Windows.Threading.DispatcherTimer
-                    $tm.Interval = [TimeSpan]::FromMilliseconds(700)
-                    $tm.Add_Tick({ try { if ($Script:EventoMostrar.WaitOne(0)) { Pedido-Mostrar } } catch { } })
-                    $tm.Start()
-                    $Script:TimerMostrar = $tm
-                }
-            }
-            Armar-JuegosYGuia
-            Marca-Detalle 'juegos'
-            if (-not $Autoprueba) { try { Revisar-AutoPerfilTecnico } catch { } }
-            if (-not $Script:ModoElegido -and -not $Autoprueba) {
-                Aplicar-Modo (Elegir-Modo)
-                $Script:ModoElegido = $true
-                Guardar-Config
-                try { Ofrecer-AccesoDirecto } catch { }
-            }
-            Migrar-Tareas55 $Script:TareasArranque
-            try { Corregir-RutasViejas $Script:TareasArranque } catch { }
-            if (-not $Autoprueba -and -not $Script:Simulacion) { try { Corregir-TareaTimer $Script:TareasArranque } catch { } }
-            if (-not $Autoprueba -and -not $Script:Simulacion -and [int]$Script:TareasDisparos -lt 1) {
-                # Un rato después de abrir (consultar las tareas en detalle tarda): horarios escalonados para las de antes.
-                try {
-                    $Script:TareasParaDisparos = $Script:TareasArranque
-                    $tdz = New-Object System.Windows.Threading.DispatcherTimer
-                    $tdz.Interval = [TimeSpan]::FromSeconds(25)
-                    $tdz.Add_Tick({ param($s, $e) $s.Stop(); try { if (-not $Script:Ocupado) { Actualizar-DisparosTareas $Script:TareasParaDisparos } } catch { }; $Script:TareasParaDisparos = $null })
-                    $tdz.Start()
-                } catch { }
-            }
-            try { Migrar-AccesoViejo } catch { }
-            if (-not $Autoprueba) { try { Revisar-AperturaRapida } catch { }; Actualizar-BotonApertura; try { Revisar-AccesoMemoria } catch { }; try { Revisar-MemTarea } catch { }; try { Revisar-BatTarea } catch { } }
-            $Script:TareasArranque = $null
-            Marca-Detalle 'revisar-tareas'
-            # Borra las copias compiladas de versiones anteriores (si alguna está en uso, queda para la próxima).
-            try { foreach ($v in @(Get-ChildItem -LiteralPath $Script:Dir -Filter 'nativo-*.dll' -File -ErrorAction SilentlyContinue)) { if ($v.FullName -ne $Script:NativoDll) { try { Remove-Item -LiteralPath $v.FullName -Force -ErrorAction Stop } catch { } } } } catch { }
-            try { Actualizar-BotonMemoria } catch { }
-            if ($Script:AutoHzBateria -and -not $Autoprueba) { try { Iniciar-AutoHz } catch { } }
-            if (-not $Autoprueba) { try { [void](Recuperar-Sesion) } catch { } }
-            if (Estado-ModoPresentacion) { Registrar 'El modo presentación sigue activo (escritorio sin íconos y sin notificaciones). Para apagarlo: panel rápido (clic en el ícono junto al reloj) > Salir de presentación, o Configuración > Modo presentación.' 'AVISO' }
-            if ($Script:MemAuto -and -not $Autoprueba) { try { Iniciar-MemAuto } catch { } }
-            if ($Script:BatAviso -and -not $Autoprueba) { try { Iniciar-AvisoBateria } catch { } }
-            if (-not $Autoprueba) {
-                # Uso de todos los días: contador, atajo, revisión cada 10 minutos, resumen semanal y driver de video
-                if ([string]$Script:VersionVista -ne [string]$Script:VersionScript) { $Script:VersionVista = $Script:VersionScript; $Script:VersionDesde = (Get-Date).ToString('s'); Guardar-Config }
-                try { $Script:Ctl.TxtVersionConfig.Text = ('Tenés Chauri Tune {0} (desde el {1:dd/MM/yyyy}). El programa nunca se conecta solo a internet: el botón abre la página de versiones en tu navegador.' -f $Script:VersionScript, ([datetime]$Script:VersionDesde)) } catch { }
-                try { Poner-Acumulado } catch { }
-                try { Cargar-PanelAudio } catch { }
-                try { Iniciar-Atajo } catch { }
-                try { Iniciar-RevisionPeriodica } catch { }
-                try { Revisar-ResumenSemanal } catch { }
-                try {
-                    $dv = Driver-VideoViejo
-                    if ($dv -and $dv.Viejo) { $Script:UrlDriver = $dv.Url; $Script:Ctl.BtnDriverVideo.Visibility = [System.Windows.Visibility]::Visible; Revisar-DriverViejo -Globo:$JuntoAlReloj }
-                } catch { }
-            }
-            Marca-Detalle 'timers-y-avisos'
-            if ($Autoprueba) {
-                $Script:Ctl.ChkSim.IsChecked = $true
-                Correr-Tarea 'Autoprueba' { Ejecutar-Autoprueba }
-                $Script:Saliendo = $true   # sin preguntar si dejarlo junto al reloj
-                $Script:Ventana.Close()
-                return
-            }
-            $Script:MostrarResultado = $false
-            Correr-Tarea 'Revisar estado actual' {
-                Revision-Perdidas; Revisar-Retirados; Mostrar-Ultima -Avisar; try { Medir-DespuesAutomatico } catch { }
-                if ($VerPerdidas -and @($Script:Perdidas).Count -gt 0) { try { Detalle-Perdidas } catch { } }
-                try {
-                    $nv = @(Revisar-InicioNuevo)
-                    if ($nv.Count -gt 0) { Registrar ('Desde la última vez se agregaron programas que arrancan con Windows: {0}. Si no los querés, desactivalos en la pestaña Arranque.' -f ($nv -join ', ')) 'AVISO' }
-                } catch { }
-            }
-            if ($Script:MostrarResultado -and -not $JuntoAlReloj) { try { Mostrar-AntesDespues; Mostrar-ResultadoOptimizacion } catch { } }
-            Marca-Tiempo 'estado revisado'
-            Marca-Detalle 'revision-estado'
-            try { foreach ($k in @($Script:Previos.Keys)) { try { $Script:Previos[$k].Ps.Dispose() } catch { } }; $Script:Previos = @{}; if ($Script:PoolPrevios) { $Script:PoolPrevios.Close(); $Script:PoolPrevios.Dispose(); $Script:PoolPrevios = $null } } catch { }
-            try { Add-Content -LiteralPath $Script:RutaLog -Value ('{0:HH:mm:ss} [INFO] Tiempos de arranque: {1}' -f (Get-Date), ($Script:TiemposArranque -join ' · ')) -Encoding UTF8 } catch { }
-            try { Add-Content -LiteralPath $Script:RutaLog -Value ('{0:HH:mm:ss} [INFO] Detalle del arranque (ms): antes del script {1:N0} · {2}' -f (Get-Date), ($Script:SegundosPrevios * 1000), ($Script:DetalleArranque -join ' · ')) -Encoding UTF8 } catch { }
+            Escuchar-Mostrar
+            Iniciar-PostShow
         }
     })
 
@@ -26715,20 +27952,252 @@ try {
     Marca-Tiempo 'ventana lista'
     Marca-Detalle 'mensajes'
     Paso-Splash 'Listo.' 100
+}
+
+# Lo que se hace apenas aparece la ventana va en pasos cortos, uno detrás de otro: entre paso y paso la ventana se dibuja
+# y atiende clics (antes era todo de una vez y quedaba trabada unos segundos). Junto al reloj, con la ventana oculta, los
+# pasos van seguidos como antes (Windows demora lo que corre de fondo en una ventana oculta).
+$Script:PasosPostShow = [System.Collections.Queue]::new()
+$Script:PostShowListo = $false
+function Iniciar-PostShow {
+    $Script:PasosPostShow = [System.Collections.Queue]::new()
+    foreach ($p in 'PostShow-Juegos', 'PostShow-Revisiones', 'PostShow-Avisos', 'PostShow-Estado', 'PostShow-Fin') { $Script:PasosPostShow.Enqueue($p) }
+    if ($JuntoAlReloj -and -not $Script:VentanaPedida) {
+        while ($Script:PasosPostShow.Count -gt 0) {
+            $Script:PostShowEspera = $false
+            & ([string]$Script:PasosPostShow.Dequeue())
+            if ($Script:PostShowEspera) { return }
+        }
+        return
+    }
+    # Mientras tanto, las tarjetas de ajustes se completan de a poco.
+    Iniciar-RellenoAjustes
+    Siguiente-PasoPostShow
+}
+function Siguiente-PasoPostShow {
+    [void]$Script:Ventana.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [Action]{
+        if ($Script:PasosPostShow.Count -eq 0) { return }
+        $p = [string]$Script:PasosPostShow.Dequeue()
+        $Script:PostShowEspera = $false
+        & $p
+        if (-not $Script:PostShowEspera -and $Script:PasosPostShow.Count -gt 0) { Siguiente-PasoPostShow }
+    })
+}
+function PostShow-Juegos {
+    Armar-JuegosYGuia
+    Marca-Detalle 'juegos'
+}
+function PostShow-Revisiones {
+    if (-not $Autoprueba) { try { Revisar-AutoPerfilTecnico } catch { } }
+    if (-not $Script:ModoElegido -and -not $Autoprueba) {
+        Aplicar-Modo (Elegir-Modo)
+        $Script:ModoElegido = $true
+        Guardar-Config
+        try { Ofrecer-AccesoDirecto } catch { }
+    }
+    Migrar-Tareas55 $Script:TareasArranque
+    try { Corregir-RutasViejas $Script:TareasArranque } catch { }
+    if (-not $Autoprueba -and -not $Script:Simulacion) { try { Corregir-TareaTimer $Script:TareasArranque } catch { } }
+    if (-not $Autoprueba -and -not $Script:Simulacion -and [int]$Script:TareasDisparos -lt 1) {
+        # Un rato después de abrir (consultar las tareas en detalle tarda): horarios escalonados para las de antes.
+        try {
+            $Script:TareasParaDisparos = $Script:TareasArranque
+            $tdz = New-Object System.Windows.Threading.DispatcherTimer
+            $tdz.Interval = [TimeSpan]::FromSeconds(25)
+            $tdz.Add_Tick({ param($s, $e) $s.Stop(); try { if (-not $Script:Ocupado) { Actualizar-DisparosTareas $Script:TareasParaDisparos } } catch { }; $Script:TareasParaDisparos = $null })
+            $tdz.Start()
+        } catch { }
+    }
+    try { Migrar-AccesoViejo } catch { }
+    if (-not $Autoprueba -and -not $Script:Simulacion) { try { Migrar-IconoReloj } catch { } }
+    if (-not $Autoprueba) { try { Revisar-AperturaRapida } catch { }; Actualizar-BotonApertura; try { Revisar-AccesoMemoria } catch { }; try { Revisar-MemTarea } catch { }; try { Revisar-BatTarea } catch { } }
+    $Script:TareasArranque = $null
+    Marca-Detalle 'revisar-tareas'
+}
+function PostShow-Avisos {
+    # Borra las copias compiladas de versiones anteriores (si alguna está en uso, queda para la próxima).
+    try { foreach ($v in @(Get-ChildItem -LiteralPath $Script:Dir -Filter 'nativo-*.dll' -File -ErrorAction SilentlyContinue)) { if ($v.FullName -ne $Script:NativoDll) { try { Remove-Item -LiteralPath $v.FullName -Force -ErrorAction Stop } catch { } } } } catch { }
+    try { Actualizar-BotonMemoria } catch { }
+    if ($Script:AutoHzBateria -and -not $Autoprueba) { try { Iniciar-AutoHz } catch { } }
+    if (-not $Autoprueba) { try { [void](Recuperar-Sesion) } catch { } }
+    if (Estado-ModoPresentacion) { Registrar 'El modo presentación sigue activo (escritorio sin íconos y sin notificaciones). Para apagarlo: panel rápido (clic en el ícono junto al reloj) > Salir de presentación, o Configuración > Modo presentación.' 'AVISO' }
+    if ($Script:MemAuto -and -not $Autoprueba) { try { Iniciar-MemAuto } catch { } }
+    if ($Script:BatAviso -and -not $Autoprueba) { try { Iniciar-AvisoBateria } catch { } }
+    if (-not $Autoprueba) {
+        # Uso de todos los días: contador, atajo, revisión cada 10 minutos, resumen semanal y driver de video
+        if ([string]$Script:VersionVista -ne [string]$Script:VersionScript) { $Script:VersionVista = $Script:VersionScript; $Script:VersionDesde = (Get-Date).ToString('s'); Guardar-Config }
+        try { $Script:Ctl.TxtVersionConfig.Text = ('Tenés Chauri Tune {0} (desde el {1:dd/MM/yyyy}). El programa nunca se conecta solo a internet: el botón abre la página de versiones en tu navegador.' -f $Script:VersionScript, ([datetime]$Script:VersionDesde)) } catch { }
+        try { Poner-Acumulado } catch { }
+        try { Cargar-PanelAudio } catch { }
+        try { Iniciar-Atajo } catch { }
+        try { Iniciar-RevisionPeriodica } catch { }
+        try { Revisar-ResumenSemanal } catch { }
+        try {
+            $dv = Driver-VideoViejo
+            if ($dv -and $dv.Viejo) { $Script:UrlDriver = $dv.Url; $Script:Ctl.BtnDriverVideo.Visibility = [System.Windows.Visibility]::Visible; Revisar-DriverViejo -Globo:$JuntoAlReloj }
+        } catch { }
+    }
+    Marca-Detalle 'timers-y-avisos'
+    if ($Autoprueba) {
+        try { Asegurar-Ajustes } catch { }
+        $Script:Ctl.ChkSim.IsChecked = $true
+        Correr-Tarea 'Autoprueba' { Ejecutar-Autoprueba }
+        $Script:Saliendo = $true   # sin preguntar si dejarlo junto al reloj
+        $Script:Ventana.Close()
+        $Script:PasosPostShow.Clear()
+        return
+    }
+}
+function PostShow-Estado {
+    if ($Script:Ocupado) {
+        # Si justo corre otra tarea (algo que tocaste apenas apareció la ventana), la revisión espera a que termine.
+        $Script:PostShowEspera = $true
+        $te = New-Object System.Windows.Threading.DispatcherTimer
+        $te.Interval = [TimeSpan]::FromMilliseconds(250)
+        $te.Add_Tick({ param($s, $e) if ($Script:Ocupado) { return }; $s.Stop(); $Script:PasosPostShow = [System.Collections.Queue]::new(@(@('PostShow-Estado') + @($Script:PasosPostShow.ToArray()))); Siguiente-PasoPostShow })
+        $te.Start()
+        return
+    }
+    $Script:MostrarResultado = $false
+    Correr-Tarea 'Revisar estado actual' {
+        # Entre una revisión y otra la ventana se dibuja y atiende (antes quedaba trabada hasta terminar todo).
+        Revision-Perdidas; Actualizar-UI; Revisar-Retirados; Actualizar-UI; Mostrar-Ultima -Avisar; Actualizar-UI; try { Medir-DespuesAutomatico } catch { }
+        if ($VerPerdidas -and @($Script:Perdidas).Count -gt 0) { try { Detalle-Perdidas } catch { } }
+        Actualizar-UI
+        try {
+            $nv = @(Revisar-InicioNuevo)
+            if ($nv.Count -gt 0) { Registrar ('Desde la última vez se agregaron programas que arrancan con Windows: {0}. Si no los querés, desactivalos en la pestaña Arranque.' -f ($nv -join ', ')) 'AVISO' }
+        } catch { }
+        Actualizar-UI
+    }
+}
+function PostShow-Fin {
+    if ($Script:MostrarResultado -and -not $JuntoAlReloj) { try { Mostrar-AntesDespues; Mostrar-ResultadoOptimizacion } catch { } }
+    Marca-Tiempo 'estado revisado'
+    Marca-Detalle 'revision-estado'
+    try { foreach ($k in @($Script:Previos.Keys)) { try { $Script:Previos[$k].Ps.Dispose() } catch { } }; $Script:Previos = @{}; if ($Script:PoolPrevios) { $Script:PoolPrevios.Close(); $Script:PoolPrevios.Dispose(); $Script:PoolPrevios = $null } } catch { }
+    try { Add-Content -LiteralPath $Script:RutaLog -Value ('{0:HH:mm:ss} [INFO] Tiempos de arranque: {1}' -f (Get-Date), ($Script:TiemposArranque -join ' · ')) -Encoding UTF8 } catch { }
+    try { Add-Content -LiteralPath $Script:RutaLog -Value ('{0:HH:mm:ss} [INFO] Detalle del arranque (ms): antes del script {1:N0} · {2}' -f (Get-Date), ($Script:SegundosPrevios * 1000), ($Script:DetalleArranque -join ' · ')) -Encoding UTF8 } catch { }
+    $Script:PostShowListo = $true
+}
+
+function Carga-Mostrar {
     if ($JuntoAlReloj) {
         # Se dibuja fuera de la pantalla y sin botón en la barra de tareas; al terminar de cargar se oculta junto al reloj.
         $Script:EstadoPendiente = @{ Estado = $Script:Ventana.WindowState; Ubic = $Script:Ventana.WindowStartupLocation; Izq = $Script:Ventana.Left; Arr = $Script:Ventana.Top }
         $Script:Ventana.ShowInTaskbar = $false
+        $Script:Ventana.ShowActivated = $false
         $Script:Ventana.WindowStartupLocation = [System.Windows.WindowStartupLocation]::Manual
         $Script:Ventana.WindowState = [System.Windows.WindowState]::Normal
         $Script:Ventana.Left = -32000; $Script:Ventana.Top = -32000
         $Script:Ventana.Show()
+        # Solo para esta primera vez: si quedara en $false, al abrir la ventana maximizada WPF tira error
+        $Script:Ventana.ShowActivated = $true
     } else {
+        # La limpieza de memoria que igual iba a hacer .NET en los primeros segundos (en este proceso frena la ventana de
+        # 60 a 200 ms) se hace ahora, todavía con la pantalla de carga: así no cae con la ventana ya a la vista.
+        try { [GC]::Collect() } catch { }
         $Script:Ventana.Show()
         Cerrar-Splash
         [void]$Script:Ventana.Activate()
     }
     Marca-Detalle 'show'
+}
+
+$Script:EtapasCarga = [System.Collections.Queue]::new()
+$Script:EtapaCorriendo = $false
+$Script:CargaCompleta = $true
+$Script:MostrarAlTerminar = $false
+$Script:SinBombear = $false
+$Script:EscuchaLista = $false
+$Script:VentanaPedida = $false
+
+function Correr-Etapa {
+    $n = [string]$Script:EtapasCarga.Dequeue()
+    $Script:EtapaCorriendo = $true
+    try { & $n } finally { $Script:EtapaCorriendo = $false }
+    if ($Script:EtapasCarga.Count -eq 0) {
+        $Script:CargaCompleta = $true
+        $Script:SinBombear = $false
+        if ($Script:MostrarAlTerminar) { $Script:MostrarAlTerminar = $false; Mostrar-Ventana }
+    }
+}
+
+function Error-Arranque {
+    param($Err)
+    try { Registrar ('Error al terminar de cargar Chauri Tune: {0}' -f $Err.Exception.Message) 'ERROR' } catch { }
+    try { [void][System.Windows.MessageBox]::Show(('Error al iniciar Chauri Tune:' + "`n`n" + $Err.Exception.Message), 'Chauri Tune', 'OK', 'Error') } catch { }
+    try { if ($Script:Bandeja) { $Script:Bandeja.Visible = $false; $Script:Bandeja.Dispose() } } catch { }
+    [System.Windows.Threading.Dispatcher]::CurrentDispatcher.InvokeShutdown()
+}
+
+# La etapa siguiente va con prioridad baja: si mientras tanto tocás el ícono o el panel, eso se atiende primero.
+function Siguiente-Etapa {
+    if ($Script:EtapaCorriendo -or $Script:EtapasCarga.Count -eq 0) { return }
+    try { Correr-Etapa } catch { Error-Arranque $_; return }
+    if ($Script:EtapasCarga.Count -gt 0) {
+        [void][System.Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [Action]{ Siguiente-Etapa })
+    }
+}
+
+# Termina de cargar ya (para abrir la ventana o usar algo del panel que la necesita). Con -Hasta, solo hasta esa
+# etapa. Devuelve $false si justo hay una etapa a mitad de camino (entonces se completa sola enseguida).
+function Completar-Carga {
+    param([string]$Hasta = '')
+    if ($Script:CargaCompleta) { return $true }
+    if ($Script:EtapaCorriendo) { return $false }
+    if ($Hasta -and -not ($Script:EtapasCarga.ToArray() -contains $Hasta)) { return $true }
+    try {
+        while ($Script:EtapasCarga.Count -gt 0) {
+            $sig = [string]$Script:EtapasCarga.Peek()
+            Correr-Etapa
+            if ($Hasta -and $sig -eq $Hasta) { break }
+        }
+    } catch { Error-Arranque $_; return $false }
+    return $true
+}
+
+# Lo primero junto al reloj: el ícono y la escucha de "mostrate" de otra copia (dentro del bucle de la ventana,
+# para que los avisos de Windows lleguen sin revisar cada tanto).
+function Arranque-Rapido {
+    try {
+        try { Cargar-IconoApp } catch { }   # el logo del encabezado del panel
+        Crear-Bandeja
+        Escuchar-Mostrar
+        Marca-Detalle 'icono-reloj'
+        Add-Content -LiteralPath $Script:RutaLog -Value ('{0:HH:mm:ss} [INFO] Junto al reloj: ícono listo a los {1:N1} s; la ventana termina de cargar en segundo plano.' -f (Get-Date), ($Script:SegundosPrevios + $Script:RelojArranque.Elapsed.TotalSeconds)) -Encoding UTF8
+    } catch { Error-Arranque $_; return }
+    [void][System.Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [Action]{ Siguiente-Etapa })
+}
+#endregion
+
+#region INICIO
+try {
+    if ($Script:Build -lt 17763) {
+        Aviso 'Chauri Tune funciona en Windows 11 y en Windows 10 versión 1809 o posterior (incluida la LTSC 2019). Actualizá Windows desde Windows Update y volvé a abrirlo.' 'Error'
+        exit 1
+    }
+
+    Write-Host 'Chauri Tune: iniciando...' -ForegroundColor Cyan
+    if ($Script:PoolPrevios) { Lanzar-YaParalelo }
+    Marca-Tiempo 'programa cargado'
+    Marca-Detalle 'hasta aca'
+    Cargar-Respaldo
+    Marca-Detalle 'respaldo'
+    Cargar-Config
+    Cargar-Mediciones
+    Marca-Detalle 'config'
+    if (-not $JuntoAlReloj) { Mostrar-Splash }
+    if ($Script:Splash) { Mostrar-Consola $false }
+    $diferido = ($JuntoAlReloj -and -not $Autoprueba)
+    foreach ($n in 'Carga-Hardware', 'Carga-Ventana', 'Carga-Interfaz', 'Carga-Resto', 'Carga-Mostrar') { $Script:EtapasCarga.Enqueue($n) }
+    if ($diferido) {
+        $Script:CargaCompleta = $false
+        $Script:SinBombear = $true
+        [void][System.Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Normal, [Action]{ Arranque-Rapido })
+    } else {
+        while ($Script:EtapasCarga.Count -gt 0) { Correr-Etapa }
+    }
     # Red de seguridad: si un botón falla por algo no previsto, se anota en el registro y la ventana sigue abierta
     # (antes el error cortaba todo y Chauri Tune se cerraba).
     [System.Windows.Threading.Dispatcher]::CurrentDispatcher.add_UnhandledException({
@@ -26745,3 +28214,4 @@ try {
     try { [void][System.Windows.MessageBox]::Show(('Error al iniciar Chauri Tune:' + "`n`n" + $_.Exception.Message), 'Chauri Tune', 'OK', 'Error') } catch { }
     Write-Host $_ -ForegroundColor Red
 }
+#endregion
