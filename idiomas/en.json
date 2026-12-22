@@ -36,6 +36,11 @@
  },
  {
   "c": "s",
+  "es": "desconocido",
+  "en": "unknown"
+ },
+ {
+  "c": "s",
   "es": "Abrir Chauri Tune",
   "en": "Open Chauri Tune"
  },
@@ -116,8 +121,53 @@
  },
  {
   "c": "s",
+  "es": "Claro",
+  "en": "Light"
+ },
+ {
+  "c": "s",
+  "es": "Oscuro",
+  "en": "Dark"
+ },
+ {
+  "c": "s",
+  "es": "Medianoche",
+  "en": "Midnight"
+ },
+ {
+  "c": "s",
+  "es": "Negro",
+  "en": "Black"
+ },
+ {
+  "c": "s",
   "es": "Neón",
   "en": "Neon"
+ },
+ {
+  "c": "s",
+  "es": "Rosa",
+  "en": "Pink"
+ },
+ {
+  "c": "s",
+  "es": "Cereza",
+  "en": "Cherry"
+ },
+ {
+  "c": "s",
+  "es": "Atardecer",
+  "en": "Sunset"
+ },
+ {
+  "c": "s",
+  "es": "Esmeralda",
+  "en": "Emerald"
+ },
+ {
+  "c": "s",
+  "es": "Turquesa",
+  "en": "Turquoise"
  },
  {
   "c": "s",
@@ -138,6 +188,11 @@
   "c": "s",
   "es": "Ver detalle  ",
   "en": "Show details  "
+ },
+ {
+  "c": "s",
+  "es": "Ocultar detalle  ",
+  "en": "Hide details  "
  },
  {
   "c": "s",
@@ -166,6 +221,11 @@
  },
  {
   "c": "s",
+  "es": "Terminado: {0}",
+  "en": "Finished: {0}"
+ },
+ {
+  "c": "s",
   "es": "Simulación activa: no se cambia nada. Marcá, tocá \"Aplicar\" y mirá en el registro qué pasaría.",
   "en": "Simulation on: nothing is changed. Check items, click \"Apply\" and see in the log what would happen."
  },
@@ -181,6 +241,11 @@
  },
  {
   "c": "s",
+  "es": "Tema: ",
+  "en": "Theme: "
+ },
+ {
+  "c": "s",
   "es": "Salir de pantalla completa (F11 o Esc)",
   "en": "Exit full screen (F11 or Esc)"
  },
@@ -188,6 +253,11 @@
   "c": "s",
   "es": "Pantalla completa: tocá F11 o Esc para salir.",
   "en": "Full screen: press F11 or Esc to exit."
+ },
+ {
+  "c": "s",
+  "es": "Pantalla completa (F11)",
+  "en": "Full screen (F11)"
  },
  {
   "c": "s",
@@ -203,6 +273,11 @@
   "c": "s",
   "es": " aplicado antes, ya no está en efecto",
   "en": " applied before, no longer in effect"
+ },
+ {
+  "c": "s",
+  "es": " aplicado",
+  "en": " applied"
  },
  {
   "c": "s",
@@ -241,6 +316,11 @@
  },
  {
   "c": "s",
+  "es": "Aplicado: {0}",
+  "en": "Applied: {0}"
+ },
+ {
+  "c": "s",
   "es": "Windows no deja cambiar {0} desde programas en esta versión (lo protege). No se cambió nada.",
   "en": "Windows doesn't let programs change {0} on this version (it's protected). Nothing was changed."
  },
@@ -258,6 +338,11 @@
   "c": "s",
   "es": "Se mantiene {0}: lo sigue usando el ajuste \"{1}\".",
   "en": "Kept {0}: the \"{1}\" tweak still uses it."
+ },
+ {
+  "c": "s",
+  "es": "Restaurado: {0}",
+  "en": "Restored: {0}"
  },
  {
   "c": "s",
@@ -301,6 +386,11 @@
  },
  {
   "c": "s",
+  "es": "Servicio restaurado: {0}",
+  "en": "Service restored: {0}"
+ },
+ {
+  "c": "s",
   "es": "No se pudo restaurar el servicio {0}: {1}",
   "en": "Could not restore the service {0}: {1}"
  },
@@ -321,6 +411,11 @@
  },
  {
   "c": "s",
+  "es": "Tarea desactivada: {0}",
+  "en": "Task disabled: {0}"
+ },
+ {
+  "c": "s",
   "es": "No se pudo desactivar la tarea {0}: {1}",
   "en": "Could not disable the task {0}: {1}"
  },
@@ -328,6 +423,11 @@
   "c": "s",
   "es": "La tarea ya no existe (se desinstaló su programa): {0}",
   "en": "The task no longer exists (its program was uninstalled): {0}"
+ },
+ {
+  "c": "s",
+  "es": "Tarea reactivada: {0}",
+  "en": "Task enabled again: {0}"
  },
  {
   "c": "s",
@@ -376,6 +476,11 @@
  },
  {
   "c": "s",
+  "es": "App quitada: {0}",
+  "en": "App removed: {0}"
+ },
+ {
+  "c": "s",
   "es": "No se pudo quitar {0}: {1}",
   "en": "Could not remove {0}: {1}"
  },
@@ -396,6 +501,11 @@
  },
  {
   "c": "s",
+  "es": "{0}: {1} archivos (~{2} MB).",
+  "en": "{0}: {1} files (~{2} MB)."
+ },
+ {
+  "c": "s",
   "es": "Se omite {0}: la variable TEMP apunta a una carpeta que no es de temporales (revisala en Variables de entorno).",
   "en": "Skipping {0}: the TEMP variable points to a folder that is not a temp folder (check it in Environment Variables)."
  },
@@ -403,6 +513,11 @@
   "c": "s",
   "es": "Se borrarían {0} archivos (~{1} MB) de {2}",
   "en": "Would delete {0} files (~{1} MB) from {2}"
+ },
+ {
+  "c": "s",
+  "es": "Limpiado {0}: {1} archivos borrados (~{2} MB liberados)",
+  "en": "Cleaned {0}: {1} files deleted (~{2} MB freed)"
  },
  {
   "c": "s",
@@ -516,6 +631,11 @@
  },
  {
   "c": "s",
+  "es": " · mostrando {0}",
+  "en": " · showing {0}"
+ },
+ {
+  "c": "s",
   "es": "No hay apps de esta categoría en tu PC.",
   "en": "There are no apps in this category on your PC."
  },
@@ -561,6 +681,11 @@
  },
  {
   "c": "s",
+  "es": "no arranca",
+  "en": "does not start"
+ },
+ {
+  "c": "s",
   "es": "La app se abre cuando la necesitás, en vez de quedar abierta desde que prendés la PC. Es lo mismo que en la pestaña Arranque.",
   "en": "The app opens when you need it instead of staying open from the moment you turn on the PC. Same as in the Startup tab."
  },
@@ -568,6 +693,16 @@
   "c": "s",
   "es": "Sin aceleración por hardware",
   "en": "No hardware acceleration"
+ },
+ {
+  "c": "s",
+  "es": "desactivada",
+  "en": "disabled"
+ },
+ {
+  "c": "s",
+  "es": "activada",
+  "en": "enabled"
  },
  {
   "c": "s",
@@ -591,6 +726,11 @@
  },
  {
   "c": "s",
+  "es": "a mano",
+  "en": "manual"
+ },
+ {
+  "c": "s",
   "es": "Esto lo tenés que hacer vos dentro de la app: Chauri Tune no lo puede cambiar.",
   "en": "You have to do this yourself inside the app: Chauri Tune can't change it."
  },
@@ -606,6 +746,16 @@
  },
  {
   "c": "s",
+  "es": "Nombre (Z-A)",
+  "en": "Name (Z-A)"
+ },
+ {
+  "c": "s",
+  "es": "Nombre (A-Z)",
+  "en": "Name (A-Z)"
+ },
+ {
+  "c": "s",
   "es": "Caché más liviana",
   "en": "Smallest cache"
  },
@@ -618,6 +768,16 @@
   "c": "s",
   "es": "Buscando tus apps...",
   "en": "Looking for your apps..."
+ },
+ {
+  "c": "s",
+  "es": "Mis apps: 1 app detectada.",
+  "en": "My apps: 1 app detected."
+ },
+ {
+  "c": "s",
+  "es": "Mis apps: {0} apps detectadas.",
+  "en": "My apps: {0} apps detected."
  },
  {
   "c": "s",
@@ -653,6 +813,11 @@
   "c": "d",
   "es": "`n`nModo simulación: no se cambia nada, solo se muestra lo que se haría.",
   "en": "`n`nSimulation mode: nothing is changed, it only shows what would be done."
+ },
+ {
+  "c": "s",
+  "es": "Optimizar mis apps",
+  "en": "Optimize my apps"
  },
  {
   "c": "s",
@@ -753,6 +918,16 @@
   "c": "d",
   "es": "Vas a borrar TODOS los temporales, también los de hoy.`n`nSi hay un instalador o una actualización en curso, puede fallar: cerrá los programas abiertos antes de seguir.`n`n¿Continuar?",
   "en": "You are about to delete ALL temp files, including today's.`n`nIf an installer or an update is running, it may fail: close open programs before continuing.`n`nContinue?"
+ },
+ {
+  "c": "s",
+  "es": "Limpiar temporales",
+  "en": "Clean temp files"
+ },
+ {
+  "c": "s",
+  "es": "Limpiar archivos temporales",
+  "en": "Clean temporary files"
  },
  {
   "c": "s",
@@ -921,6 +1096,11 @@
  },
  {
   "c": "s",
+  "es": "Memoria RAM",
+  "en": "RAM"
+ },
+ {
+  "c": "s",
   "es": "{0} GB {1} · {2} módulo(s) · trabajando a {3} MT/s (soporta {4})",
   "en": "{0} GB {1} · {2} module(s) · running at {3} MT/s (supports {4})"
  },
@@ -941,8 +1121,18 @@
  },
  {
   "c": "s",
+  "es": "{0} · {1} · {2} GB · estado: {3}",
+  "en": "{0} · {1} · {2} GB · status: {3}"
+ },
+ {
+  "c": "s",
   "es": "El disco \"{0}\" no figura como saludable ({1}). Hacé copia de tus datos y revisalo con CrystalDiskInfo.",
   "en": "The drive \"{0}\" is not reported as healthy ({1}). Back up your data and check it with CrystalDiskInfo."
+ },
+ {
+  "c": "s",
+  "es": "Placa base",
+  "en": "Motherboard"
  },
  {
   "c": "s",
@@ -953,6 +1143,11 @@
   "c": "s",
   "es": "Tu BIOS tiene más de 2 años. Revisá en la web del fabricante si hay actualizaciones importantes (estabilidad, seguridad o soporte de CPU). Leé antes la guía \"Actualizar la BIOS\".",
   "en": "Your BIOS is more than 2 years old. Check the manufacturer's website for important updates (stability, security or CPU support). Read the \"Update the BIOS\" guide first."
+ },
+ {
+  "c": "s",
+  "es": "no detectado",
+  "en": "not detected"
  },
  {
   "c": "s",
@@ -968,6 +1163,11 @@
   "c": "s",
   "es": "desactivado",
   "en": "disabled"
+ },
+ {
+  "c": "s",
+  "es": "no disponible",
+  "en": "not available"
  },
  {
   "c": "s",
@@ -1086,6 +1286,11 @@
  },
  {
   "c": "s",
+  "es": "Mi perfil",
+  "en": "My profile"
+ },
+ {
+  "c": "s",
   "es": "Ya tenés un perfil llamado \"{0}\". ¿Reemplazarlo?",
   "en": "You already have a profile called \"{0}\". Replace it?"
  },
@@ -1101,6 +1306,11 @@
  },
  {
   "c": "s",
+  "es": "Perfil \"{0}\" borrado.",
+  "en": "Profile \"{0}\" deleted."
+ },
+ {
+  "c": "s",
   "es": "Marcá primero los ajustes que querés exportar (o hacé clic derecho sobre uno de tus perfiles).",
   "en": "First check the tweaks you want to export (or right-click one of your profiles)."
  },
@@ -1111,6 +1321,11 @@
  },
  {
   "c": "s",
+  "es": "Exportar perfil",
+  "en": "Export profile"
+ },
+ {
+  "c": "s",
   "es": "Perfil de Chauri Tune (*.json)|*.json",
   "en": "Chauri Tune profile (*.json)|*.json"
  },
@@ -1118,6 +1333,11 @@
   "c": "s",
   "es": "Perfil de Chauri Tune",
   "en": "Chauri Tune profile"
+ },
+ {
+  "c": "s",
+  "es": "Perfil \"{0}\" exportado a {1}",
+  "en": "Profile \"{0}\" exported to {1}"
  },
  {
   "c": "s",
@@ -1151,6 +1371,11 @@
  },
  {
   "c": "s",
+  "es": "Optimizar unidades",
+  "en": "Optimize drives"
+ },
+ {
+  "c": "s",
   "es": "Optimizando la unidad del sistema (TRIM si es SSD, desfragmentación si es HDD)...",
   "en": "Optimizing the system drive (TRIM if SSD, defragmentation if HDD)..."
  },
@@ -1168,6 +1393,16 @@
   "c": "s",
   "es": "Mejor eficiencia energética",
   "en": "Best power efficiency"
+ },
+ {
+  "c": "s",
+  "es": "Equilibrado",
+  "en": "Balanced"
+ },
+ {
+  "c": "s",
+  "es": "Mejor rendimiento",
+  "en": "Best performance"
  },
  {
   "c": "s",
@@ -1271,6 +1506,11 @@
  },
  {
   "c": "s",
+  "es": "Discos duros: nunca apagar",
+  "en": "Hard drives: never turn off"
+ },
+ {
+  "c": "s",
   "es": "Suspensión: nunca (enchufada)",
   "en": "Sleep: never (plugged in)"
  },
@@ -1356,6 +1596,11 @@
  },
  {
   "c": "s",
+  "es": "Discos: nunca apagar",
+  "en": "Drives: never turn off"
+ },
+ {
+  "c": "s",
   "es": "SATA (AHCI): enlace siempre activo, sin ahorro de energía",
   "en": "SATA (AHCI): link always active, no power saving"
  },
@@ -1381,8 +1626,8 @@
  },
  {
   "c": "s",
-  "es": "Reduce al mínimo el envío de datos de uso y diagnóstico a Microsoft: baja el nivel de telemetría, apaga el servicio \"Experiencias del usuario conectado\" (DiagTrack) y desactiva varias tareas programadas que recopilan datos. No afecta a Windows Update ni a Defender. En Windows Home y Pro el nivel mínimo real es \"Requerido\" (los datos básicos que Windows exige); el nivel 0 solo existe en Enterprise y Education.",
-  "en": "Keeps usage and diagnostic data sent to Microsoft to a minimum: lowers the telemetry level, turns off the \"Connected User Experiences\" service (DiagTrack) and disables several scheduled tasks that collect data. It does not affect Windows Update or Defender. On Windows Home and Pro the real minimum level is \"Required\" (the basic data Windows demands); level 0 only exists on Enterprise and Education."
+  "es": "Reduce al mínimo el envío de datos de uso y diagnóstico a Microsoft: baja el nivel de telemetría, apaga el servicio \"Experiencias del usuario conectado\" (DiagTrack) y desactiva varias tareas programadas que recopilan datos. No afecta a Windows Update ni a Defender. En Windows Home y Pro el nivel mínimo real es \"Requerido\" (los datos básicos que Windows exige); el nivel 0 solo existe en Enterprise y Education. Si tu Windows está en el programa Windows Insider, no lo apliques: las versiones de prueba necesitan los datos de diagnóstico opcionales.",
+  "en": "Keeps usage and diagnostic data sent to Microsoft to a minimum: lowers the telemetry level, turns off the \"Connected User Experiences\" service (DiagTrack) and disables several scheduled tasks that collect data. It does not affect Windows Update or Defender. On Windows Home and Pro the real minimum level is \"Required\" (the basic data Windows demands); level 0 only exists on Enterprise and Education. If your Windows is in the Windows Insider Program, do not apply it: preview builds need optional diagnostic data."
  },
  {
   "c": "s",
@@ -1596,6 +1841,16 @@
  },
  {
   "c": "s",
+  "es": "Apps preinstaladas",
+  "en": "Preinstalled apps"
+ },
+ {
+  "c": "s",
+  "es": "Quitar apps preinstaladas innecesarias",
+  "en": "Remove unnecessary preinstalled apps"
+ },
+ {
+  "c": "s",
   "es": "Desinstala apps que casi nadie usa (las que abriste alguna vez se dejan, aunque estén en la lista): Noticias, Clima, Mapas, Obtener ayuda, Office Hub, Solitario, Contactos, Power Automate, Comentarios, Películas y TV, Clipchamp, Cortana y juegos/apps promocionales (Candy Crush, Spotify, Disney+, Netflix, TikTok, Facebook, Instagram, etc.). NO toca Store, Calculadora, Fotos, Bloc de notas, Terminal, Xbox ni el Reproductor multimedia. No se deshace desde acá: se reinstalan desde la Microsoft Store.",
   "en": "Uninstalls apps almost nobody uses (the ones you have opened are kept, even if they are on the list): News, Weather, Maps, Get Help, Office Hub, Solitaire, People, Power Automate, Feedback, Movies & TV, Clipchamp, Cortana and promotional games/apps (Candy Crush, Spotify, Disney+, Netflix, TikTok, Facebook, Instagram, etc.). It does NOT touch the Store, Calculator, Photos, Notepad, Terminal, Xbox or Media Player. It cannot be undone from here: they are reinstalled from the Microsoft Store."
  },
@@ -1641,8 +1896,18 @@
  },
  {
   "c": "s",
+  "es": "Quitar Microsoft To Do",
+  "en": "Remove Microsoft To Do"
+ },
+ {
+  "c": "s",
   "es": "Desinstala la app de tareas pendientes. Se reinstala desde la Store.",
   "en": "Uninstalls the to-do app. It can be reinstalled from the Store."
+ },
+ {
+  "c": "s",
+  "es": "Quitar OneDrive",
+  "en": "Remove OneDrive"
  },
  {
   "c": "s",
@@ -1653,6 +1918,11 @@
   "c": "s",
   "es": "Cerrar OneDrive",
   "en": "Close OneDrive"
+ },
+ {
+  "c": "s",
+  "es": "Desinstalar OneDrive",
+  "en": "Uninstall OneDrive"
  },
  {
   "c": "s",
@@ -1696,6 +1966,11 @@
  },
  {
   "c": "s",
+  "es": "Servicios",
+  "en": "Services"
+ },
+ {
+  "c": "s",
   "es": "Desactivar servicios que casi nadie usa",
   "en": "Disable services almost nobody uses"
  },
@@ -1706,13 +1981,33 @@
  },
  {
   "c": "s",
+  "es": "Registro remoto",
+  "en": "Remote Registry"
+ },
+ {
+  "c": "s",
   "es": "Modo demostración para tiendas",
   "en": "Retail Demo Service"
  },
  {
   "c": "s",
+  "es": "Mapas descargados",
+  "en": "Downloaded maps"
+ },
+ {
+  "c": "s",
+  "es": "Control parental",
+  "en": "Parental controls"
+ },
+ {
+  "c": "s",
   "es": "Localizador de llamada a procedimiento remoto (RPC)",
   "en": "Remote Procedure Call (RPC) Locator"
+ },
+ {
+  "c": "s",
+  "es": "Captura SNMP",
+  "en": "SNMP Trap"
  },
  {
   "c": "s",
@@ -1741,6 +2036,11 @@
  },
  {
   "c": "s",
+  "es": "Tarjetas inteligentes",
+  "en": "Smart cards"
+ },
+ {
+  "c": "s",
   "es": "Enumerador de tarjetas inteligentes",
   "en": "Smart Card Device Enumeration Service"
  },
@@ -1753,6 +2053,11 @@
   "c": "s",
   "es": "Servicio de teléfono",
   "en": "Phone Service"
+ },
+ {
+  "c": "s",
+  "es": "Enrutador AllJoyn",
+  "en": "AllJoyn Router"
  },
  {
   "c": "s",
@@ -1936,6 +2241,11 @@
  },
  {
   "c": "s",
+  "es": "Servidor (compartir archivos e impresoras)",
+  "en": "Server (file and printer sharing)"
+ },
+ {
+  "c": "s",
   "es": "Publicación de recurso de detección de función",
   "en": "Function Discovery Resource Publication"
  },
@@ -2103,6 +2413,11 @@
   "c": "s",
   "es": "Servicio de geolocalización",
   "en": "Geolocation Service"
+ },
+ {
+  "c": "s",
+  "es": "Rendimiento",
+  "en": "Performance"
  },
  {
   "c": "s",
@@ -2313,6 +2628,11 @@
   "c": "s",
   "es": "No registrar el último acceso (fsutil)",
   "en": "Do not record last access time (fsutil)"
+ },
+ {
+  "c": "s",
+  "es": "Desactivar SysMain (Superfetch)",
+  "en": "Disable SysMain (Superfetch)"
  },
  {
   "c": "s",
@@ -2636,6 +2956,11 @@
  },
  {
   "c": "s",
+  "es": "Apagar disco duro tras 0 minutos = nunca (enchufado)",
+  "en": "Turn off hard disk after 0 minutes = never (plugged in)"
+ },
+ {
+  "c": "s",
   "es": "No suspender la PC cuando está enchufada",
   "en": "Do not sleep while plugged in"
  },
@@ -2643,6 +2968,11 @@
   "c": "s",
   "es": "La PC no se duerme sola mientras está conectada a la corriente (descargas largas, renders, compilaciones, reuniones). La pantalla se apaga según tu configuración habitual.",
   "en": "The PC does not go to sleep on its own while connected to power (long downloads, renders, compiles, meetings). The display turns off according to your usual settings."
+ },
+ {
+  "c": "s",
+  "es": "Suspender tras 0 minutos = nunca (enchufado)",
+  "en": "Sleep after 0 minutes = never (plugged in)"
  },
  {
   "c": "s",
@@ -2996,26 +3326,6 @@
  },
  {
   "c": "s",
-  "es": "Mostrar los segundos en el reloj de la barra de tareas",
-  "en": "Show seconds on the taskbar clock"
- },
- {
-  "c": "s",
-  "es": "Útil para cronometrar, programar o sincronizar. Consume un poco más de energía en notebooks.",
-  "en": "Useful for timing, programming or syncing. Uses a little more power on laptops."
- },
- {
-  "c": "s",
-  "es": "Notebook: porcentaje de batería junto al reloj",
-  "en": "Laptop: battery percentage next to the clock"
- },
- {
-  "c": "s",
-  "es": "Muestra el número (por ejemplo 76 %) al lado del ícono de la batería, sin tener que pasar el mouse. Es una opción de Windows 11 reciente: en versiones anteriores no cambia nada.",
-  "en": "Shows the number (for example 76%) next to the battery icon, without hovering. It is a recent Windows 11 option: on older versions it changes nothing."
- },
- {
-  "c": "s",
   "es": "Notebook: sin internet mientras está suspendida (con batería)",
   "en": "Laptop: no internet while asleep (on battery)"
  },
@@ -3076,16 +3386,6 @@
  },
  {
   "c": "s",
-  "es": "Quitar el centro de notificaciones y el calendario de la barra de tareas",
-  "en": "Remove the notification center and calendar from the taskbar"
- },
- {
-  "c": "s",
-  "es": "Al tocar la fecha y hora ya no se abre el panel de notificaciones ni el calendario, y Windows deja de acumular notificaciones. Para quien no los usa nunca. Contra: si te llega un aviso y no lo ves en el momento, no queda guardado.",
-  "en": "Clicking the date and time no longer opens the notification panel or the calendar, and Windows stops keeping notifications. For people who never use them. Downside: if an alert arrives and you do not see it at that moment, it is not kept."
- },
- {
-  "c": "s",
   "es": "Mostrar detalles al iniciar, apagar y en pantallazos azules",
   "en": "Show details at startup, shutdown and on blue screens"
  },
@@ -3133,6 +3433,241 @@
   "c": "s",
   "es": "Cada ventana del Explorador corre separada de la barra de tareas y el escritorio: si una carpeta se cuelga (un disco de red o un archivo raro), no se cae toda la barra de tareas. Usa un poco más de memoria.",
   "en": "Each File Explorer window runs separately from the taskbar and desktop: if a folder hangs (a network drive or an odd file), the whole taskbar doesn't go down. Uses a bit more memory."
+ },
+ {
+  "c": "s",
+  "es": "Barra de tareas",
+  "en": "Taskbar"
+ },
+ {
+  "c": "s",
+  "es": "Barra de tareas alineada a la izquierda",
+  "en": "Taskbar aligned to the left"
+ },
+ {
+  "c": "s",
+  "es": "Mueve el botón Inicio y los íconos a la izquierda, como en Windows 10.",
+  "en": "Moves the Start button and icons to the left, like in Windows 10."
+ },
+ {
+  "c": "s",
+  "es": "barra de tareas taskbar personalización botón inicio centrada centro alinear posición íconos",
+  "en": "taskbar customization personalization start button centered center align left position icons"
+ },
+ {
+  "c": "s",
+  "es": "Barra de tareas sin agrupar: cada ventana con su nombre",
+  "en": "Ungrouped taskbar: each window with its name"
+ },
+ {
+  "c": "s",
+  "es": "Cada ventana abierta aparece por separado en la barra de tareas, con su título, en vez de agruparse en un solo ícono por programa (como en Windows 7 y 10). Más cómodo con varias carpetas o documentos abiertos. En Windows 10 y desde Windows 11 23H2.",
+  "en": "Each open window shows separately on the taskbar, with its title, instead of being grouped into one icon per program (like Windows 7 and 10). Handier with several folders or documents open. On Windows 10 and from Windows 11 23H2."
+ },
+ {
+  "c": "s",
+  "es": "barra de tareas taskbar personalización combinar botones etiquetas nombres nunca separar",
+  "en": "taskbar customization personalization combine buttons labels names never ungroup separate"
+ },
+ {
+  "c": "s",
+  "es": "Íconos pequeños en la barra de tareas",
+  "en": "Small icons on the taskbar"
+ },
+ {
+  "c": "s",
+  "es": "Usa los botones chicos de la barra de tareas para que entren más programas. En Windows 10 también la hace más baja. En Windows 11 funciona desde la versión 24H2 actualizada; en una más vieja no cambia nada.",
+  "en": "Uses the small taskbar buttons so more programs fit. On Windows 10 it also makes the bar shorter. On Windows 11 it works from an up-to-date 24H2; on an older version nothing changes."
+ },
+ {
+  "c": "s",
+  "es": "barra de tareas taskbar personalización tamaño chicos compacta altura botones",
+  "en": "taskbar customization personalization size small compact height buttons"
+ },
+ {
+  "c": "s",
+  "es": "Barra de tareas limpia",
+  "en": "Clean taskbar"
+ },
+ {
+  "c": "s",
+  "es": "Quita de la barra de tareas el cuadro de búsqueda y el botón de Vista de tareas. La búsqueda sigue disponible con la tecla Windows.",
+  "en": "Removes the search box and the Task View button from the taskbar. Search is still available with the Windows key."
+ },
+ {
+  "c": "s",
+  "es": "barra de tareas taskbar personalización limpieza ocultar buscador lupa vista de tareas",
+  "en": "taskbar customization personalization cleanup hide search box magnifier task view"
+ },
+ {
+  "c": "s",
+  "es": "Desactivar Widgets",
+  "en": "Disable Widgets"
+ },
+ {
+  "c": "s",
+  "es": "Desactiva el panel de Widgets (noticias y clima) que consume memoria y datos en segundo plano.",
+  "en": "Disables the Widgets panel (news and weather), which uses memory and data in the background."
+ },
+ {
+  "c": "s",
+  "es": "barra de tareas taskbar personalización ocultar botón clima noticias",
+  "en": "taskbar customization personalization hide button weather news"
+ },
+ {
+  "c": "s",
+  "es": "Quitar \"Noticias e intereses\" de la barra de tareas",
+  "en": "Remove \"News and interests\" from the taskbar"
+ },
+ {
+  "c": "s",
+  "es": "Quita el clima y las noticias de la barra de tareas de Windows 10, que consumen memoria y datos en segundo plano. Es el equivalente de desactivar los Widgets en Windows 11.",
+  "en": "Removes the weather and news from the Windows 10 taskbar, which use memory and data in the background. It is the equivalent of disabling Widgets on Windows 11."
+ },
+ {
+  "c": "s",
+  "es": "barra de tareas taskbar personalización ocultar botón widgets clima",
+  "en": "taskbar customization personalization hide button widgets weather"
+ },
+ {
+  "c": "s",
+  "es": "Quitar el botón \"Chat\" de la barra de tareas",
+  "en": "Remove the \"Chat\" button from the taskbar"
+ },
+ {
+  "c": "s",
+  "es": "Saca el ícono de Chat (Microsoft Teams personal) de la barra de tareas. Solo existe en las primeras versiones de Windows 11 (21H2 y 22H2): desde la 23H2 Microsoft lo retiró. El botón de Copilot lo quita \"Desactivar Copilot y Recall (IA)\".",
+  "en": "Removes the Chat icon (personal Microsoft Teams) from the taskbar. It only exists in the first versions of Windows 11 (21H2 and 22H2): Microsoft retired it in 23H2. The Copilot button is removed by \"Disable Copilot and Recall (AI)\"."
+ },
+ {
+  "c": "s",
+  "es": "barra de tareas taskbar personalización ocultar teams copilot botón",
+  "en": "taskbar customization personalization hide teams copilot button"
+ },
+ {
+  "c": "s",
+  "es": "Botón \"Finalizar tarea\" en el clic derecho de la barra de tareas",
+  "en": "\"End task\" button in the taskbar right-click menu"
+ },
+ {
+  "c": "s",
+  "es": "Agrega la opción \"Finalizar tarea\" al hacer clic derecho sobre un programa en la barra de tareas: cierra a la fuerza los programas colgados sin abrir el Administrador de tareas.",
+  "en": "Adds the \"End task\" option when right-clicking a program on the taskbar: force-closes frozen programs without opening Task Manager."
+ },
+ {
+  "c": "s",
+  "es": "barra de tareas taskbar personalización cerrar forzar programa colgado",
+  "en": "taskbar customization personalization close force end task frozen program"
+ },
+ {
+  "c": "s",
+  "es": "Sin contadores en los íconos de la barra de tareas",
+  "en": "No counters on taskbar icons"
+ },
+ {
+  "c": "s",
+  "es": "Quita los numeritos y avisos que algunas apps ponen sobre su ícono (mensajes sin leer, por ejemplo). Las notificaciones siguen llegando igual.",
+  "en": "Removes the little numbers and badges some apps put on their icon (unread messages, for example). Notifications still arrive as usual."
+ },
+ {
+  "c": "s",
+  "es": "barra de tareas taskbar personalización insignias distintivos globos números badges",
+  "en": "taskbar customization personalization badges counters bubbles numbers"
+ },
+ {
+  "c": "s",
+  "es": "Sin destellos en los íconos de la barra de tareas",
+  "en": "No flashing on taskbar icons"
+ },
+ {
+  "c": "s",
+  "es": "Los programas que piden atención ya no hacen titilar su ícono en la barra de tareas. Es la opción \"Mostrar parpadeo en las aplicaciones de la barra de tareas\" de Configuración. Desde Windows 11 22H2.",
+  "en": "Programs that want your attention no longer make their taskbar icon flash. It is the \"Show flashing on taskbar apps\" option in Settings. From Windows 11 22H2."
+ },
+ {
+  "c": "s",
+  "es": "barra de tareas taskbar personalización parpadeo titilar naranja atención",
+  "en": "taskbar customization personalization flashing blinking orange attention"
+ },
+ {
+  "c": "s",
+  "es": "Varios monitores: cada barra muestra solo las ventanas de su pantalla",
+  "en": "Several monitors: each taskbar only shows the windows on its own screen"
+ },
+ {
+  "c": "s",
+  "es": "Con dos o más pantallas, deja la barra de tareas en todas y cada una muestra únicamente los programas abiertos en ese monitor, en lugar de repetir todos los íconos en cada barra. Con una sola pantalla no cambia nada.",
+  "en": "With two or more screens, it keeps the taskbar on all of them and each one shows only the programs open on that monitor, instead of repeating every icon on every bar. With a single screen nothing changes."
+ },
+ {
+  "c": "s",
+  "es": "barra de tareas taskbar personalización multimonitor segunda pantalla secundaria dos pantallas",
+  "en": "taskbar customization personalization multi-monitor second screen secondary two screens dual"
+ },
+ {
+  "c": "s",
+  "es": "Mostrar el escritorio desde la esquina de la barra de tareas",
+  "en": "Show the desktop from the corner of the taskbar"
+ },
+ {
+  "c": "s",
+  "es": "Un clic en el borde derecho de la barra de tareas, al lado del reloj, minimiza todo y muestra el escritorio; otro clic lo deja como estaba. Windows 11 lo trae apagado en varias versiones.",
+  "en": "One click on the right edge of the taskbar, next to the clock, minimizes everything and shows the desktop; another click puts it back as it was. Windows 11 ships with it off in several versions."
+ },
+ {
+  "c": "s",
+  "es": "barra de tareas taskbar personalización minimizar todo esquina botón",
+  "en": "taskbar customization personalization minimize everything show desktop corner button"
+ },
+ {
+  "c": "s",
+  "es": "Mostrar los segundos en el reloj de la barra de tareas",
+  "en": "Show seconds on the taskbar clock"
+ },
+ {
+  "c": "s",
+  "es": "Útil para cronometrar, programar o sincronizar. El reloj pasa a actualizarse cada segundo (antes, una vez por minuto): en notebooks gasta un poco más de batería.",
+  "en": "Useful for timing, programming or syncing. The clock now updates every second (before, once a minute): on laptops it uses a little more battery."
+ },
+ {
+  "c": "s",
+  "es": "barra de tareas taskbar personalización hora reloj del sistema",
+  "en": "taskbar customization personalization time system clock seconds"
+ },
+ {
+  "c": "s",
+  "es": "Notebook: porcentaje de batería junto al reloj",
+  "en": "Laptop: battery percentage next to the clock"
+ },
+ {
+  "c": "s",
+  "es": "Muestra el número (por ejemplo 76 %) al lado del ícono de la batería, sin tener que pasar el mouse. Es una opción de Windows 11 reciente: en versiones anteriores no cambia nada.",
+  "en": "Shows the number (for example 76%) next to the battery icon, without hovering. It is a recent Windows 11 option: on older versions it changes nothing."
+ },
+ {
+  "c": "s",
+  "es": "barra de tareas taskbar personalización bandeja del sistema",
+  "en": "taskbar customization personalization system tray battery"
+ },
+ {
+  "c": "s",
+  "es": "Quitar el centro de notificaciones y el calendario de la barra de tareas",
+  "en": "Remove the notification center and calendar from the taskbar"
+ },
+ {
+  "c": "s",
+  "es": "Al tocar la fecha y hora ya no se abre el panel de notificaciones ni el calendario, y Windows deja de acumular notificaciones. Para quien no los usa nunca. Contra: si te llega un aviso y no lo ves en el momento, no queda guardado.",
+  "en": "Clicking the date and time no longer opens the notification panel or the calendar, and Windows stops keeping notifications. For people who never use them. Downside: if an alert arrives and you do not see it at that moment, it is not kept."
+ },
+ {
+  "c": "s",
+  "es": "barra de tareas taskbar personalización ocultar avisos calendario reloj",
+  "en": "taskbar customization personalization hide alerts calendar clock notifications"
+ },
+ {
+  "c": "s",
+  "es": "Interfaz",
+  "en": "Interface"
  },
  {
   "c": "s",
@@ -3196,16 +3731,6 @@
  },
  {
   "c": "s",
-  "es": "Barra de tareas alineada a la izquierda",
-  "en": "Taskbar aligned to the left"
- },
- {
-  "c": "s",
-  "es": "Mueve el botón Inicio y los íconos a la izquierda, como en Windows 10.",
-  "en": "Moves the Start button and icons to the left, like in Windows 10."
- },
- {
-  "c": "s",
   "es": "Quitar \"Galería\" del Explorador",
   "en": "Remove \"Gallery\" from File Explorer"
  },
@@ -3223,16 +3748,6 @@
   "c": "s",
   "es": "Reduce el espacio entre los elementos del Explorador de archivos, como en Windows 10: entran más archivos en pantalla.",
   "en": "Reduces the spacing between items in File Explorer, like in Windows 10: more files fit on screen."
- },
- {
-  "c": "s",
-  "es": "Barra de tareas limpia",
-  "en": "Clean taskbar"
- },
- {
-  "c": "s",
-  "es": "Quita de la barra de tareas el cuadro de búsqueda y el botón de Vista de tareas. La búsqueda sigue disponible con la tecla Windows.",
-  "en": "Removes the search box and the Task View button from the taskbar. Search is still available with the Windows key."
  },
  {
   "c": "s",
@@ -3266,21 +3781,6 @@
  },
  {
   "c": "s",
-  "es": "Desactiva el panel de Widgets (noticias y clima) que consume memoria y datos en segundo plano.",
-  "en": "Disables the Widgets panel (news and weather), which uses memory and data in the background."
- },
- {
-  "c": "s",
-  "es": "Quitar \"Noticias e intereses\" de la barra de tareas",
-  "en": "Remove \"News and interests\" from the taskbar"
- },
- {
-  "c": "s",
-  "es": "Quita el clima y las noticias de la barra de tareas de Windows 10, que consumen memoria y datos en segundo plano. Es el equivalente de desactivar los Widgets en Windows 11.",
-  "en": "Removes the weather and news from the Windows 10 taskbar, which use memory and data in the background. It is the equivalent of disabling Widgets on Windows 11."
- },
- {
-  "c": "s",
   "es": "Menú Inicio sin recomendaciones",
   "en": "Start menu without recommendations"
  },
@@ -3301,18 +3801,13 @@
  },
  {
   "c": "s",
+  "es": "Activar modo oscuro",
+  "en": "Turn on dark mode"
+ },
+ {
+  "c": "s",
   "es": "Activa el tema oscuro para Windows y las aplicaciones compatibles.",
   "en": "Turns on the dark theme for Windows and compatible apps."
- },
- {
-  "c": "s",
-  "es": "Barra de tareas sin agrupar: cada ventana con su nombre",
-  "en": "Ungrouped taskbar: each window with its name"
- },
- {
-  "c": "s",
-  "es": "Cada ventana abierta aparece por separado en la barra de tareas, con su título, en vez de agruparse en un solo ícono por programa (como en Windows 7 y 10). Más cómodo con varias carpetas o documentos abiertos. Desde Windows 11 23H2.",
-  "en": "Each open window shows separately on the taskbar, with its title, instead of being grouped into one icon per program (like Windows 7 and 10). Handier with several folders or documents open. From Windows 11 23H2."
  },
  {
   "c": "s",
@@ -3381,16 +3876,6 @@
  },
  {
   "c": "s",
-  "es": "Botón \"Finalizar tarea\" en el clic derecho de la barra de tareas",
-  "en": "\"End task\" button in the taskbar right-click menu"
- },
- {
-  "c": "s",
-  "es": "Agrega la opción \"Finalizar tarea\" al hacer clic derecho sobre un programa en la barra de tareas: cierra a la fuerza los programas colgados sin abrir el Administrador de tareas.",
-  "en": "Adds the \"End task\" option when right-clicking a program on the taskbar: force-closes frozen programs without opening Task Manager."
- },
- {
-  "c": "s",
   "es": "Permitir scripts locales de PowerShell (RemoteSigned)",
   "en": "Allow local PowerShell scripts (RemoteSigned)"
  },
@@ -3433,6 +3918,11 @@
   "c": "s",
   "es": "Teredo es un túnel viejo para usar IPv6 en redes que no lo tienen. Casi nada lo usa hoy y desactivarlo cierra una vía de conexión que no necesitás. Excepción: la app Xbox y algunos juegos de Microsoft lo usan para el chat de grupo y la conexión entre jugadores; si ahí te aparece \"NAT estricta\" o \"Teredo no puede calificar\", deshacelo.",
   "en": "Teredo is an old tunnel for using IPv6 on networks that do not have it. Almost nothing uses it today and disabling it closes a connection path you do not need. Exception: the Xbox app and some Microsoft games use it for party chat and player connections; if you see \"Strict NAT\" or \"Teredo is unable to qualify\" there, undo it."
+ },
+ {
+  "c": "s",
+  "es": "Desactivar Teredo",
+  "en": "Disable Teredo"
  },
  {
   "c": "s",
@@ -3636,6 +4126,11 @@
  },
  {
   "c": "s",
+  "es": "Desactivar LLMNR",
+  "en": "Disable LLMNR"
+ },
+ {
+  "c": "s",
   "es": "Desactiva un protocolo de resolución de nombres que atacantes usan en redes locales para robar credenciales. Puede afectar la resolución de nombres en redes pequeñas sin servidor DNS: probalo antes en redes de trabajo.",
   "en": "Disables a name resolution protocol that attackers use on local networks to steal credentials. It may affect name resolution on small networks without a DNS server: test it first on work networks."
  },
@@ -3696,6 +4191,11 @@
  },
  {
   "c": "s",
+  "es": "Mantenimiento",
+  "en": "Maintenance"
+ },
+ {
+  "c": "s",
   "es": "Guardar solo un volcado chico en los pantallazos azules (sin MEMORY.DMP de varios GB)",
   "en": "Save only a small dump on blue screens (no multi-GB MEMORY.DMP)"
  },
@@ -3753,6 +4253,11 @@
   "c": "s",
   "es": "Libera unos 7 GB que Windows reserva para actualizaciones. Puede fallar si hay actualizaciones pendientes. Al deshacer se vuelve a reservar.",
   "en": "Frees about 7 GB that Windows reserves for updates. It may fail if there are pending updates. Undoing it reserves it again."
+ },
+ {
+  "c": "s",
+  "es": "Liberar almacenamiento reservado",
+  "en": "Free up reserved storage"
  },
  {
   "c": "s",
@@ -4193,6 +4698,16 @@
   "c": "s",
   "es": "planes de energía",
   "en": "power plans"
+ },
+ {
+  "c": "s",
+  "es": "efectos visuales",
+  "en": "visual effects"
+ },
+ {
+  "c": "s",
+  "es": "servidores DNS",
+  "en": "DNS servers"
  },
  {
   "c": "s",
@@ -4706,6 +5221,16 @@
  },
  {
   "c": "s",
+  "es": "opc|Opcional: a gusto, si usás más de una pantalla",
+  "en": "opc|Optional: to taste, if you use more than one screen"
+ },
+ {
+  "c": "s",
+  "es": "opc|Opcional: si no usás Teams personal",
+  "en": "opc|Optional: if you do not use personal Teams"
+ },
+ {
+  "c": "s",
   "es": "opc|Opcional: si usás Edge con muchas pestañas",
   "en": "opc|Optional: if you use Edge with many tabs"
  },
@@ -4891,6 +5416,16 @@
  },
  {
   "c": "s",
+  "es": "Recomendado si se te desconectan el mouse, los auriculares o el joystick (en notebooks gasta más batería)",
+  "en": "Recommended if your mouse, headphones or controller disconnect (on laptops it uses more battery)"
+ },
+ {
+  "c": "s",
+  "es": "No recomendado: tu Windows está en el programa Windows Insider, que necesita los datos de diagnóstico opcionales",
+  "en": "Not recommended: your Windows is in the Windows Insider Program, which needs optional diagnostic data"
+ },
+ {
+  "c": "s",
   "es": "Solo si sabés lo que hacés (medí antes y después)",
   "en": "Only if you know what you are doing (measure before and after)"
  },
@@ -4936,6 +5471,11 @@
  },
  {
   "c": "s",
+  "es": "VPN instalada",
+  "en": "VPN installed"
+ },
+ {
+  "c": "s",
   "es": "Tenés una VPN instalada: no se recomiendan los ajustes que cambian el DNS o la resolución de nombres en la red (DNS de Cloudflare o Google, DNS cifrado, LLMNR), porque pueden cortar la VPN o el acceso a servidores de tu trabajo (SQL, sistemas de gestión, carpetas).",
   "en": "You have a VPN installed: the tweaks that change DNS or network name resolution are not recommended (Cloudflare or Google DNS, encrypted DNS, LLMNR), because they can break the VPN or access to your work servers (SQL, business systems, shared folders)."
  },
@@ -4958,6 +5498,11 @@
   "c": "s",
   "es": "Espacio en ",
   "en": "Space on "
+ },
+ {
+  "c": "s",
+  "es": "{0} GB libres ({1} %)",
+  "en": "{0} GB free ({1} %)"
  },
  {
   "c": "s",
@@ -5036,6 +5581,11 @@
  },
  {
   "c": "s",
+  "es": "Limpiado (~{0} MB): {1}",
+  "en": "Cleaned (~{0} MB): {1}"
+ },
+ {
+  "c": "s",
   "es": "Se vaciaría la papelera de reciclaje.",
   "en": "Would empty the recycle bin."
  },
@@ -5048,6 +5598,11 @@
   "c": "s",
   "es": "La papelera ya estaba vacía o no se pudo vaciar.",
   "en": "The recycle bin was already empty or could not be emptied."
+ },
+ {
+  "c": "s",
+  "es": "Respaldar drivers",
+  "en": "Back up drivers"
  },
  {
   "c": "s",
@@ -5076,6 +5631,11 @@
  },
  {
   "c": "s",
+  "es": "Archivo: {0}",
+  "en": "File: {0}"
+ },
+ {
+  "c": "s",
   "es": "La huella se copió al portapapeles. Compará con la que publica el autor: si no coincide, el archivo fue modificado y no deberías ejecutarlo.",
   "en": "The hash was copied to the clipboard. Compare it with the one the author publishes: if it does not match, the file was modified and you should not run it."
  },
@@ -5091,13 +5651,28 @@
  },
  {
   "c": "s",
+  "es": "Fecha: ",
+  "en": "Date: "
+ },
+ {
+  "c": "s",
   "es": "SHA-256 del script: ",
   "en": "Script SHA-256: "
  },
  {
   "c": "s",
+  "es": "== Equipo ==",
+  "en": "== Computer =="
+ },
+ {
+  "c": "s",
   "es": "== Ajustes aplicados por esta herramienta ==",
   "en": "== Tweaks applied by this tool =="
+ },
+ {
+  "c": "s",
+  "es": " (no reversible)",
+  "en": " (cannot be undone)"
  },
  {
   "c": "s",
@@ -5156,6 +5731,11 @@
  },
  {
   "c": "s",
+  "es": "Usuario actual",
+  "en": "Current user"
+ },
+ {
+  "c": "s",
   "es": "Todos los usuarios",
   "en": "All users"
  },
@@ -5206,8 +5786,98 @@
  },
  {
   "c": "s",
+  "es": "dejar siempre visible la ventana activa",
+  "en": "keep the active window always on top"
+ },
+ {
+  "c": "s",
   "es": "No se pudo liberar la memoria.",
   "en": "Could not free memory."
+ },
+ {
+  "c": "s",
+  "es": "Liberar RAM",
+  "en": "Free RAM"
+ },
+ {
+  "c": "s",
+  "es": "Siempre visible",
+  "en": "Always on top"
+ },
+ {
+  "c": "s",
+  "es": "Primero hacé clic en la ventana que querés dejar siempre visible (el escritorio y la barra de tareas no cuentan).",
+  "en": "First click the window you want to keep always on top (the desktop and the taskbar do not count)."
+ },
+ {
+  "c": "s",
+  "es": "Los juegos y los programas antitrampas no se tocan: esa ventana queda como está.",
+  "en": "Games and anti-cheat programs are never touched: that window stays as it is."
+ },
+ {
+  "c": "s",
+  "es": "Esa ventana ocupa toda la pantalla: ya está por encima de las demás.",
+  "en": "That window takes up the whole screen: it is already above the others."
+ },
+ {
+  "c": "s",
+  "es": "\"{0}\" no aceptó el cambio.",
+  "en": "\"{0}\" did not accept the change."
+ },
+ {
+  "c": "s",
+  "es": "\"{0}\" queda por encima de las demás ventanas. Para soltarla, tocá Ctrl + Alt + T de nuevo sobre ella.",
+  "en": "\"{0}\" now stays above the other windows. To release it, press Ctrl + Alt + T on it again."
+ },
+ {
+  "c": "s",
+  "es": "\"{0}\" ya no queda por encima de las demás.",
+  "en": "\"{0}\" no longer stays above the others."
+ },
+ {
+  "c": "s",
+  "es": "ninguna ventana",
+  "en": "no window"
+ },
+ {
+  "c": "s",
+  "es": "1 ventana",
+  "en": "1 window"
+ },
+ {
+  "c": "s",
+  "es": "{0} ventanas",
+  "en": "{0} windows"
+ },
+ {
+  "c": "s",
+  "es": "claro",
+  "en": "light"
+ },
+ {
+  "c": "s",
+  "es": "oscuro",
+  "en": "dark"
+ },
+ {
+  "c": "s",
+  "es": "Tema de Windows: pasaría a {0} (modo simulación: no se cambia).",
+  "en": "Windows theme: would switch to {0} (simulation mode: nothing changes)."
+ },
+ {
+  "c": "s",
+  "es": "Modo simulación: no se cambió el tema de Windows.",
+  "en": "Simulation mode: the Windows theme was not changed."
+ },
+ {
+  "c": "s",
+  "es": "Windows no dejó cambiar el tema.",
+  "en": "Windows did not allow the theme to be changed."
+ },
+ {
+  "c": "s",
+  "es": "Windows quedó en tema {0}. Se puede deshacer desde Historial.",
+  "en": "Windows is now in the {0} theme. It can be undone from History."
  },
  {
   "c": "s",
@@ -5243,6 +5913,11 @@
   "c": "s",
   "es": "(sin contraseña o no guardada)",
   "en": "(no password or not saved)"
+ },
+ {
+  "c": "s",
+  "es": "Cerrar",
+  "en": "Close"
  },
  {
   "c": "s",
@@ -5306,8 +5981,18 @@
  },
  {
   "c": "s",
+  "es": "Deshabilitados ({0})",
+  "en": "Disabled ({0})"
+ },
+ {
+  "c": "s",
   "es": "Se {0} en el inicio: {1}",
   "en": "Would {0} at startup: {1}"
+ },
+ {
+  "c": "s",
+  "es": "Inicio {0}: {1}",
+  "en": "Startup {0}: {1}"
  },
  {
   "c": "s",
@@ -5336,6 +6021,16 @@
  },
  {
   "c": "s",
+  "es": "{0} (puede tardar)...",
+  "en": "{0} (it may take a while)..."
+ },
+ {
+  "c": "s",
+  "es": "Listo: {0}",
+  "en": "Done: {0}"
+ },
+ {
+  "c": "s",
   "es": "{0}: terminó con código {1}.",
   "en": "{0}: finished with code {1}."
  },
@@ -5343,6 +6038,11 @@
   "c": "s",
   "es": "Tu Windows es Home: esta política se guarda, pero Windows Home la ignora (solo funciona en Pro, Education y Enterprise).",
   "en": "Your Windows is Home: this policy is saved, but Windows Home ignores it (it only works on Pro, Education and Enterprise)."
+ },
+ {
+  "c": "s",
+  "es": "Tu Windows está en el programa Windows Insider: con la telemetría al mínimo dejan de llegar las versiones de prueba (necesitan los datos de diagnóstico opcionales).",
+  "en": "Your Windows is in the Windows Insider Program: with telemetry at the minimum, preview builds stop arriving (they need optional diagnostic data)."
  },
  {
   "c": "s",
@@ -5751,6 +6451,11 @@
  },
  {
   "c": "s",
+  "es": "Las herramientas de diagnóstico oficiales de Microsoft en un solo paquete: Process Explorer, Autoruns, Process Monitor, TCPView, RAMMap y más.",
+  "en": "The official Microsoft diagnostic tools in a single package: Process Explorer, Autoruns, Process Monitor, TCPView, RAMMap and more."
+ },
+ {
+  "c": "s",
   "es": "Búsqueda instantánea de archivos en todo el disco.",
   "en": "Instant file search across the whole disk."
  },
@@ -5968,6 +6673,11 @@
   "c": "s",
   "es": "Chat de equipos de trabajo.",
   "en": "Team chat for work."
+ },
+ {
+  "c": "s",
+  "es": "Microsoft Teams (trabajo)",
+  "en": "Microsoft Teams (work)"
  },
  {
   "c": "s",
@@ -6216,6 +6926,11 @@
  },
  {
   "c": "s",
+  "es": "Acceso remoto",
+  "en": "Remote access"
+ },
+ {
+  "c": "s",
   "es": "Control remoto de otra PC, liviano y rápido.",
   "en": "Remote control of another PC, light and fast."
  },
@@ -6316,8 +7031,18 @@
  },
  {
   "c": "s",
+  "es": "Visual C++ 2015-2022 (64 bits)",
+  "en": "Visual C++ 2015-2022 (64-bit)"
+ },
+ {
+  "c": "s",
   "es": "Biblioteca que necesitan muchos programas modernos.",
   "en": "Library many modern programs need."
+ },
+ {
+  "c": "s",
+  "es": "Visual C++ 2015-2022 (32 bits)",
+  "en": "Visual C++ 2015-2022 (32-bit)"
  },
  {
   "c": "s",
@@ -6326,8 +7051,33 @@
  },
  {
   "c": "s",
+  "es": "Visual C++ 2013 (32 bits)",
+  "en": "Visual C++ 2013 (32-bit)"
+ },
+ {
+  "c": "s",
   "es": "Para programas antiguos de 32 bits.",
   "en": "For older 32-bit programs."
+ },
+ {
+  "c": "s",
+  "es": "Visual C++ 2012 (32 bits)",
+  "en": "Visual C++ 2012 (32-bit)"
+ },
+ {
+  "c": "s",
+  "es": "Visual C++ 2010 (32 bits)",
+  "en": "Visual C++ 2010 (32-bit)"
+ },
+ {
+  "c": "s",
+  "es": "Visual C++ 2008 (32 bits)",
+  "en": "Visual C++ 2008 (32-bit)"
+ },
+ {
+  "c": "s",
+  "es": "Visual C++ 2005 (32 bits)",
+  "en": "Visual C++ 2005 (32-bit)"
  },
  {
   "c": "s",
@@ -6466,6 +7216,11 @@
  },
  {
   "c": "s",
+  "es": "Actualizando programas (puede tardar varios minutos)...",
+  "en": "Updating programs (it may take several minutes)..."
+ },
+ {
+  "c": "s",
   "es": "Actualización terminada.",
   "en": "Update finished."
  },
@@ -6473,6 +7228,21 @@
   "c": "s",
   "es": "winget terminó con código {0}.",
   "en": "winget finished with code {0}."
+ },
+ {
+  "c": "s",
+  "es": "Instalar: {0}",
+  "en": "Install: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Instalando {0}...",
+  "en": "Installing {0}..."
+ },
+ {
+  "c": "s",
+  "es": "Desinstalar: {0}",
+  "en": "Uninstall: {0}"
  },
  {
   "c": "s",
@@ -6521,8 +7291,18 @@
  },
  {
   "c": "s",
+  "es": "Cliente Telnet",
+  "en": "Telnet Client"
+ },
+ {
+  "c": "s",
   "es": "Comando telnet para probar conexiones de red.",
   "en": "telnet command to test network connections."
+ },
+ {
+  "c": "s",
+  "es": "DirectPlay (juegos viejos)",
+  "en": "DirectPlay (old games)"
  },
  {
   "c": "s",
@@ -6541,13 +7321,28 @@
  },
  {
   "c": "s",
+  "es": "Cliente NFS",
+  "en": "NFS Client"
+ },
+ {
+  "c": "s",
   "es": "Para conectarte a carpetas compartidas de un NAS o servidor Linux por NFS. Solo en Windows Pro o superior.",
   "en": "To connect to shared folders on a NAS or Linux server over NFS. Windows Pro or higher only."
  },
  {
   "c": "s",
+  "es": "Activar: {0}",
+  "en": "Turn on: {0}"
+ },
+ {
+  "c": "s",
   "es": "Activando {0} (puede tardar unos minutos)...",
   "en": "Turning on {0} (may take a few minutes)..."
+ },
+ {
+  "c": "s",
+  "es": "Activada: {0}",
+  "en": "Turned on: {0}"
  },
  {
   "c": "s",
@@ -6591,13 +7386,68 @@
  },
  {
   "c": "s",
+  "es": "\"{0}\" usa DNS fijos ({1}): Chauri Tune los vuelve a poner después del restablecimiento.",
+  "en": "\"{0}\" uses fixed DNS servers ({1}): Chauri Tune sets them again after the reset."
+ },
+ {
+  "c": "s",
+  "es": "{0}, puerta de enlace {1}",
+  "en": "{0}, gateway {1}"
+ },
+ {
+  "c": "s",
+  "es": "\"{0}\" tiene una IP fija ({1}): el restablecimiento la borra y, después de reiniciar, la PC va a tomar una automática. Anotala si la querés volver a poner.",
+  "en": "\"{0}\" has a fixed IP ({1}): the reset erases it and, after restarting, the PC will get an automatic one. Write it down if you want to set it again."
+ },
+ {
+  "c": "s",
+  "es": "Hay un programa instalado en Winsock ({0}), como hacen algunas VPN, programas de proxy o antivirus viejos: el restablecimiento lo quita y ese programa puede dejar de funcionar hasta que lo reinstales.",
+  "en": "There is a program installed in Winsock ({0}), as some old VPNs, proxy programs or antivirus programs do: the reset removes it and that program may stop working until you reinstall it."
+ },
+ {
+  "c": "s",
+  "es": "Restablecer red",
+  "en": "Reset the network"
+ },
+ {
+  "c": "d",
+  "es": "`n`n¿Restablecer la red igual?",
+  "en": "`n`nReset the network anyway?"
+ },
+ {
+  "c": "s",
+  "es": "No se restableció la red.",
+  "en": "The network was not reset."
+ },
+ {
+  "c": "s",
   "es": "Vaciando caché DNS...",
   "en": "Flushing DNS cache..."
  },
  {
   "c": "s",
+  "es": "Restableciendo Winsock...",
+  "en": "Resetting Winsock..."
+ },
+ {
+  "c": "s",
   "es": "Restableciendo la pila TCP/IP...",
   "en": "Resetting the TCP/IP stack..."
+ },
+ {
+  "c": "s",
+  "es": "Se volverían a poner los DNS de \"{0}\": {1}",
+  "en": "Would set the DNS of \"{0}\" again: {1}"
+ },
+ {
+  "c": "s",
+  "es": "DNS de \"{0}\" vueltos a poner: {1}",
+  "en": "DNS of \"{0}\" set again: {1}"
+ },
+ {
+  "c": "s",
+  "es": "No se pudieron volver a poner los DNS de \"{0}\" ({1}): {2}",
+  "en": "Could not set the DNS of \"{0}\" again ({1}): {2}"
  },
  {
   "c": "s",
@@ -6613,6 +7463,11 @@
   "c": "s",
   "es": "Se detendrían los servicios de Windows Update, se renombrarían SoftwareDistribution y catroot2, y se volverían a iniciar.",
   "en": "Would stop the Windows Update services, rename SoftwareDistribution and catroot2, and start them again."
+ },
+ {
+  "c": "s",
+  "es": "Carpeta renombrada: {0}",
+  "en": "Folder renamed: {0}"
  },
  {
   "c": "s",
@@ -6678,6 +7533,11 @@
   "c": "s",
   "es": "Vacía la caché DNS y restablece Winsock y TCP/IP. Soluciona problemas de conexión raros. Pide reiniciar después.",
   "en": "Flushes the DNS cache and resets Winsock and TCP/IP. Fixes odd connection problems. Asks to restart afterwards."
+ },
+ {
+  "c": "s",
+  "es": "Reiniciar Windows Update",
+  "en": "Restart Windows Update"
  },
  {
   "c": "s",
@@ -6778,6 +7638,11 @@
   "c": "s",
   "es": "Soluciona una Microsoft Store que no abre, no descarga o se queda cargando.",
   "en": "Fixes a Microsoft Store that does not open, does not download or keeps loading."
+ },
+ {
+  "c": "s",
+  "es": "Elegir navegador predeterminado",
+  "en": "Choose the default browser"
  },
  {
   "c": "s",
@@ -6996,6 +7861,11 @@
  },
  {
   "c": "s",
+  "es": "Optimizar unidades (TRIM / desfragmentar)",
+  "en": "Optimize drives (TRIM / defragment)"
+ },
+ {
+  "c": "s",
   "es": "Ejecuta la optimización de Windows: TRIM en SSD y desfragmentación en discos mecánicos. Mantiene el rendimiento del disco.",
   "en": "Runs Windows optimization: TRIM on SSDs and defragmentation on mechanical drives. Keeps disk performance up."
  },
@@ -7048,6 +7918,11 @@
   "c": "s",
   "es": "disco duro mecánico (HDD)",
   "en": "mechanical hard drive (HDD)"
+ },
+ {
+  "c": "s",
+  "es": "tipo no identificado",
+  "en": "unknown type"
  },
  {
   "c": "s",
@@ -7151,6 +8026,11 @@
  },
  {
   "c": "s",
+  "es": "Pausar Windows Update",
+  "en": "Pause Windows Update"
+ },
+ {
+  "c": "s",
   "es": "Se pausarían las actualizaciones {0} semana(s), hasta el {1:dd/MM/yyyy}.",
   "en": "Would pause updates for {0} week(s), until {1:dd/MM/yyyy}."
  },
@@ -7171,8 +8051,18 @@
  },
  {
   "c": "s",
+  "es": "Reanudar Windows Update",
+  "en": "Resume Windows Update"
+ },
+ {
+  "c": "s",
   "es": "Se quitaría la pausa de Windows Update.",
   "en": "Would remove the Windows Update pause."
+ },
+ {
+  "c": "s",
+  "es": "Pausa quitada: Windows Update vuelve a funcionar normalmente.",
+  "en": "Pause removed: Windows Update works normally again."
  },
  {
   "c": "s",
@@ -7216,6 +8106,46 @@
  },
  {
   "c": "s",
+  "es": "{0}: ya estaba así.",
+  "en": "{0}: it was already like that."
+ },
+ {
+  "c": "s",
+  "es": "Se quitaría: {0}",
+  "en": "Would remove: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Se asignaría la GPU de alto rendimiento a: {0}",
+  "en": "Would assign the high-performance GPU to: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Se desactivarían las optimizaciones de pantalla completa para: {0}",
+  "en": "Would disable fullscreen optimizations for: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Quitado: {0}",
+  "en": "Removed: {0}"
+ },
+ {
+  "c": "s",
+  "es": "No se pudo quitar: {0}",
+  "en": "Could not remove: {0}"
+ },
+ {
+  "c": "s",
+  "es": "GPU de alto rendimiento asignada a: {0}",
+  "en": "High-performance GPU assigned to: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Optimizaciones de pantalla completa desactivadas para: {0}",
+  "en": "Fullscreen optimizations disabled for: {0}"
+ },
+ {
+  "c": "s",
   "es": "Elegí el ejecutable (.exe) del juego",
   "en": "Choose the game's executable (.exe)"
  },
@@ -7251,6 +8181,11 @@
  },
  {
   "c": "s",
+  "es": "Prioridad fija quitada: {0}",
+  "en": "Fixed priority removed: {0}"
+ },
+ {
+  "c": "s",
   "es": "No se pudo quitar la prioridad fija de {0}: {1}",
   "en": "Could not remove the fixed priority of {0}: {1}"
  },
@@ -7266,36 +8201,6 @@
  },
  {
   "c": "s",
-  "es": "Se asignaría la GPU de alto rendimiento a: {0}",
-  "en": "Would assign the high-performance GPU to: {0}"
- },
- {
-  "c": "s",
-  "es": "GPU de alto rendimiento asignada a: {0}",
-  "en": "High-performance GPU assigned to: {0}"
- },
- {
-  "c": "s",
-  "es": "No se pudo asignar la GPU: {0}",
-  "en": "Could not assign the GPU: {0}"
- },
- {
-  "c": "s",
-  "es": "Se desactivarían las optimizaciones de pantalla completa para: {0}",
-  "en": "Would disable fullscreen optimizations for: {0}"
- },
- {
-  "c": "s",
-  "es": "Optimizaciones de pantalla completa desactivadas para: {0}",
-  "en": "Fullscreen optimizations disabled for: {0}"
- },
- {
-  "c": "s",
-  "es": "No se pudo cambiar la compatibilidad: {0}",
-  "en": "Could not change compatibility: {0}"
- },
- {
-  "c": "s",
   "es": "Se quitarían los ajustes de este juego: {0}",
   "en": "Would remove this game's settings: {0}"
  },
@@ -7306,13 +8211,13 @@
  },
  {
   "c": "s",
-  "es": "No se pudo quitar: {0}",
-  "en": "Could not remove: {0}"
+  "es": "Pantalla completa sin optimizaciones: {0}",
+  "en": "Fullscreen without optimizations: {0}"
  },
  {
   "c": "s",
-  "es": "Pantalla completa sin optimizaciones: {0}",
-  "en": "Fullscreen without optimizations: {0}"
+  "es": "Prioridad Alta fija: {0}",
+  "en": "Fixed High priority: {0}"
  },
  {
   "c": "s",
@@ -7366,6 +8271,11 @@
  },
  {
   "c": "s",
+  "es": "Memoria RAM: {0} GB {1}.",
+  "en": "RAM: {0} GB {1}."
+ },
+ {
+  "c": "s",
   "es": " Para jugar hoy conviene tener 16 GB o más (32 GB si grabás o transmitís).",
   "en": " For gaming today it is best to have 16 GB or more (32 GB if you record or stream)."
  },
@@ -7388,6 +8298,11 @@
   "c": "s",
   "es": "Un solo módulo de RAM (single channel): con dos módulos iguales rinde más, sobre todo con gráficos integrados.",
   "en": "A single RAM module (single channel): two identical modules perform better, especially with integrated graphics."
+ },
+ {
+  "c": "s",
+  "es": "Pantalla a {0} Hz.",
+  "en": "Display at {0} Hz."
  },
  {
   "c": "s",
@@ -7531,6 +8446,11 @@
  },
  {
   "c": "s",
+  "es": "PASO 1 · PREPARAR WINDOWS",
+  "en": "STEP 1 · PREPARE WINDOWS"
+ },
+ {
+  "c": "s",
   "es": "  [ ] Instalá todas las actualizaciones: Configuración > Windows Update > Buscar actualizaciones. Reiniciá y repetí hasta que diga que estás al día.",
   "en": "  [ ] Install all updates: Settings > Windows Update > Check for updates. Restart and repeat until it says you are up to date."
  },
@@ -7656,6 +8576,11 @@
  },
  {
   "c": "s",
+  "es": "  [ ] Memoria RAM: ",
+  "en": "  [ ] RAM: "
+ },
+ {
+  "c": "s",
   "es": "      (Tu RAM ya trabaja a la velocidad que soporta: puede que ya lo tengas activo. Verificalo en la pestaña Inicio.)",
   "en": "      (Your RAM already runs at the speed it supports: you may already have it on. Check it in the Home tab.)"
  },
@@ -7721,6 +8646,11 @@
  },
  {
   "c": "s",
+  "es": "Ventiladores: Smart Fan (tecla F6)",
+  "en": "Fans: Smart Fan (F6 key)"
+ },
+ {
+  "c": "s",
   "es": "Límites de potencia y C-States: Tweaker > Advanced CPU Settings",
   "en": "Power limits and C-States: Tweaker > Advanced CPU Settings"
  },
@@ -7738,6 +8668,11 @@
   "c": "s",
   "es": "CSM y Secure Boot: Boot > CSM / Secure Boot",
   "en": "CSM and Secure Boot: Boot > CSM / Secure Boot"
+ },
+ {
+  "c": "s",
+  "es": "Ventiladores: Q-Fan Control (tecla F6)",
+  "en": "Fans: Q-Fan Control (F6 key)"
  },
  {
   "c": "s",
@@ -7761,6 +8696,11 @@
  },
  {
   "c": "s",
+  "es": "Ventiladores: Hardware Monitor",
+  "en": "Fans: Hardware Monitor"
+ },
+ {
+  "c": "s",
   "es": "Límites de potencia y C-States: OC > Advanced CPU Configuration",
   "en": "Power limits and C-States: OC > Advanced CPU Configuration"
  },
@@ -7773,6 +8713,11 @@
   "c": "s",
   "es": "Resizable BAR: Advanced > PCI Configuration > Above 4G Decoding y C.A.M. (Clever Access Memory)",
   "en": "Resizable BAR: Advanced > PCI Configuration > Above 4G Decoding and C.A.M. (Clever Access Memory)"
+ },
+ {
+  "c": "s",
+  "es": "Ventiladores: H/W Monitor > Fan-Tastic Tuning",
+  "en": "Fans: H/W Monitor > Fan-Tastic Tuning"
  },
  {
   "c": "s",
@@ -7908,6 +8853,11 @@
   "c": "s",
   "es": "    Es un plan nuevo: tu plan anterior no se modifica, y al deshacer se borra el creado y se vuelve al anterior. La mejora frente a \"Equilibrado\" suele ser chica y se nota en la estabilidad de los FPS mínimos.",
   "en": "    It is a new plan: your previous plan is not modified, and undoing it deletes the created one and goes back to the previous one. The gain over \"Balanced\" is usually small and shows in steadier minimum FPS."
+ },
+ {
+  "c": "s",
+  "es": "  Almacenamiento:",
+  "en": "  Storage:"
  },
  {
   "c": "s",
@@ -8131,6 +9081,11 @@
  },
  {
   "c": "s",
+  "es": "PASO 6 · MONITOR",
+  "en": "STEP 6 · MONITOR"
+ },
+ {
+  "c": "s",
   "es": "  [ ] Configuración > Sistema > Pantalla > Pantalla avanzada > \"Elegir una frecuencia de actualización\": poné la máxima de tu monitor. Es el error más común: Windows suele dejar 60 Hz.",
   "en": "  [ ] Settings > System > Display > Advanced display > \"Choose a refresh rate\": set your monitor's maximum. It is the most common mistake: Windows often leaves 60 Hz."
  },
@@ -8158,6 +9113,11 @@
   "c": "s",
   "es": "  Tu placa principal: {0}{1}.",
   "en": "  Your main graphics card: {0}{1}."
+ },
+ {
+  "c": "s",
+  "es": " con ",
+  "en": " with "
  },
  {
   "c": "s",
@@ -8456,8 +9416,18 @@
  },
  {
   "c": "s",
+  "es": "PresentMon listo: ",
+  "en": "PresentMon ready: "
+ },
+ {
+  "c": "s",
   "es": "PresentMon no está instalado: tocá \"Instalar PresentMon\" o elegí el archivo PresentMon.exe.",
   "en": "PresentMon is not installed: click \"Install PresentMon\" or choose the PresentMon.exe file."
+ },
+ {
+  "c": "s",
+  "es": "Instalar PresentMon",
+  "en": "Install PresentMon"
  },
  {
   "c": "s",
@@ -8468,6 +9438,11 @@
   "c": "s",
   "es": "Instalando PresentMon (herramienta gratuita y de código abierto de Intel). Funciona también en modo simulación porque no cambia la configuración de Windows.",
   "en": "Installing PresentMon (Intel's free, open-source tool). It also works in simulation mode because it does not change Windows settings."
+ },
+ {
+  "c": "s",
+  "es": "PresentMon instalado.",
+  "en": "PresentMon installed."
  },
  {
   "c": "s",
@@ -8501,6 +9476,11 @@
  },
  {
   "c": "s",
+  "es": "FPS prom.",
+  "en": "Avg. FPS"
+ },
+ {
+  "c": "s",
   "es": "Tirones",
   "en": "Stutters"
  },
@@ -8508,6 +9488,11 @@
   "c": "s",
   "es": "Última medición (\"{0}\") contra la anterior del mismo juego (\"{1}\", {2}):",
   "en": "Latest measurement (\"{0}\") against the previous one for the same game (\"{1}\", {2}):"
+ },
+ {
+  "c": "s",
+  "es": "  FPS promedio: {0:+0.0;-0.0;0.0} %      1 % low: {1:+0.0;-0.0;0.0} %",
+  "en": "  Average FPS: {0:+0.0;-0.0;0.0} %      1 % low: {1:+0.0;-0.0;0.0} %"
  },
  {
   "c": "s",
@@ -8553,6 +9538,11 @@
   "c": "s",
   "es": "Sin etiqueta",
   "en": "No label"
+ },
+ {
+  "c": "s",
+  "es": "Medir FPS: ",
+  "en": "Measure FPS: "
  },
  {
   "c": "s",
@@ -8891,6 +9881,11 @@
  },
  {
   "c": "s",
+  "es": "Servicio: ",
+  "en": "Service: "
+ },
+ {
+  "c": "s",
   "es": "No hay un valor original guardado para \"{0}\": esta herramienta no lo cambió.",
   "en": "There is no saved original value for \"{0}\": this tool did not change it."
  },
@@ -8901,8 +9896,8 @@
  },
  {
   "c": "s",
-  "es": "desconocido",
-  "en": "unknown"
+  "es": "no existe",
+  "en": "does not exist"
  },
  {
   "c": "s",
@@ -8953,6 +9948,11 @@
   "c": "s",
   "es": "la placa de red todavía tiene activo: {0}",
   "en": "the network card still has active: {0}"
+ },
+ {
+  "c": "s",
+  "es": "falta: {0}",
+  "en": "missing: {0}"
  },
  {
   "c": "s",
@@ -9127,7 +10127,7 @@
  {
   "c": "h",
   "es": "Usa DirectX 11 y el motor de rFactor 2: carga mucho el procesador, sobre todo con muchos autos en pista. Si los FPS caen en la largada, bajá la cantidad de autos visibles y la calidad de los espejos.\r\nDesenfoque de movimiento: desactivado. Para correr online poné la zona horaria de Windows en automático (si no, a veces no deja entrar a los servidores).\r\nSi aparece \"Failed to allocate a section of memory\", el archivo de paginación de Windows quedó chico: dejalo administrado por el sistema.\r\nVolante y pedales: desactivá la suspensión selectiva de USB (ajuste \"Desactivar la suspensión selectiva de USB\") para que no se desconecten en carrera, y configurá la fuerza del volante desde su programa (Moza Pit House, Fanatec, Simucube, Logitech G HUB).\r\nUsa Easy Anti-Cheat: abrilo desde Steam para poder correr online.",
-  "en": "Uses DirectX 11 and the rFactor 2 engine: it is heavy on the processor, especially with many cars on track. If FPS drop at the start, lower the number of visible cars and the mirror quality.\r\nMotion blur: off. To race online, set the Windows time zone to automatic (otherwise it sometimes will not let you join servers).\r\nIf you see \"Failed to allocate a section of memory\", the Windows page file is too small: leave it system managed.\r\nWheel and pedals: turn off USB selective suspend (the \"Desactivar la suspensión selectiva de USB\" tweak) so they do not disconnect mid-race, and set the force feedback in the wheel software (Moza Pit House, Fanatec, Simucube, Logitech G HUB).\r\nUses Easy Anti-Cheat: launch it from Steam to race online."
+  "en": "Uses DirectX 11 and the rFactor 2 engine: it is heavy on the processor, especially with many cars on track. If FPS drop at the start, lower the number of visible cars and the mirror quality.\r\nMotion blur: off. To race online, set the Windows time zone to automatic (otherwise it sometimes will not let you join servers).\r\nIf you see \"Failed to allocate a section of memory\", the Windows page file is too small: leave it system managed.\r\nWheel and pedals: turn off USB selective suspend (the \"Disable USB selective suspend\" tweak) so they do not disconnect mid-race, and set the force feedback in the wheel software (Moza Pit House, Fanatec, Simucube, Logitech G HUB).\r\nUses Easy Anti-Cheat: launch it from Steam to race online."
  },
  {
   "c": "h",
@@ -9166,8 +10166,88 @@
  },
  {
   "c": "s",
+  "es": "instalado",
+  "en": "installed"
+ },
+ {
+  "c": "s",
+  "es": "No se pudo cambiar la opción de {0}: {1}",
+  "en": "Could not change the option for {0}: {1}"
+ },
+ {
+  "c": "s",
+  "es": "Gráficos de Windows",
+  "en": "Windows graphics"
+ },
+ {
+  "c": "s",
+  "es": "Los juegos de Xbox y Game Pass no usan un .exe común, así que Windows guarda aparte qué placa de video usan. Este botón abre Configuración > Pantalla > Gráficos, donde se elige.",
+  "en": "Xbox and Game Pass games do not use a regular .exe, so Windows stores which graphics card they use in a different place. This button opens Settings > Display > Graphics, where you choose it."
+ },
+ {
+  "c": "s",
+  "es": "GPU alta",
+  "en": "High-perf GPU"
+ },
+ {
+  "c": "s",
+  "es": "GPU de alto rendimiento",
+  "en": "High-performance GPU"
+ },
+ {
+  "c": "s",
+  "es": "Le dice a Windows que este juego use siempre la placa de video más potente. Es clave en notebooks y en PC con gráficos integrados; con una sola placa no cambia nada. Tocalo de nuevo para volver a como estaba.",
+  "en": "Tells Windows to always use the most powerful graphics card for this game. It is key on laptops and on PCs with integrated graphics; with a single card nothing changes. Click it again to go back to how it was."
+ },
+ {
+  "c": "s",
+  "es": "Sin FSO",
+  "en": "No FSO"
+ },
+ {
+  "c": "s",
+  "es": "Optimizaciones de pantalla completa desactivadas",
+  "en": "Fullscreen optimizations disabled"
+ },
+ {
+  "c": "s",
+  "es": "Desactiva las optimizaciones de pantalla completa de Windows (FSO) solo para este juego. Usalo si tiene tirones, parpadeos o problemas de pantalla completa: en la mayoría de los juegos modernos conviene dejarlas. Tocalo de nuevo para volver a como estaba.",
+  "en": "Disables Windows fullscreen optimizations (FSO) for this game only. Use it if the game stutters, flickers or has fullscreen problems: most modern games are better off with them on. Click it again to go back to how it was."
+ },
+ {
+  "c": "s",
+  "es": "{0}: no se encontró su ejecutable; asignalo a mano con \"Elegir juego (.exe)\".",
+  "en": "{0}: its executable was not found; assign it manually with \"Choose game (.exe)\"."
+ },
+ {
+  "c": "s",
+  "es": "No se encontró el ejecutable de {0}. Podés elegirlo a mano más abajo, en \"Optimizar un juego en particular\".",
+  "en": "The executable for {0} was not found. You can choose it by hand further down, in \"Optimize a specific game\"."
+ },
+ {
+  "c": "s",
   "es": "Juego instalado que no está en la lista de consejos: marcado, cuenta para el modo juego automático, la limpieza de memoria mientras jugás y la GPU de alto rendimiento.",
   "en": "Installed game that is not in the tips list: when selected, it counts for automatic game mode, memory cleanup while you play and high-performance GPU."
+ },
+ {
+  "c": "s",
+  "es": "Instalados en esta PC: {0}",
+  "en": "Installed on this PC: {0}"
+ },
+ {
+  "c": "s",
+  "es": "No se encontró ningún juego instalado. Si instalaste uno hace poco, tocá \"Detectar mis juegos\"; si lo jugás igual, marcalo en la lista de abajo.",
+  "en": "No installed games were found. If you installed one recently, click \"Detect my games\"; if you play it anyway, check it in the list below."
+ },
+ {
+  "c": "s",
+  "es": "En cada juego instalado podés tocar \"GPU alta\" (Windows usa siempre la placa de video más potente) o \"Sin FSO\" (apaga las optimizaciones de pantalla completa, solo si el juego da problemas). Vale solo para ese juego: se guarda lo que había y se deshace tocando de nuevo o desde Historial.",
+  "en": "On each installed game you can click \"High-perf GPU\" (Windows always uses the most powerful graphics card) or \"No FSO\" (turns off fullscreen optimizations, only if the game has problems). It applies to that game only: what was there is saved, and you undo it by clicking again or from History."
+ },
+ {
+  "c": "s",
+  "es": "Más juegos con consejos (no se encontraron en esta PC): {0}",
+  "en": "More games with tips (not found on this PC): {0}"
  },
  {
   "c": "s",
@@ -9213,16 +10293,6 @@
   "c": "s",
   "es": "GPU de alto rendimiento para tus juegos",
   "en": "High-performance GPU for your games"
- },
- {
-  "c": "s",
-  "es": "{0}: no se encontró su ejecutable; asignalo a mano con \"Elegir juego (.exe)\".",
-  "en": "{0}: its executable was not found; assign it manually with \"Choose game (.exe)\"."
- },
- {
-  "c": "s",
-  "es": "No se pudo asignar la GPU a {0}: {1}",
-  "en": "Could not assign the GPU to {0}: {1}"
  },
  {
   "c": "s",
@@ -9286,8 +10356,48 @@
  },
  {
   "c": "s",
+  "es": "Escritorio",
+  "en": "Desktop"
+ },
+ {
+  "c": "s",
+  "es": "Documentos",
+  "en": "Documents"
+ },
+ {
+  "c": "s",
+  "es": "Descargas",
+  "en": "Downloads"
+ },
+ {
+  "c": "s",
+  "es": "Imagenes",
+  "en": "Pictures"
+ },
+ {
+  "c": "s",
+  "es": "Musica",
+  "en": "Music"
+ },
+ {
+  "c": "s",
+  "es": "Partidas guardadas",
+  "en": "Saved games"
+ },
+ {
+  "c": "s",
   "es": "{0}: la carpeta no existe, se omite.",
   "en": "{0}: the folder does not exist, skipped."
+ },
+ {
+  "c": "s",
+  "es": "Copiando {0} ({1})...",
+  "en": "Copying {0} ({1})..."
+ },
+ {
+  "c": "s",
+  "es": "{0}: copiado.",
+  "en": "{0}: copied."
  },
  {
   "c": "s",
@@ -9336,8 +10446,18 @@
  },
  {
   "c": "s",
+  "es": "Reinstalar programas",
+  "en": "Reinstall programs"
+ },
+ {
+  "c": "s",
   "es": "Instalando los programas de la lista (puede tardar bastante)...",
   "en": "Installing the programs on the list (this can take quite a while)..."
+ },
+ {
+  "c": "s",
+  "es": "Programas reinstalados.",
+  "en": "Programs reinstalled."
  },
  {
   "c": "s",
@@ -9373,6 +10493,11 @@
   "c": "s",
   "es": "Chauri Tune - Copia para después de formatear",
   "en": "Chauri Tune - Copy for after formatting"
+ },
+ {
+  "c": "s",
+  "es": "Equipo: {0}  ·  Fecha: {1:yyyy-MM-dd HH:mm}",
+  "en": "PC: {0}  ·  Date: {1:yyyy-MM-dd HH:mm}"
  },
  {
   "c": "s",
@@ -9431,8 +10556,343 @@
  },
  {
   "c": "s",
+  "es": "Programas actualizados.",
+  "en": "Programs updated."
+ },
+ {
+  "c": "s",
   "es": "Actualización terminada. Si Windows Update lo pidió, reiniciá la PC.",
   "en": "Update finished. If Windows Update asked for it, restart the PC."
+ },
+ {
+  "c": "s",
+  "es": "tu usuario",
+  "en": "your user"
+ },
+ {
+  "c": "s",
+  "es": "todo el equipo",
+  "en": "the whole PC"
+ },
+ {
+  "c": "s",
+  "es": "RED Y ENTORNO DE WINDOWS",
+  "en": "WINDOWS NETWORK AND ENVIRONMENT"
+ },
+ {
+  "c": "s",
+  "es": "  [ok] Sin proxy activo en Windows.",
+  "en": "  [ok] No active proxy in Windows."
+ },
+ {
+  "c": "s",
+  "es": "  Proxy activo en Windows, en otro equipo: es normal en redes de empresas y con algunas VPN.",
+  "en": "  Proxy active in Windows, on another machine: this is normal on company networks and with some VPNs."
+ },
+ {
+  "c": "s",
+  "es": "  Proxy activo en esta misma PC, lo atiende: {0}",
+  "en": "  Proxy active on this same PC, handled by: {0}"
+ },
+ {
+  "c": "s",
+  "es": "un programa sin identificar",
+  "en": "an unidentified program"
+ },
+ {
+  "c": "s",
+  "es": "    [ ! ] Todo lo que navegás pasa por ese programa. Si no lo instalaste vos (un filtro, una VPN, una herramienta de desarrollo), revisalo en la tarjeta \"Red y entorno de Windows\".",
+  "en": "    [ ! ] Everything you browse goes through that program. If you did not install it yourself (a filter, a VPN, a development tool), check it in the \"Windows network and environment\" card."
+ },
+ {
+  "c": "s",
+  "es": "  Proxy activo en esta misma PC, pero ningún programa lo atiende.",
+  "en": "  Proxy active on this same PC, but no program is handling it."
+ },
+ {
+  "c": "s",
+  "es": "    [ ! ] Por eso pueden no abrir páginas, juegos o la Tienda. Se desactiva en la tarjeta \"Red y entorno de Windows\".",
+  "en": "    [ ! ] This can stop web pages, games or the Store from opening. You can turn it off in the \"Windows network and environment\" card."
+ },
+ {
+  "c": "s",
+  "es": "  Hay un script de configuración automática del proxy: es normal en redes de empresas.",
+  "en": "  There is an automatic proxy configuration script: this is normal on company networks."
+ },
+ {
+  "c": "s",
+  "es": "    [ ! ] Windows está usando un archivo hosts de otra carpeta. No es normal: puede ser un resto de malware. Pasá un análisis completo con Seguridad de Windows.",
+  "en": "    [ ! ] Windows is using a hosts file from another folder. This is not normal: it may be a malware leftover. Run a full scan with Windows Security."
+ },
+ {
+  "c": "s",
+  "es": "  [ok] Archivo hosts sin entradas fuera de lo común.",
+  "en": "  [ok] Hosts file with no unusual entries."
+ },
+ {
+  "c": "s",
+  "es": "  Archivo hosts: {0} entradas agregadas por programas o a mano.",
+  "en": "  Hosts file: {0} entries added by programs or by hand."
+ },
+ {
+  "c": "s",
+  "es": "    [ ! ] {0} afectan a Microsoft o a antivirus: Windows Update o la protección pueden fallar. Revisalas en la tarjeta \"Red y entorno de Windows\".",
+  "en": "    [ ! ] {0} affect Microsoft or antivirus sites: Windows Update or your protection may fail. Review them in the \"Windows network and environment\" card."
+ },
+ {
+  "c": "s",
+  "es": "    [ ! ] {0} mandan sitios a otra dirección de internet. Si no las pusiste vos, revisalas en la tarjeta \"Red y entorno de Windows\".",
+  "en": "    [ ! ] {0} send sites to another internet address. If you did not add them, review them in the \"Windows network and environment\" card."
+ },
+ {
+  "c": "s",
+  "es": "  [ok] Todas las carpetas de PATH existen.",
+  "en": "  [ok] All the PATH folders exist."
+ },
+ {
+  "c": "s",
+  "es": "  Carpetas de PATH que ya no existen: {0}. No molestan, pero se pueden sacar en la tarjeta \"Red y entorno de Windows\".",
+  "en": "  PATH folders that no longer exist: {0}. They do no harm, but you can remove them in the \"Windows network and environment\" card."
+ },
+ {
+  "c": "s",
+  "es": "Desactivar el proxy de Windows",
+  "en": "Turn off the Windows proxy"
+ },
+ {
+  "c": "s",
+  "es": "Sacar de PATH las carpetas que no existen",
+  "en": "Remove missing folders from PATH"
+ },
+ {
+  "c": "s",
+  "es": "Se sacaría de PATH: {0}",
+  "en": "Would remove from PATH: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Se saca de PATH: {0}",
+  "en": "Removing from PATH: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Desactivar líneas del archivo hosts",
+  "en": "Disable lines in the hosts file"
+ },
+ {
+  "c": "s",
+  "es": "Se desactivarían {0} líneas del archivo hosts.",
+  "en": "Would disable {0} lines in the hosts file."
+ },
+ {
+  "c": "s",
+  "es": "Esas líneas ya no están en el archivo hosts.",
+  "en": "Those lines are no longer in the hosts file."
+ },
+ {
+  "c": "s",
+  "es": "1 línea desactivada en el archivo hosts. Se puede deshacer desde Historial.",
+  "en": "1 line disabled in the hosts file. It can be undone from History."
+ },
+ {
+  "c": "s",
+  "es": "{0} líneas desactivadas en el archivo hosts. Se puede deshacer desde Historial.",
+  "en": "{0} lines disabled in the hosts file. They can be undone from History."
+ },
+ {
+  "c": "s",
+  "es": "No se pudo cambiar el archivo hosts: {0}",
+  "en": "Could not change the hosts file: {0}"
+ },
+ {
+  "c": "s",
+  "es": "y {0} más",
+  "en": "and {0} more"
+ },
+ {
+  "c": "s",
+  "es": "Sin proxy activo",
+  "en": "No active proxy"
+ },
+ {
+  "c": "s",
+  "es": "Hay un script de configuración automática, algo normal en redes de empresas.",
+  "en": "There is an automatic configuration script, which is normal on company networks."
+ },
+ {
+  "c": "s",
+  "es": "Los programas salen directo a internet.",
+  "en": "Programs go straight to the internet."
+ },
+ {
+  "c": "s",
+  "es": "Proxy activo: {0}",
+  "en": "Active proxy: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Está en otro equipo: es lo normal en redes de empresas y con algunas VPN. Si no sabés de dónde salió, desactivalo.",
+  "en": "It is on another machine: this is normal on company networks and with some VPNs. If you do not know where it came from, turn it off."
+ },
+ {
+  "c": "s",
+  "es": "Desactivar el proxy",
+  "en": "Turn off the proxy"
+ },
+ {
+  "c": "s",
+  "es": "Lo atiende este programa de tu PC: {0}. Todo lo que navegás pasa por ahí. Es normal con algunos filtros, VPN y herramientas de desarrollo; si no lo instalaste vos, desactivalo y pasá un análisis con Seguridad de Windows.",
+  "en": "It is handled by this program on your PC: {0}. Everything you browse goes through it. This is normal with some filters, VPNs and development tools; if you did not install it yourself, turn it off and run a scan with Windows Security."
+ },
+ {
+  "c": "s",
+  "es": "sin identificar",
+  "en": "unidentified"
+ },
+ {
+  "c": "s",
+  "es": "Apunta a esta misma PC, pero ningún programa lo atiende: suele quedar así cuando se cierra mal o se desinstala un filtro o una VPN, y hace que no abran páginas, la Tienda o algunos juegos.",
+  "en": "It points to this same PC, but no program is handling it: this usually happens when a filter or a VPN closes badly or is uninstalled, and it stops web pages, the Store or some games from opening."
+ },
+ {
+  "c": "s",
+  "es": "Proxy activo en esta PC: {0}",
+  "en": "Proxy active on this PC: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Windows usa un archivo hosts de otra carpeta",
+  "en": "Windows is using a hosts file from another folder"
+ },
+ {
+  "c": "s",
+  "es": "Está en {0}. No es normal: puede ser un resto de malware. Pasá un análisis completo con Seguridad de Windows.",
+  "en": "It is in {0}. This is not normal: it may be a malware leftover. Run a full scan with Windows Security."
+ },
+ {
+  "c": "s",
+  "es": "Archivo hosts sin entradas fuera de lo común",
+  "en": "Hosts file with no unusual entries"
+ },
+ {
+  "c": "s",
+  "es": "Ningún sitio está bloqueado ni desviado desde ese archivo.",
+  "en": "No site is blocked or redirected from that file."
+ },
+ {
+  "c": "s",
+  "es": "Archivo hosts con {0} entradas",
+  "en": "Hosts file with {0} entries"
+ },
+ {
+  "c": "s",
+  "es": "Es una lista de bloqueo grande (de publicidad, por ejemplo), puesta a propósito por un programa o a mano. Conviene manejarla con el programa que la creó.",
+  "en": "It is a large block list (for ads, for example), added on purpose by a program or by hand. It is best managed with the program that created it."
+ },
+ {
+  "c": "s",
+  "es": "Abrir el archivo",
+  "en": "Open the file"
+ },
+ {
+  "c": "s",
+  "es": "Bloquea {0}",
+  "en": "Blocks {0}"
+ },
+ {
+  "c": "s",
+  "es": "Manda {0} a {1}",
+  "en": "Sends {0} to {1}"
+ },
+ {
+  "c": "s",
+  "es": "Algunas afectan a Microsoft o a antivirus: Windows Update o la protección pueden fallar. Marcá las que no reconozcas; las líneas quedan en el archivo, desactivadas.",
+  "en": "Some of them affect Microsoft or antivirus sites: Windows Update or your protection may fail. Check the ones you do not recognize; the lines stay in the file, disabled."
+ },
+ {
+  "c": "s",
+  "es": "Las agregan programas o personas para bloquear o desviar sitios. Si las pusiste vos o un bloqueador, dejalas. Marcá las que no reconozcas; las líneas quedan en el archivo, desactivadas.",
+  "en": "Programs or people add them to block or redirect sites. If you or a blocker added them, leave them. Check the ones you do not recognize; the lines stay in the file, disabled."
+ },
+ {
+  "c": "s",
+  "es": "Archivo hosts con 1 entrada agregada",
+  "en": "Hosts file with 1 added entry"
+ },
+ {
+  "c": "s",
+  "es": "Archivo hosts con {0} entradas agregadas",
+  "en": "Hosts file with {0} added entries"
+ },
+ {
+  "c": "s",
+  "es": "Desactivar las marcadas",
+  "en": "Disable the checked ones"
+ },
+ {
+  "c": "s",
+  "es": "Todas las carpetas de PATH existen",
+  "en": "All the PATH folders exist"
+ },
+ {
+  "c": "s",
+  "es": "Es la lista de carpetas donde Windows busca los programas que se llaman por su nombre.",
+  "en": "It is the list of folders where Windows looks for programs that are called by their name."
+ },
+ {
+  "c": "s",
+  "es": "1 carpeta de PATH ya no existe",
+  "en": "1 PATH folder no longer exists"
+ },
+ {
+  "c": "s",
+  "es": "{0} carpetas de PATH ya no existen",
+  "en": "{0} PATH folders no longer exist"
+ },
+ {
+  "c": "s",
+  "es": "Quedan ahí cuando se desinstalan programas. No molestan mucho, pero ensucian la lista y a veces confunden a otros instaladores.",
+  "en": "They stay there when programs are uninstalled. They do little harm, but they clutter the list and sometimes confuse other installers."
+ },
+ {
+  "c": "s",
+  "es": "Sacar las que no existen",
+  "en": "Remove the missing ones"
+ },
+ {
+  "c": "s",
+  "es": "Revisado a las {0:HH:mm}. Solo se leyó: no se cambió nada.",
+  "en": "Checked at {0:HH:mm}. It only read: nothing was changed."
+ },
+ {
+  "c": "d",
+  "es": "Se va a desactivar el proxy de Windows ({0}). Los programas van a salir directo a internet.`n`nSi lo usás a propósito (para el trabajo, un filtro o una VPN), dejalo como está.`n`nSe puede deshacer desde Historial. ¿Continuar?",
+  "en": "The Windows proxy ({0}) will be turned off. Programs will go straight to the internet.`n`nIf you use it on purpose (for work, a filter or a VPN), leave it as it is.`n`nIt can be undone from History. Continue?"
+ },
+ {
+  "c": "s",
+  "es": "Marcá primero las líneas que querés desactivar.",
+  "en": "First check the lines you want to disable."
+ },
+ {
+  "c": "d",
+  "es": "Se va a desactivar 1 línea del archivo hosts. Queda en el archivo, sin efecto.`n`nSe puede deshacer desde Historial. ¿Continuar?",
+  "en": "1 line of the hosts file will be disabled. It stays in the file, with no effect.`n`nIt can be undone from History. Continue?"
+ },
+ {
+  "c": "d",
+  "es": "Se van a desactivar {0} líneas del archivo hosts. Quedan en el archivo, sin efecto.`n`nSe puede deshacer desde Historial. ¿Continuar?",
+  "en": "{0} lines of the hosts file will be disabled. They stay in the file, with no effect.`n`nThey can be undone from History. Continue?"
+ },
+ {
+  "c": "d",
+  "es": "Se van a sacar de PATH estas carpetas, que ya no existen:`n`n{0}`n`nSe puede deshacer desde Historial. ¿Continuar?",
+  "en": "These folders, which no longer exist, will be removed from PATH:`n`n{0}`n`nIt can be undone from History. Continue?"
+ },
+ {
+  "c": "s",
+  "es": "Limpiar PATH",
+  "en": "Clean up PATH"
  },
  {
   "c": "s",
@@ -9446,8 +10906,28 @@
  },
  {
   "c": "s",
+  "es": "DISCOS",
+  "en": "DRIVES"
+ },
+ {
+  "c": "s",
+  "es": "estado: ",
+  "en": "status: "
+ },
+ {
+  "c": "s",
+  "es": "desgaste: {0} %",
+  "en": "wear: {0} %"
+ },
+ {
+  "c": "s",
   "es": "horas de uso: {0}",
   "en": "power-on hours: {0}"
+ },
+ {
+  "c": "s",
+  "es": "temperatura: {0} °C",
+  "en": "temperature: {0} °C"
  },
  {
   "c": "s",
@@ -9506,6 +10986,11 @@
  },
  {
   "c": "s",
+  "es": "no tiene driver instalado",
+  "en": "has no driver installed"
+ },
+ {
+  "c": "s",
   "es": "no puede iniciarse (driver incorrecto o dañado)",
   "en": "cannot start (wrong or damaged driver)"
  },
@@ -9553,6 +11038,11 @@
   "c": "s",
   "es": "  [ok] Driver de video al día: {0}, del {1:dd/MM/yyyy}.",
   "en": "  [ok] Graphics driver up to date: {0}, from {1:dd/MM/yyyy}."
+ },
+ {
+  "c": "s",
+  "es": "MEMORIA RAM",
+  "en": "RAM"
  },
  {
   "c": "s",
@@ -9616,6 +11106,11 @@
  },
  {
   "c": "s",
+  "es": "[juego] ",
+  "en": "[game] "
+ },
+ {
+  "c": "s",
   "es": "volvé la RAM a {0} MT/s con el perfil XMP / EXPO de la BIOS (o a valores por defecto) y jugá lo mismo que cuando se cerraba",
   "en": "set the RAM back to {0} MT/s with the BIOS XMP / EXPO profile (or to defaults) and play the same as when it was closing"
  },
@@ -9661,8 +11156,18 @@
  },
  {
   "c": "s",
+  "es": "  Apagados inesperados (Kernel-Power 41): {0}",
+  "en": "  Unexpected shutdowns (Kernel-Power 41): {0}"
+ },
+ {
+  "c": "s",
   "es": "    [ ! ] Pueden ser cortes de luz, la fuente de poder justa, temperaturas altas o inestabilidad.",
   "en": "    [ ! ] They can be power outages, a weak power supply, high temperatures or instability."
+ },
+ {
+  "c": "s",
+  "es": "  Pantallazos azules: {0}",
+  "en": "  Blue screens: {0}"
  },
  {
   "c": "s",
@@ -9811,6 +11316,11 @@
  },
  {
   "c": "s",
+  "es": "dispositivo PCI {0:X4}:{1:X4}",
+  "en": "PCI device {0:X4}:{1:X4}"
+ },
+ {
+  "c": "s",
   "es": "{0} (en {1})",
   "en": "{0} (on {1})"
  },
@@ -9826,8 +11336,28 @@
  },
  {
   "c": "s",
+  "es": "procesador (corregido)",
+  "en": "processor (corrected)"
+ },
+ {
+  "c": "s",
+  "es": "memoria RAM (corregido)",
+  "en": "RAM (corrected)"
+ },
+ {
+  "c": "s",
   "es": "conexión PCI Express (grave)",
   "en": "PCI Express connection (severe)"
+ },
+ {
+  "c": "s",
+  "es": "procesador (grave)",
+  "en": "processor (serious)"
+ },
+ {
+  "c": "s",
+  "es": "memoria RAM (grave)",
+  "en": "RAM (serious)"
  },
  {
   "c": "s",
@@ -9886,8 +11416,23 @@
  },
  {
   "c": "s",
+  "es": "{0}: temperatura",
+  "en": "{0}: temperature"
+ },
+ {
+  "c": "s",
+  "es": "{0}: uso",
+  "en": "{0}: usage"
+ },
+ {
+  "c": "s",
   "es": "Zona térmica de la placa madre (aproximada)",
   "en": "Motherboard thermal zone (approximate)"
+ },
+ {
+  "c": "s",
+  "es": "Disco {0}",
+  "en": "Drive {0}"
  },
  {
   "c": "s",
@@ -9913,6 +11458,11 @@
   "c": "s",
   "es": "No se pudieron leer sensores. Instalá Libre Hardware Monitor (pestaña Instalar), abrilo y dejalo abierto: Chauri Tune lee sus datos.",
   "en": "Could not read sensors. Install Libre Hardware Monitor (Install tab), open it and leave it open: Chauri Tune reads its data."
+ },
+ {
+  "c": "s",
+  "es": "Fuente: ",
+  "en": "Source: "
  },
  {
   "c": "s",
@@ -9971,6 +11521,11 @@
  },
  {
   "c": "s",
+  "es": "Modo juego fijo",
+  "en": "Permanent game mode"
+ },
+ {
+  "c": "s",
   "es": "Se crearía la tarea \"{0}\" para vigilar {1} juegos.",
   "en": "Would create the \"{0}\" task to watch {1} games."
  },
@@ -9978,6 +11533,11 @@
   "c": "s",
   "es": "plan de energía",
   "en": "power plan"
+ },
+ {
+  "c": "s",
+  "es": "prioridad Alta",
+  "en": "High priority"
  },
  {
   "c": "s",
@@ -10031,8 +11591,18 @@
  },
  {
   "c": "s",
+  "es": "Juego detectado ({0}).",
+  "en": "Game detected ({0})."
+ },
+ {
+  "c": "s",
   "es": "En tu Ryzen X3D de dos CCD no se cambia el plan de energía (AMD necesita Equilibrado).",
   "en": "On your dual-CCD Ryzen X3D the power plan is not changed (AMD needs Balanced)."
+ },
+ {
+  "c": "s",
+  "es": "Partida: {0}",
+  "en": "Match: {0}"
  },
  {
   "c": "s",
@@ -10076,6 +11646,11 @@
  },
  {
   "c": "s",
+  "es": "Jugaste {0} a {1}",
+  "en": "You played {1} for {0}"
+ },
+ {
+  "c": "s",
   "es": "La PC volvió a su modo normal.{0}",
   "en": "The PC is back to normal mode.{0}"
  },
@@ -10088,6 +11663,16 @@
   "c": "s",
   "es": "Modo juego automático desactivado.",
   "en": "Automatic game mode off."
+ },
+ {
+  "c": "s",
+  "es": "Programa",
+  "en": "Program"
+ },
+ {
+  "c": "s",
+  "es": "Tienda",
+  "en": "Store"
  },
  {
   "c": "s",
@@ -10151,6 +11736,11 @@
  },
  {
   "c": "s",
+  "es": "midiendo...",
+  "en": "measuring..."
+ },
+ {
+  "c": "s",
   "es": "sin dato",
   "en": "no data"
  },
@@ -10178,6 +11768,16 @@
   "c": "d",
   "es": "`nTamaño medido en su carpeta (el instalador no lo informa).",
   "en": "`nSize measured in its folder (the installer does not report it)."
+ },
+ {
+  "c": "s",
+  "es": "todo",
+  "en": "everything"
+ },
+ {
+  "c": "s",
+  "es": "programas",
+  "en": "programs"
  },
  {
   "c": "s",
@@ -10251,8 +11851,18 @@
  },
  {
   "c": "s",
+  "es": "{0} elementos seleccionados.",
+  "en": "{0} items selected."
+ },
+ {
+  "c": "s",
   "es": "{0}  ·  versión {1}  ·  {2}  ·  {3}",
   "en": "{0}  ·  version {1}  ·  {2}  ·  {3}"
+ },
+ {
+  "c": "s",
+  "es": "  ·  carpeta: ",
+  "en": "  ·  folder: "
  },
  {
   "c": "d",
@@ -10273,6 +11883,11 @@
   "c": "s",
   "es": "{0}: Steam abre su ventana para confirmar la desinstalación.",
   "en": "{0}: Steam opens its window to confirm the uninstall."
+ },
+ {
+  "c": "s",
+  "es": "{0}: cancelado.",
+  "en": "{0}: canceled."
  },
  {
   "c": "s",
@@ -10376,16 +11991,6 @@
  },
  {
   "c": "s",
-  "es": "Nombre (Z-A)",
-  "en": "Name (Z-A)"
- },
- {
-  "c": "s",
-  "es": "Nombre (A-Z)",
-  "en": "Name (A-Z)"
- },
- {
-  "c": "s",
   "es": "Tamaño",
   "en": "Size"
  },
@@ -10466,8 +12071,28 @@
  },
  {
   "c": "s",
+  "es": "Arranques ocultos",
+  "en": "Hidden startups"
+ },
+ {
+  "c": "s",
+  "es": "   [hardware, audio o seguridad: mejor no tocarlo]",
+  "en": "   [hardware, audio or security: better not to touch it]"
+ },
+ {
+  "c": "s",
   "es": "Servicio: {0} · arranca con Windows; se pasaría a \"manual\"{1}",
   "en": "Service: {0} · starts with Windows; would be set to \"manual\"{1}"
+ },
+ {
+  "c": "s",
+  "es": "Tarea: {0} · corre al iniciar sesión o arrancar Windows · ejecuta {1}",
+  "en": "Task: {0} · runs at sign-in or when Windows starts · runs {1}"
+ },
+ {
+  "c": "s",
+  "es": "Tarea: {0} · corre a ciertas horas o por eventos · ejecuta {1}",
+  "en": "Task: {0} · runs at certain times or on events · runs {1}"
  },
  {
   "c": "s",
@@ -10491,6 +12116,11 @@
  },
  {
   "c": "s",
+  "es": "Desactivar arranques ocultos",
+  "en": "Disable hidden startups"
+ },
+ {
+  "c": "s",
   "es": "Se restaurarían los servicios y tareas desactivados desde \"Arranques ocultos\".",
   "en": "Would restore the services and tasks disabled from \"Hidden startups\"."
  },
@@ -10503,6 +12133,11 @@
   "c": "d",
   "es": "Se van a desinstalar:`n`n$lista`n`nAlgunos programas abren su propio desinstalador y te van a hacer preguntas. ¿Continuar?",
   "en": "These will be uninstalled:`n`n$lista`n`nSome programs open their own uninstaller and will ask you questions. Continue?"
+ },
+ {
+  "c": "s",
+  "es": "Desinstalar",
+  "en": "Uninstall"
  },
  {
   "c": "s",
@@ -10556,6 +12191,11 @@
  },
  {
   "c": "s",
+  "es": "Analizar espacio: ",
+  "en": "Analyze space: "
+ },
+ {
+  "c": "s",
   "es": "Unidad {0}: {1} libres de {2} ({3} % libre).",
   "en": "Drive {0}: {1} free of {2} ({3} % free)."
  },
@@ -10578,6 +12218,11 @@
   "c": "s",
   "es": "La carpeta está vacía o no se pudo leer ninguna subcarpeta.",
   "en": "The folder is empty or none of its subfolders could be read."
+ },
+ {
+  "c": "s",
+  "es": "Analizar espacio",
+  "en": "Analyze space"
  },
  {
   "c": "s",
@@ -10688,6 +12333,11 @@
   "c": "s",
   "es": "Se borrarían {0}: {1} archivos ({2}).",
   "en": "Would delete {0}: {1} files ({2})."
+ },
+ {
+  "c": "s",
+  "es": "{0}: {1} archivos borrados ({2} liberados)",
+  "en": "{0}: {1} files deleted ({2} freed)"
  },
  {
   "c": "s",
@@ -10806,6 +12456,11 @@
  },
  {
   "c": "s",
+  "es": "Limpieza profunda",
+  "en": "Deep cleanup"
+ },
+ {
+  "c": "s",
   "es": "Informes de cuelgues y errores",
   "en": "Crash and error reports"
  },
@@ -10821,13 +12476,23 @@
  },
  {
   "c": "s",
+  "es": "{0} {1} archivos revisados.",
+  "en": "{0} {1} files checked."
+ },
+ {
+  "c": "s",
   "es": "Archivos más grandes: ",
   "en": "Largest files: "
  },
  {
   "c": "s",
-  "es": "Buscando los archivos más grandes en {0}... puede tardar un par de minutos.",
-  "en": "Looking for the largest files in {0}... this can take a couple of minutes."
+  "es": "Buscando los archivos más grandes en {0}.",
+  "en": "Looking for the largest files in {0}."
+ },
+ {
+  "c": "s",
+  "es": "Búsqueda cancelada: se muestra lo que se encontró hasta ahí.",
+  "en": "Search canceled: showing what was found so far."
  },
  {
   "c": "s",
@@ -10838,6 +12503,241 @@
   "c": "s",
   "es": "Los {0} archivos más grandes de {1}. Tocá uno para verlo en el Explorador; Chauri Tune no borra ninguno (pagefile.sys, hiberfil.sys y swapfile.sys no se muestran porque los maneja Windows).",
   "en": "The {0} largest files in {1}. Click one to see it in File Explorer; Chauri Tune doesn't delete any (pagefile.sys, hiberfil.sys and swapfile.sys aren't shown because Windows manages them)."
+ },
+ {
+  "c": "s",
+  "es": "Archivos olvidados",
+  "en": "Forgotten files"
+ },
+ {
+  "c": "s",
+  "es": "Buscando descargas y temporales de más de 500 MB, volcados de errores, instalaciones anteriores de Windows y cachés.",
+  "en": "Looking for downloads and temporary files larger than 500 MB, error dumps, previous Windows installations and caches."
+ },
+ {
+  "c": "s",
+  "es": "Descargas: 1 archivo de más de 500 MB",
+  "en": "Downloads: 1 file larger than 500 MB"
+ },
+ {
+  "c": "s",
+  "es": "Descargas: {0} archivos de más de 500 MB",
+  "en": "Downloads: {0} files larger than 500 MB"
+ },
+ {
+  "c": "s",
+  "es": "Instaladores, videos o ISO que quizás ya no necesitás. Tocá uno para verlo en el Explorador y decidir ahí si lo borrás.",
+  "en": "Installers, videos or ISO files you may no longer need. Click one to see it in File Explorer and decide there whether to delete it."
+ },
+ {
+  "c": "s",
+  "es": "Descargas: nada de más de 500 MB",
+  "en": "Downloads: nothing larger than 500 MB"
+ },
+ {
+  "c": "s",
+  "es": "Toda la carpeta ocupa {0}.",
+  "en": "The whole folder takes up {0}."
+ },
+ {
+  "c": "s",
+  "es": "Archivos temporales: {0}",
+  "en": "Temporary files: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Son las carpetas temporales de tu usuario y de Windows. Si hay algo de más de 500 MB, aparece acá abajo.",
+  "en": "These are the temporary folders of your user and of Windows. Anything larger than 500 MB is listed below."
+ },
+ {
+  "c": "s",
+  "es": "Ir a limpiarlos",
+  "en": "Go clean them"
+ },
+ {
+  "c": "s",
+  "es": "Archivos temporales: casi nada",
+  "en": "Temporary files: almost nothing"
+ },
+ {
+  "c": "s",
+  "es": "Ocupan {0}.",
+  "en": "They take up {0}."
+ },
+ {
+  "c": "s",
+  "es": "Volcados de errores: 1 archivo .dmp",
+  "en": "Error dumps: 1 .dmp file"
+ },
+ {
+  "c": "s",
+  "es": "Volcados de errores: {0} archivos .dmp",
+  "en": "Error dumps: {0} .dmp files"
+ },
+ {
+  "c": "s",
+  "es": "Los guarda Windows cuando algo se cuelga. Ocupan {0} y solo sirven para investigar la falla.",
+  "en": "Windows saves them when something crashes. They take up {0} and are only useful to investigate the failure."
+ },
+ {
+  "c": "s",
+  "es": "Marcar en Limpieza profunda",
+  "en": "Check it in Deep cleanup"
+ },
+ {
+  "c": "s",
+  "es": "Sin volcados de errores",
+  "en": "No error dumps"
+ },
+ {
+  "c": "s",
+  "es": "No hay archivos .dmp guardados.",
+  "en": "There are no .dmp files saved."
+ },
+ {
+  "c": "s",
+  "es": "Instalación anterior de Windows: {0}",
+  "en": "Previous Windows installation: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Windows.old y archivos de actualización. Si los borrás, ya no vas a poder volver a la versión anterior.",
+  "en": "Windows.old and update files. If you delete them, you will no longer be able to go back to the previous version."
+ },
+ {
+  "c": "s",
+  "es": "Sin instalaciones anteriores de Windows",
+  "en": "No previous Windows installations"
+ },
+ {
+  "c": "s",
+  "es": "No hay Windows.old ni restos de actualizaciones.",
+  "en": "There is no Windows.old or update leftovers."
+ },
+ {
+  "c": "s",
+  "es": "Cachés de navegadores y de video: {0}",
+  "en": "Browser and graphics caches: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Se vuelven a crear solas. Las de shaders conviene dejarlas: si se borran, los juegos pueden tironear las primeras partidas.",
+  "en": "They are created again on their own. The shader ones are best left alone: if deleted, games may stutter during the first matches."
+ },
+ {
+  "c": "s",
+  "es": "Ir a limpiar los navegadores",
+  "en": "Go clean the browsers"
+ },
+ {
+  "c": "s",
+  "es": "Archivos olvidados: {0} archivos revisados. Chauri Tune no borró nada.",
+  "en": "Forgotten files: {0} files checked. Chauri Tune deleted nothing."
+ },
+ {
+  "c": "s",
+  "es": "Elegí el archivo que está en uso",
+  "en": "Choose the file that is in use"
+ },
+ {
+  "c": "s",
+  "es": "Todos los archivos (*.*)|*.*",
+  "en": "All files (*.*)|*.*"
+ },
+ {
+  "c": "s",
+  "es": "Elegí la carpeta que está en uso",
+  "en": "Choose the folder that is in use"
+ },
+ {
+  "c": "s",
+  "es": "Elegí primero un archivo o una carpeta que exista.",
+  "en": "First choose a file or a folder that exists."
+ },
+ {
+  "c": "s",
+  "es": "Qué programa usa: {0}",
+  "en": "Which program is using: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Preguntándole a Windows...",
+  "en": "Asking Windows..."
+ },
+ {
+  "c": "s",
+  "es": "Preguntándole a Windows... {0} archivos revisados.",
+  "en": "Asking Windows... {0} files checked."
+ },
+ {
+  "c": "s",
+  "es": "Ningún programa de esta PC tiene abierto \"{0}\" en este momento.",
+  "en": "No program on this PC has \"{0}\" open right now."
+ },
+ {
+  "c": "s",
+  "es": "Si igual no te deja borrarlo o moverlo, puede ser un tema de permisos, que lo tenga abierto otra PC por la red o que una ventana de comandos esté parada en esa carpeta.",
+  "en": "If you still cannot delete or move it, it may be a permissions issue, another PC may have it open over the network, or a command window may be sitting in that folder."
+ },
+ {
+  "c": "s",
+  "es": "Ningún programa tiene abierto: {0} ({1} archivos revisados).",
+  "en": "No program has it open: {0} ({1} files checked)."
+ },
+ {
+  "c": "s",
+  "es": "1 programa tiene abierto \"{1}\":",
+  "en": "1 program has \"{1}\" open:"
+ },
+ {
+  "c": "s",
+  "es": "{0} programas tienen abierto \"{1}\":",
+  "en": "{0} programs have \"{1}\" open:"
+ },
+ {
+  "c": "s",
+  "es": "Programa sin nombre",
+  "en": "Unnamed program"
+ },
+ {
+  "c": "s",
+  "es": "Es un servicio de Windows: se puede reiniciar desde Servicios o reiniciando la PC.",
+  "en": "It is a Windows service: you can restart it from Services or by restarting the PC."
+ },
+ {
+  "c": "s",
+  "es": "Es el Explorador de Windows: cerrá las ventanas de esa carpeta o reiniciá el Explorador.",
+  "en": "It is File Explorer: close the windows showing that folder or restart File Explorer."
+ },
+ {
+  "c": "s",
+  "es": "Es el propio Chauri Tune: probá de nuevo cuando termine lo que está haciendo.",
+  "en": "It is Chauri Tune itself: try again when it finishes what it is doing."
+ },
+ {
+  "c": "s",
+  "es": "Windows no deja cerrarlo desde otro programa: es una parte del sistema o corre con más permisos. Si no se libera solo, reiniciá la PC.",
+  "en": "Windows does not allow other programs to close it: it is part of the system or runs with higher permissions. If it is not released on its own, restart the PC."
+ },
+ {
+  "c": "s",
+  "es": "Cerralo (guardando antes lo que tengas abierto) y volvé a probar.",
+  "en": "Close it (saving anything you have open first) and try again."
+ },
+ {
+  "c": "s",
+  "es": "PID {0}  ·  {1} archivos, por ejemplo {2}",
+  "en": "PID {0}  ·  {1} files, for example {2}"
+ },
+ {
+  "c": "s",
+  "es": "{0} (PID {1}) usa {2} archivos.",
+  "en": "{0} (PID {1}) is using {2} files."
+ },
+ {
+  "c": "s",
+  "es": "Consulta terminada: {0} archivos revisados. No se cerró ni se cambió nada.",
+  "en": "Done: {0} files checked. Nothing was closed or changed."
  },
  {
   "c": "s",
@@ -10886,6 +12786,11 @@
  },
  {
   "c": "s",
+  "es": "Hora sincronizada: {0:dd/MM/yyyy HH:mm:ss}.",
+  "en": "Time synced: {0:dd/MM/yyyy HH:mm:ss}."
+ },
+ {
+  "c": "s",
   "es": "No se pudo sincronizar (código {0}). Revisá la conexión a internet y probá de nuevo.",
   "en": "Couldn't sync (code {0}). Check your internet connection and try again."
  },
@@ -10928,6 +12833,16 @@
   "c": "s",
   "es": "No se pudo vaciar la cola: {0}",
   "en": "Couldn't clear the queue: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Disco {0}: {1} libres ({2:N0} %).",
+  "en": "Drive {0}: {1} free ({2:N0} %)."
+ },
+ {
+  "c": "s",
+  "es": "Chauri Tune: disco casi lleno",
+  "en": "Chauri Tune: low disk space"
  },
  {
   "c": "s",
@@ -10991,8 +12906,18 @@
  },
  {
   "c": "s",
+  "es": "Amazon AWS São Paulo (Brasil)",
+  "en": "Amazon AWS São Paulo (Brazil)"
+ },
+ {
+  "c": "s",
   "es": "Amazon AWS Virginia (EE. UU. este)",
   "en": "Amazon AWS Virginia (US East)"
+ },
+ {
+  "c": "s",
+  "es": "Amazon AWS Ohio (EE. UU. centro)",
+  "en": "Amazon AWS Ohio (US Central)"
  },
  {
   "c": "s",
@@ -11186,6 +13111,11 @@
  },
  {
   "c": "s",
+  "es": "uso general",
+  "en": "general use"
+ },
+ {
+  "c": "s",
   "es": "juegos (tenés placa de video dedicada o juegos instalados)",
   "en": "gaming (you have a dedicated graphics card or installed games)"
  },
@@ -11248,11 +13178,6 @@
   "c": "s",
   "es": "Restaurarlas ahora",
   "en": "Restore them now"
- },
- {
-  "c": "s",
-  "es": "Cerrar",
-  "en": "Close"
  },
  {
   "c": "d",
@@ -11353,6 +13278,11 @@
   "c": "s",
   "es": "Libera la memoria en espera que Windows guarda de más.",
   "en": "Frees the standby memory Windows keeps beyond what it needs."
+ },
+ {
+  "c": "s",
+  "es": "Borrar temporales",
+  "en": "Delete temp files"
  },
  {
   "c": "s",
@@ -11506,6 +13436,16 @@
  },
  {
   "c": "s",
+  "es": "Liberar memoria",
+  "en": "Free memory"
+ },
+ {
+  "c": "s",
+  "es": "Modo partida",
+  "en": "Match mode"
+ },
+ {
+  "c": "s",
   "es": "Partida terminada: volvió todo a como estaba ({0}).",
   "en": "Match over: everything is back the way it was ({0})."
  },
@@ -11553,6 +13493,21 @@
   "c": "s",
   "es": "1 optimización restaurada",
   "en": "1 optimization restored"
+ },
+ {
+  "c": "s",
+  "es": "{0} optimizaciones restauradas",
+  "en": "{0} optimizations restored"
+ },
+ {
+  "c": "s",
+  "es": "1 problema resuelto",
+  "en": "1 problem fixed"
+ },
+ {
+  "c": "s",
+  "es": "{0} problemas resueltos",
+  "en": "{0} problems fixed"
  },
  {
   "c": "s",
@@ -11881,8 +13836,18 @@
  },
  {
   "c": "s",
+  "es": "liberar memoria ram",
+  "en": "free memory ram"
+ },
+ {
+  "c": "s",
   "es": "Modo presentación (escritorio limpio, sin notificaciones)",
   "en": "Presentation mode (clean desktop, no notifications)"
+ },
+ {
+  "c": "s",
+  "es": "modo presentacion stream grabar compartir pantalla notificaciones iconos escritorio",
+  "en": "presentation mode stream record share screen notifications icons desktop"
  },
  {
   "c": "s",
@@ -11891,8 +13856,48 @@
  },
  {
   "c": "s",
+  "es": "Cambiar Windows entre tema claro y oscuro",
+  "en": "Switch Windows between light and dark theme"
+ },
+ {
+  "c": "s",
+  "es": "tema claro oscuro modo noche windows dark light",
+  "en": "light dark theme mode night windows"
+ },
+ {
+  "c": "s",
+  "es": "Dejar siempre visible la ventana que estabas usando",
+  "en": "Keep the window you were using always on top"
+ },
+ {
+  "c": "s",
+  "es": "siempre visible encima fijar ventana always on top",
+  "en": "always on top pin window above"
+ },
+ {
+  "c": "s",
+  "es": " solucionar arreglar problema",
+  "en": " fix solve problem"
+ },
+ {
+  "c": "s",
   "es": "Sonido por {0}",
   "en": "Sound through {0}"
+ },
+ {
+  "c": "s",
+  "es": "{0} salida audio sonido parlantes auriculares altavoces monitor headset",
+  "en": "{0} output audio sound speakers headphones monitor headset"
+ },
+ {
+  "c": "s",
+  "es": "Pantalla {0} a {1} Hz",
+  "en": "Display {0} at {1} Hz"
+ },
+ {
+  "c": "s",
+  "es": "{0} hz frecuencia pantalla monitor",
+  "en": "{0} hz refresh rate display monitor"
  },
  {
   "c": "s",
@@ -12096,6 +14101,11 @@
  },
  {
   "c": "s",
+  "es": "Deja una ventana por encima de las demás: un video, un chat, la calculadora. También con Ctrl + Alt + T sobre la ventana que estés usando. No toca juegos ni la configuración de Windows, y al salir de Chauri Tune todo vuelve a la normalidad.",
+  "en": "Keeps a window above the others: a video, a chat, the calculator. Also with Ctrl + Alt + T on the window you are using. It does not touch games or Windows settings, and when you exit Chauri Tune everything goes back to normal."
+ },
+ {
+  "c": "s",
   "es": "Apagar más tarde",
   "en": "Shut down later"
  },
@@ -12206,6 +14216,16 @@
  },
  {
   "c": "s",
+  "es": "Tema de Windows",
+  "en": "Windows theme"
+ },
+ {
+  "c": "s",
+  "es": "Pasa Windows y las aplicaciones de tema claro a oscuro, o al revés. Tocándolo de nuevo vuelve a como estaba, y también se deshace desde Historial.",
+  "en": "Switches Windows and apps from light to dark theme, or the other way around. Click it again to go back to how it was; it can also be undone from History."
+ },
+ {
+  "c": "s",
   "es": "Sonido",
   "en": "Sound"
  },
@@ -12282,7 +14302,7 @@
  {
   "c": "s",
   "es": "de recursos",
-  "en": "resources"
+  "en": "system resources"
  },
  {
   "c": "s",
@@ -12346,6 +14366,16 @@
  },
  {
   "c": "s",
+  "es": "Ventana siempre visible",
+  "en": "Window always on top"
+ },
+ {
+  "c": "s",
+  "es": "Tema claro u oscuro de Windows",
+  "en": "Windows light or dark theme"
+ },
+ {
+  "c": "s",
   "es": "No elegiste ningún mosaico. Tocá el engranaje de arriba para elegir cuáles mostrar.",
   "en": "You did not choose any tile. Click the gear above to choose which ones to show."
  },
@@ -12388,6 +14418,11 @@
   "c": "s",
   "es": "Bajar",
   "en": "Move down"
+ },
+ {
+  "c": "s",
+  "es": "Brillo (tu monitor no lo permite)",
+  "en": "Brightness (your monitor does not allow it)"
  },
  {
   "c": "s",
@@ -12453,6 +14488,16 @@
   "c": "s",
   "es": "{0} (en segundo plano)",
   "en": "{0} (in the background)"
+ },
+ {
+  "c": "s",
+  "es": "No hay ventanas abiertas para dejar siempre visibles.",
+  "en": "There are no open windows to keep on top."
+ },
+ {
+  "c": "s",
+  "es": "Tocá una ventana para dejarla por encima de las demás, o para soltarla:",
+  "en": "Click a window to keep it above the others, or to release it:"
  },
  {
   "c": "s",
@@ -12548,11 +14593,6 @@
   "c": "s",
   "es": "↑ {0} · en megabits: {1:N1} / {2:N1} Mb/s",
   "en": "↑ {0} · in megabits: {1:N1} / {2:N1} Mb/s"
- },
- {
-  "c": "s",
-  "es": "Programa",
-  "en": "Program"
  },
  {
   "c": "s",
@@ -12658,11 +14698,6 @@
   "c": "d",
   "es": "Se crea en el Escritorio el acceso directo \"\"Liberar memoria\"\". Con un doble clic vacía la memoria en espera, sin abrir Chauri Tune, y avisa con una notificación cuánto liberó.`n`nPara que no aparezca el cartel de permisos de Windows cada vez, se crea una tarea de Windows que lo hace con permisos de administrador (como la opción \"\"Abrir sin pedir permiso\"\"). Usa una copia de Chauri Tune en una carpeta protegida.`n`nRecordá: vaciar la memoria en espera solo sirve si algún juego da tirones con la memoria libre agotada; no hace la PC más rápida.",
   "en": "The \"\"Free memory\"\" shortcut is created on the Desktop. With a double-click it empties the standby memory, without opening Chauri Tune, and a notification tells you how much it freed.`n`nSo the Windows permission prompt does not appear every time, a Windows task is created that does it with administrator permissions (like the \"\"Open without asking permission\"\" option). It uses a copy of Chauri Tune in a protected folder.`n`nRemember: emptying standby memory only helps if a game stutters when free memory runs out; it does not make the PC faster."
- },
- {
-  "c": "s",
-  "es": "Liberar memoria",
-  "en": "Free memory"
  },
  {
   "c": "s",
@@ -12881,6 +14916,11 @@
  },
  {
   "c": "s",
+  "es": "pantalla a {0} Hz",
+  "en": "display at {0} Hz"
+ },
+ {
+  "c": "s",
   "es": "sin notificaciones",
   "en": "no notifications"
  },
@@ -12921,6 +14961,11 @@
  },
  {
   "c": "s",
+  "es": "notificaciones",
+  "en": "notifications"
+ },
+ {
+  "c": "s",
   "es": "prioridad de 1 programa",
   "en": "priority of 1 program"
  },
@@ -12928,6 +14973,21 @@
   "c": "s",
   "es": "prioridad de {0} programas",
   "en": "priority of {0} programs"
+ },
+ {
+  "c": "s",
+  "es": "temporizador",
+  "en": "timer"
+ },
+ {
+  "c": "s",
+  "es": "1 programa reabierto",
+  "en": "1 program reopened"
+ },
+ {
+  "c": "s",
+  "es": "{0} programas reabiertos",
+  "en": "{0} programs reopened"
  },
  {
   "c": "s",
@@ -13076,6 +15136,11 @@
  },
  {
   "c": "s",
+  "es": "Drivers NVIDIA (web oficial)",
+  "en": "NVIDIA drivers (official website)"
+ },
+ {
+  "c": "s",
   "es": "Abre la página oficial de NVIDIA para buscar tu driver (Game Ready para juegos, Studio para producción).",
   "en": "Opens NVIDIA's official page to find your driver (Game Ready for gaming, Studio for content creation)."
  },
@@ -13108,6 +15173,11 @@
   "c": "s",
   "es": "Muestra los drivers que Windows Update ofrece para tu equipo (red, audio, Bluetooth, etc.). Útil tras formatear.",
   "en": "Shows the drivers Windows Update offers for your PC (network, audio, Bluetooth, etc.). Useful after formatting."
+ },
+ {
+  "c": "s",
+  "es": "Pantalla avanzada (Hz)",
+  "en": "Advanced display (Hz)"
  },
  {
   "c": "s",
@@ -13360,9 +15430,19 @@
   "en": "- SATA controller mode: leave it on AHCI (not RAID or IDE) unless you are building a RAID on purpose. Important: do not change it after installing Windows or you will get a blue screen.\n- NVMe: no configuration needed. Make sure it is in an M.2 slot connected directly to the processor or chipset, with an up-to-date Windows or manufacturer driver.\n- TRIM (SSD): Windows does it on its own. You can check it in a console with: fsutil behavior query DisableDeleteNotify (0 = TRIM on).\n- To optimize by hand: \"Settings\" tab > \"Optimize drives\" (TRIM on SSDs, defragmentation on HDDs).\n- Health: install CrystalDiskInfo from the \"Install\" tab and check that every drive says \"Good\"."
  },
  {
+  "c": "s",
+  "es": "Procesadores Intel: ajustes recomendados",
+  "en": "Intel processors: recommended settings"
+ },
+ {
   "c": "h",
   "es": "En la BIOS:\r\n- Intel Turbo Boost / Turbo Boost Max 3.0: Enabled.\r\n- Hyper-Threading: Enabled (desactivarlo solo en casos muy específicos de juegos competitivos).\r\n- C-States y SpeedStep: dejalos activados (bajan consumo y temperatura sin afectar el rendimiento).\r\n- Límites de potencia (PL1 / PL2): muchas placas vienen con límites \"sin restricciones\" (MCE / \"Enhanced Turbo\") que suben temperatura y consumo. Para estabilidad, elegí el perfil \"Intel Default Settings\" (o \"Intel Default Power Limits\").\r\n- Generaciones 13 y 14 (Core i5/i7/i9 13xxx y 14xxx de escritorio): actualizá la BIOS a una versión con el microcódigo 0x12F o posterior (Intel lo publicó en mayo de 2025, después del 0x12B de 2024, contra la inestabilidad por voltaje \"Vmin Shift\") y elegí el perfil \"Intel Default Settings\". Intel extendió 2 años la garantía de los modelos afectados. La pestaña Inicio muestra tu microcódigo.\r\n- Procesadores híbridos (núcleos P y E): dejá que Windows 11 los administre (Thread Director). No desactives los núcleos E salvo que un juego viejo dé problemas.\r\n- Undervolt: en muchos modelos está bloqueado. Si podés, hacelo con cuidado y probando estabilidad (OCCT / Prime95).\r\n\r\nEn Windows: pestaña \"Ajustes\", grupo \"Procesador y energía\".",
   "en": "In the BIOS:\n- Intel Turbo Boost / Turbo Boost Max 3.0: Enabled.\n- Hyper-Threading: Enabled (disable it only in very specific competitive gaming cases).\n- C-States and SpeedStep: leave them enabled (they lower power and temperature without affecting performance).\n- Power limits (PL1 / PL2): many motherboards come with \"unrestricted\" limits (MCE / \"Enhanced Turbo\") that raise temperature and power use. For stability, choose the \"Intel Default Settings\" profile (or \"Intel Default Power Limits\").\n- 13th and 14th gen (desktop Core i5/i7/i9 13xxx and 14xxx): update the BIOS to a version with microcode 0x12F or later (Intel released it in May 2025, after 0x12B in 2024, against the \"Vmin Shift\" voltage instability) and choose the \"Intel Default Settings\" profile. Intel extended the warranty of affected models by 2 years. The Home tab shows your microcode.\n- Hybrid processors (P and E cores): let Windows 11 manage them (Thread Director). Do not disable the E-cores unless an old game has problems.\n- Undervolting: it is locked on many models. If you can, do it carefully and test stability (OCCT / Prime95).\n\nIn Windows: \"Tweaks\" tab, \"Processor and power\" group."
+ },
+ {
+  "c": "s",
+  "es": "Procesadores AMD Ryzen: ajustes recomendados",
+  "en": "AMD Ryzen processors: recommended settings"
  },
  {
   "c": "h",
@@ -13428,6 +15508,11 @@
   "c": "h",
   "es": "Cuándo conviene:\r\n- Vas a instalar un procesador nuevo que tu placa solo soporta con BIOS reciente.\r\n- Tenés un problema conocido que la nueva versión soluciona (inestabilidad, tirones, USB, compatibilidad de RAM).\r\n- Querés activar una función que requiere BIOS reciente (por ejemplo Resizable BAR).\r\nSi todo funciona bien y no necesitás nada de eso, no hace falta.\r\n\r\nCómo, con cuidado:\r\n1. Identificá tu modelo exacto (pestaña \"Inicio\": placa base y versión de BIOS actual).\r\n2. Descargá la BIOS solo desde la web oficial del fabricante, para ese modelo. Leé las notas de cada versión.\r\n3. Usá la herramienta de la propia BIOS (EZ Flash, M-Flash, Q-Flash, etc.) con un pendrive en FAT32. Es más seguro que hacerlo desde Windows.\r\n4. Notebook: con la batería cargada y el cargador conectado. PC: idealmente con UPS. No apagues ni reinicies durante el proceso.\r\n5. Después de actualizar: \"Load Optimized Defaults\" y volvé a configurar XMP / EXPO, Resizable BAR y lo demás.\r\n\r\nRiesgo: una BIOS mal flasheada puede dejar la placa inutilizable. Si no te sentís seguro, consultá a un técnico.",
   "en": "When it is worth it:\n- You are going to install a new processor that your motherboard only supports with a recent BIOS.\n- You have a known problem that the new version fixes (instability, stutter, USB, RAM compatibility).\n- You want to enable a feature that requires a recent BIOS (for example Resizable BAR).\nIf everything works fine and you do not need any of that, there is no need.\n\nHow, carefully:\n1. Identify your exact model (\"Home\" tab: motherboard and current BIOS version).\n2. Download the BIOS only from the manufacturer's official website, for that model. Read the notes for each version.\n3. Use the BIOS's own tool (EZ Flash, M-Flash, Q-Flash, etc.) with a FAT32 USB stick. It is safer than doing it from Windows.\n4. Laptop: with the battery charged and the charger connected. PC: ideally with a UPS. Do not turn off or restart during the process.\n5. After updating: \"Load Optimized Defaults\" and set up XMP / EXPO, Resizable BAR and the rest again.\n\nRisk: a badly flashed BIOS can leave the motherboard unusable. If you do not feel confident, ask a technician."
+ },
+ {
+  "c": "s",
+  "es": "Chauri Tune - MODO RESCATE",
+  "en": "Chauri Tune - RESCUE MODE"
  },
  {
   "c": "s",
@@ -14546,73 +16631,18 @@
  },
  {
   "c": "x",
-  "es": "Tus juegos",
-  "en": "Your games"
+  "es": "Partida en curso",
+  "en": "Match in progress"
  },
  {
   "c": "x",
-  "es": "Marcá los juegos que jugás (los instalados con Steam, Epic, Riot, EA app y otros se detectan solos, en cualquier disco). Chauri Tune te da consejos para cada uno, revisa requisitos como Secure Boot, marca los ajustes de Windows que más les sirven y los suma a tu guía personalizada.",
-  "en": "Check the games you play (the ones installed with Steam, Epic, Riot, EA app and others are detected automatically, on any drive). Chauri Tune gives you tips for each one, checks requirements like Secure Boot, marks the Windows tweaks that help them most and adds them to your personalized guide."
+  "es": "Sin partida en curso",
+  "en": "No match in progress"
  },
  {
   "c": "x",
-  "es": "Detectar mis juegos",
-  "en": "Detect my games"
- },
- {
-  "c": "x",
-  "es": "Marcar ajustes para mis juegos",
-  "en": "Check tweaks for my games"
- },
- {
-  "c": "x",
-  "es": "GPU de alto rendimiento para mis juegos",
-  "en": "High-performance GPU for my games"
- },
- {
-  "c": "x",
-  "es": "Modo juego automático",
-  "en": "Automatic game mode"
- },
- {
-  "c": "x",
-  "es": "Cuando abrís uno de tus juegos, prepara la PC como el Modo partida: activa el plan de energía de alto rendimiento (el de Chauri Tune si lo creaste) y lo que marcaste más abajo, sin cerrar programas ni cambiar los Hz con el juego abierto. Al cerrarlo, vuelve todo a como estaba. Funciona mientras Chauri Tune esté abierto (podés minimizarlo). En Ryzen X3D de dos CCD no cambia el plan, porque AMD necesita Equilibrado. Nunca toca la prioridad ni la afinidad de juegos con anti-cheat.",
-  "en": "When you open one of your games, it gets the PC ready like Match mode: it turns on the high performance power plan (Chauri Tune's if you created it) and whatever you checked below, without closing programs or changing the Hz while the game is open. When you close it, everything goes back the way it was. It works while Chauri Tune is open (you can minimize it). On dual-CCD Ryzen X3D it does not change the plan, because AMD needs Balanced. It never touches the priority or affinity of games with anti-cheat."
- },
- {
-  "c": "x",
-  "es": "Activar el modo juego automático",
-  "en": "Turn on automatic game mode"
- },
- {
-  "c": "x",
-  "es": "También subir la prioridad del juego a \"Alta\" (opcional: puede quitarle recursos a Discord o a la música de fondo)",
-  "en": "Also raise the game priority to \"High\" (optional: it can take resources away from Discord or background music)"
- },
- {
-  "c": "x",
-  "es": "Activar el plan de energía de alto rendimiento mientras juego (si ya usás siempre uno de alto rendimiento, no cambia nada)",
-  "en": "Turn on the high-performance power plan while I play (if you always use a high-performance one, nothing changes)"
- },
- {
-  "c": "x",
-  "es": "Que el juego no use el hilo 0 del procesador (CPU 0), donde Windows concentra su propio trabajo (opcional: medí antes si te mejora; algunos anti-cheat no lo permiten)",
-  "en": "Keep the game off processor thread 0 (CPU 0), where Windows concentrates its own work (optional: measure first whether it helps you; some anti-cheats do not allow it)"
- },
- {
-  "c": "x",
-  "es": "Otros .exe a vigilar (separados por coma):",
-  "en": "Other .exe files to watch (comma separated):"
- },
- {
-  "c": "x",
-  "es": "Dejarlo fijo (sin Chauri Tune abierto)",
-  "en": "Make it permanent (without Chauri Tune open)"
- },
- {
-  "c": "x",
-  "es": "Quitar el modo fijo",
-  "en": "Remove permanent mode"
+  "es": "Empezar la partida",
+  "en": "Start the match"
  },
  {
   "c": "x",
@@ -14621,8 +16651,18 @@
  },
  {
   "c": "x",
-  "es": "Antes de jugar, prepara la PC con un botón (o desde el panel rápido) y al terminar vuelve todo a como estaba. Cierra los programas que elijas (navegador, launchers que no usás para ese juego, OneDrive, Teams, fondos animados...) y después los vuelve a abrir: los que tienen ventana se cierran como si tocaras la X (el navegador recupera sus pestañas y, si algo pregunta si guardar, queda abierto para que respondas); los que corren en segundo plano se terminan. Guardá lo que tengas abierto antes. Si se corta la luz o se reinicia la PC en medio de una partida, al volver a abrir Chauri Tune se restaura todo. Lo que marcás queda recordado para la próxima.",
-  "en": "Before playing, gets the PC ready with one button (or from the quick panel) and when you finish puts everything back the way it was. It closes the programs you choose (browser, launchers you don't use for that game, OneDrive, Teams, animated wallpapers...) and then opens them again: the ones with a window are closed as if you clicked the X (the browser recovers its tabs and, if something asks whether to save, it stays open for you to answer); the ones running in the background are ended. Save whatever you have open first. If the power goes out or the PC restarts in the middle of a match, everything is restored the next time you open Chauri Tune. What you check is remembered for next time."
+  "es": "Antes de jugar, cierra con un botón lo que no usás y deja Windows listo; al terminar, vuelve todo a como estaba. Guardá lo que tengas abierto antes de empezar.",
+  "en": "Before playing, it closes what you don't use and gets Windows ready with one button; when you finish, everything goes back to how it was. Save your open work before starting."
+ },
+ {
+  "c": "x",
+  "es": "Actualizar lista de programas abiertos",
+  "en": "Refresh list of open programs"
+ },
+ {
+  "c": "x",
+  "es": "Programas que se cierran al empezar (se vuelven a abrir al terminar)",
+  "en": "Programs that close when you start (they reopen when you finish)"
  },
  {
   "c": "x",
@@ -14666,18 +16706,163 @@
  },
  {
   "c": "x",
-  "es": "Empezar la partida",
-  "en": "Start the match"
- },
- {
-  "c": "x",
   "es": "Terminar la partida (volver todo como estaba)",
   "en": "End the match (put everything back)"
  },
  {
   "c": "x",
-  "es": "Actualizar lista de programas abiertos",
-  "en": "Refresh list of open programs"
+  "es": "Cómo funciona",
+  "en": "How it works"
+ },
+ {
+  "c": "x",
+  "es": "Antes de jugar, prepara la PC con un botón (o desde el panel rápido) y al terminar vuelve todo a como estaba. Cierra los programas que elijas (navegador, launchers que no usás para ese juego, OneDrive, Teams, fondos animados...) y después los vuelve a abrir: los que tienen ventana se cierran como si tocaras la X (el navegador recupera sus pestañas y, si algo pregunta si guardar, queda abierto para que respondas); los que corren en segundo plano se terminan. Guardá lo que tengas abierto antes. Si se corta la luz o se reinicia la PC en medio de una partida, al volver a abrir Chauri Tune se restaura todo. Lo que marcás queda recordado para la próxima.",
+  "en": "Before playing, gets the PC ready with one button (or from the quick panel) and when you finish puts everything back the way it was. It closes the programs you choose (browser, launchers you don't use for that game, OneDrive, Teams, animated wallpapers...) and then opens them again: the ones with a window are closed as if you clicked the X (the browser recovers its tabs and, if something asks whether to save, it stays open for you to answer); the ones running in the background are ended. Save whatever you have open first. If the power goes out or the PC restarts in the middle of a match, everything is restored the next time you open Chauri Tune. What you check is remembered for next time."
+ },
+ {
+  "c": "x",
+  "es": "Herramientas para jugar",
+  "en": "Gaming tools"
+ },
+ {
+  "c": "x",
+  "es": "Acciones de un clic para los juegos que marcaste en \"Tus juegos\", y la medición de FPS para comprobar si un cambio te sirvió.",
+  "en": "One-click actions for the games you checked in \"Your games\", and FPS measurement to see whether a change helped."
+ },
+ {
+  "c": "x",
+  "es": "Marcar ajustes para mis juegos",
+  "en": "Check tweaks for my games"
+ },
+ {
+  "c": "x",
+  "es": "Ajustes de Windows para tus juegos",
+  "en": "Windows tweaks for your games"
+ },
+ {
+  "c": "x",
+  "es": "Marca en la pestaña Ajustes lo que más les sirve a los juegos que marcaste. Después los revisás y los aplicás vos.",
+  "en": "Checks in the Tweaks tab what helps the games you checked the most. Then you review and apply them yourself."
+ },
+ {
+  "c": "x",
+  "es": "GPU de alto rendimiento para mis juegos",
+  "en": "High-performance GPU for my games"
+ },
+ {
+  "c": "x",
+  "es": "GPU de alto rendimiento",
+  "en": "High-performance GPU"
+ },
+ {
+  "c": "x",
+  "es": "Que tus juegos usen siempre la placa de video más potente. Imprescindible en notebooks y en PC con gráficos integrados más placa dedicada.",
+  "en": "Makes your games always use the most powerful graphics card. A must on laptops and on PCs with integrated graphics plus a dedicated card."
+ },
+ {
+  "c": "x",
+  "es": "Abrir Medir FPS",
+  "en": "Open Measure FPS"
+ },
+ {
+  "c": "x",
+  "es": "Medir FPS",
+  "en": "Measure FPS"
+ },
+ {
+  "c": "x",
+  "es": "Medí el promedio, el 1 % low y los tirones con PresentMon, antes y después de cada cambio, para saber si te sirvió.",
+  "en": "Measure the average, the 1 % low and the stutters with PresentMon, before and after each change, to know whether it helped."
+ },
+ {
+  "c": "x",
+  "es": "Detectar mis juegos",
+  "en": "Detect my games"
+ },
+ {
+  "c": "x",
+  "es": "Tus juegos",
+  "en": "Your games"
+ },
+ {
+  "c": "x",
+  "es": "Marcá los juegos que jugás (los instalados con Steam, Epic, Riot, EA app y otros se detectan solos, en cualquier disco). Chauri Tune te da consejos para cada uno, revisa requisitos como Secure Boot, marca los ajustes de Windows que más les sirven y los suma a tu guía personalizada.",
+  "en": "Check the games you play (the ones installed with Steam, Epic, Riot, EA app and others are detected automatically, on any drive). Chauri Tune gives you tips for each one, checks requirements like Secure Boot, marks the Windows tweaks that help them most and adds them to your personalized guide."
+ },
+ {
+  "c": "x",
+  "es": "Muestra los consejos como texto, para seleccionarlos y copiarlos",
+  "en": "Shows the tips as text, so you can select and copy them"
+ },
+ {
+  "c": "x",
+  "es": "Consejos para los juegos que marcaste",
+  "en": "Tips for the games you checked"
+ },
+ {
+  "c": "x",
+  "es": "Activado",
+  "en": "Enabled"
+ },
+ {
+  "c": "x",
+  "es": "Desactivado",
+  "en": "Disabled"
+ },
+ {
+  "c": "x",
+  "es": "Modo juego automático",
+  "en": "Automatic game mode"
+ },
+ {
+  "c": "x",
+  "es": "Cuando abrís uno de tus juegos, deja la PC lista como el Modo partida (sin cerrar programas) y al cerrarlo vuelve todo a como estaba.",
+  "en": "When you open one of your games, it gets the PC ready like Match mode (without closing programs), and when you close it everything goes back to how it was."
+ },
+ {
+  "c": "x",
+  "es": "Activar el modo juego automático",
+  "en": "Turn on automatic game mode"
+ },
+ {
+  "c": "x",
+  "es": "También subir la prioridad del juego a \"Alta\" (opcional: puede quitarle recursos a Discord o a la música de fondo)",
+  "en": "Also raise the game priority to \"High\" (optional: it can take resources away from Discord or background music)"
+ },
+ {
+  "c": "x",
+  "es": "Activar el plan de energía de alto rendimiento mientras juego (si ya usás siempre uno de alto rendimiento, no cambia nada)",
+  "en": "Turn on the high-performance power plan while I play (if you always use a high-performance one, nothing changes)"
+ },
+ {
+  "c": "x",
+  "es": "Que el juego no use el hilo 0 del procesador (CPU 0), donde Windows concentra su propio trabajo (opcional: medí antes si te mejora; algunos anti-cheat no lo permiten)",
+  "en": "Keep the game off processor thread 0 (CPU 0), where Windows concentrates its own work (optional: measure first whether it helps you; some anti-cheats do not allow it)"
+ },
+ {
+  "c": "x",
+  "es": "Otros .exe a vigilar (separados por coma):",
+  "en": "Other .exe files to watch (comma separated):"
+ },
+ {
+  "c": "x",
+  "es": "Modo fijo: que funcione aunque Chauri Tune esté cerrado",
+  "en": "Permanent mode: keep it working even with Chauri Tune closed"
+ },
+ {
+  "c": "x",
+  "es": "Dejarlo fijo (sin Chauri Tune abierto)",
+  "en": "Make it permanent (without Chauri Tune open)"
+ },
+ {
+  "c": "x",
+  "es": "Quitar el modo fijo",
+  "en": "Remove permanent mode"
+ },
+ {
+  "c": "x",
+  "es": "Cuando abrís uno de tus juegos, prepara la PC como el Modo partida: activa el plan de energía de alto rendimiento (el de Chauri Tune si lo creaste) y lo que marcaste más abajo, sin cerrar programas ni cambiar los Hz con el juego abierto. Al cerrarlo, vuelve todo a como estaba. Funciona mientras Chauri Tune esté abierto (podés minimizarlo). En Ryzen X3D de dos CCD no cambia el plan, porque AMD necesita Equilibrado. Nunca toca la prioridad ni la afinidad de juegos con anti-cheat.",
+  "en": "When you open one of your games, it gets the PC ready like Match mode: it turns on the high performance power plan (Chauri Tune's if you created it) and whatever you checked below, without closing programs or changing the Hz while the game is open. When you close it, everything goes back the way it was. It works while Chauri Tune is open (you can minimize it). On dual-CCD Ryzen X3D it does not change the plan, because AMD needs Balanced. It never touches the priority or affinity of games with anti-cheat."
  },
  {
   "c": "x",
@@ -14701,8 +16886,8 @@
  },
  {
   "c": "x",
-  "es": "Gráficos.",
-  "en": "Graphics."
+  "es": "Le indica a Windows que ese juego use siempre la placa de video más potente. Imprescindible en notebooks y en PC con gráficos integrados más placa dedicada. Equivale a Configuración &gt; Sistema &gt; Pantalla &gt; Gráficos.",
+  "en": "Tells Windows to always run that game on the most powerful graphics card. A must on laptops and on PCs with integrated graphics plus a dedicated card. Same as Settings &gt; System &gt; Display &gt; Graphics."
  },
  {
   "c": "x",
@@ -14738,11 +16923,6 @@
   "c": "x",
   "es": "Juegos con ajustes propios",
   "en": "Games with their own tweaks"
- },
- {
-  "c": "x",
-  "es": "Medir FPS",
-  "en": "Measure FPS"
  },
  {
   "c": "x",
@@ -14831,6 +17011,11 @@
  },
  {
   "c": "x",
+  "es": "Hacer el chequeo",
+  "en": "Run the check"
+ },
+ {
+  "c": "x",
   "es": "Chequeo de salud del equipo",
   "en": "PC health check"
  },
@@ -14838,11 +17023,6 @@
   "c": "x",
   "es": "Revisa el estado de los discos (SMART, desgaste del SSD, horas de uso y temperatura), la batería en notebooks y los errores de hardware, apagados inesperados y pantallazos azules de los últimos 30 días. Solo lee: no cambia nada.",
   "en": "Checks the state of the disks (SMART, SSD wear, hours of use and temperature), the battery on laptops and hardware errors, unexpected shutdowns and blue screens from the last 30 days. It only reads: it does not change anything."
- },
- {
-  "c": "x",
-  "es": "Hacer el chequeo",
-  "en": "Run the check"
  },
  {
   "c": "x",
@@ -14871,6 +17051,26 @@
  },
  {
   "c": "x",
+  "es": "Revisar ahora",
+  "en": "Check now"
+ },
+ {
+  "c": "x",
+  "es": "Red y entorno de Windows",
+  "en": "Windows network and environment"
+ },
+ {
+  "c": "x",
+  "es": "Busca tres restos que dejan programas viejos o malware y que traen problemas difíciles de encontrar: un proxy que quedó activo, sitios bloqueados o desviados en el archivo hosts y carpetas de PATH que ya no existen. Revisar solo lee. Si corregís algo, antes se guarda lo que había y se deshace desde Historial.",
+  "en": "Looks for three leftovers from old programs or malware that cause problems that are hard to track down: a proxy that was left on, sites blocked or redirected in the hosts file, and PATH folders that no longer exist. Checking only reads. If you fix something, what was there is saved first and you can undo it from History."
+ },
+ {
+  "c": "x",
+  "es": "Iniciar monitor",
+  "en": "Start monitor"
+ },
+ {
+  "c": "x",
   "es": "Monitor de temperaturas en vivo",
   "en": "Live temperature monitor"
  },
@@ -14878,11 +17078,6 @@
   "c": "x",
   "es": "Muestra temperaturas y uso mientras usás la PC, guarda el máximo alcanzado y avisa con un sonido si algo pasa del límite. Para ver todos los sensores (procesador incluido), instalá Libre Hardware Monitor desde la pestaña Instalar, abrilo y dejalo abierto: Chauri Tune lee sus datos. Sin él se muestran la placa NVIDIA (si tenés), los discos y la zona térmica de la placa madre.",
   "en": "Shows temperatures and usage while you use the PC, saves the maximum reached and beeps if something goes over the limit. To see all sensors (processor included), install Libre Hardware Monitor from the Install tab, open it and leave it open: Chauri Tune reads its data. Without it, the NVIDIA card (if you have one), the disks and the motherboard thermal zone are shown."
- },
- {
-  "c": "x",
-  "es": "Iniciar monitor",
-  "en": "Start monitor"
  },
  {
   "c": "x",
@@ -15416,8 +17611,8 @@
  },
  {
   "c": "x",
-  "es": "Carpeta.",
-  "en": "Folder."
+  "es": "Excluir del análisis en tiempo real las bibliotecas de juegos y las cachés de shaders acorta cargas y la compilación de shaders. A cambio, un archivo malicioso guardado ahí no se detectaría al abrirlo: hacelo solo si instalás juegos desde tiendas oficiales. Chauri Tune no cambia la configuración del antivirus: te muestra las carpetas detectadas en tu PC (y las copia al portapapeles) y abre Seguridad de Windows. Ahí: Protección contra virus y amenazas &gt; Administrar la configuración &gt; Exclusiones &gt; Agregar o quitar exclusiones &gt; Carpeta.",
+  "en": "Excluding game libraries and shader caches from real-time scanning shortens loading and shader compilation. In exchange, a malicious file saved there would not be detected when it is opened: do it only if you install games from official stores. Chauri Tune does not change the antivirus settings: it shows you the folders detected on your PC (and copies them to the clipboard) and opens Windows Security. There: Virus &amp; threat protection &gt; Manage settings &gt; Exclusions &gt; Add or remove exclusions &gt; Folder."
  },
  {
   "c": "x",
@@ -15476,8 +17671,8 @@
  },
  {
   "c": "x",
-  "es": "Muestra qué carpetas ocupan más lugar, con una barra para cada una. Tocá una carpeta para ver qué tiene adentro. Solo lee: no borra nada.",
-  "en": "Shows which folders take up the most space, with a bar for each one. Click a folder to see what is inside. It only reads: it does not delete anything."
+  "es": "Muestra qué carpetas ocupan más lugar, con una barra para cada una. Tocá una carpeta para ver qué tiene adentro. \"Archivos olvidados\" busca lo que suele quedar tirado: descargas de más de 500 MB, volcados de errores, la instalación anterior de Windows y cachés. Las búsquedas se pueden cancelar en cualquier momento. Solo lee: no borra nada.",
+  "en": "Shows which folders take up the most space, with a bar for each one. Click a folder to see what is inside. \"Forgotten files\" looks for what usually gets left behind: downloads larger than 500 MB, error dumps, the previous Windows installation and caches. You can cancel a search at any time. It only reads: it does not delete anything."
  },
  {
   "c": "x",
@@ -15488,11 +17683,6 @@
   "c": "x",
   "es": "Subir un nivel",
   "en": "Up one level"
- },
- {
-  "c": "x",
-  "es": "Archivos más grandes",
-  "en": "Largest files"
  },
  {
   "c": "x",
@@ -15508,6 +17698,56 @@
   "c": "x",
   "es": "C:\\",
   "en": "C:\\"
+ },
+ {
+  "c": "x",
+  "es": "Los 30 archivos más pesados de la carpeta o el disco que elegiste",
+  "en": "The 30 largest files in the folder or drive you chose"
+ },
+ {
+  "c": "x",
+  "es": "Archivos más grandes",
+  "en": "Largest files"
+ },
+ {
+  "c": "x",
+  "es": "Descargas y temporales de más de 500 MB, volcados de errores (.dmp), Windows.old y cachés",
+  "en": "Downloads and temporary files larger than 500 MB, error dumps (.dmp), Windows.old and caches"
+ },
+ {
+  "c": "x",
+  "es": "Archivos olvidados",
+  "en": "Forgotten files"
+ },
+ {
+  "c": "x",
+  "es": "Cancelar la búsqueda",
+  "en": "Cancel the search"
+ },
+ {
+  "c": "x",
+  "es": "¿Qué programa usa un archivo?",
+  "en": "Which program is using a file?"
+ },
+ {
+  "c": "x",
+  "es": "Para cuando Windows dice que un archivo o una carpeta \"está en uso\" y no te deja borrarlo, moverlo ni cambiarle el nombre. Te dice qué programa lo tiene abierto, preguntándoselo a Windows con la misma función que usan los instaladores (Restart Manager). Con una carpeta se revisan hasta 20.000 archivos de adentro. No cierra ni cambia nada.",
+  "en": "For when Windows says a file or folder \"is in use\" and does not let you delete, move or rename it. It tells you which program has it open by asking Windows with the same feature installers use (Restart Manager). With a folder, up to 20,000 files inside it are checked. It does not close or change anything."
+ },
+ {
+  "c": "x",
+  "es": "Averiguar",
+  "en": "Find out"
+ },
+ {
+  "c": "x",
+  "es": "Elegir archivo...",
+  "en": "Choose file..."
+ },
+ {
+  "c": "x",
+  "es": "Pegá acá la ruta del archivo o la carpeta",
+  "en": "Paste the path of the file or folder here"
  },
  {
   "c": "x",
@@ -15652,7 +17892,12 @@
  {
   "c": "x",
   "es": "Junto al reloj queda un ícono que abre el panel rápido (liberar RAM, sonido, pantalla, modo partida y más).",
-  "en": "An icon stays next to the clock that opens the quick panel (free RAM, sound, display, game mode and more)."
+  "en": "An icon stays next to the clock that opens the quick panel (free RAM, sound, display, match mode and more)."
+ },
+ {
+  "c": "x",
+  "es": "Inicio de Windows y atajos de teclado",
+  "en": "Windows startup and keyboard shortcuts"
  },
  {
   "c": "x",
@@ -15681,8 +17926,8 @@
  },
  {
   "c": "x",
-  "es": "Ctrl + Alt + M abre el monitor de recursos, Ctrl + Alt + P el reproductor y Ctrl + Alt + R libera la RAM",
-  "en": "Ctrl + Alt + M opens the resource monitor, Ctrl + Alt + P the player and Ctrl + Alt + R frees RAM"
+  "es": "Ctrl + Alt + M abre el monitor de recursos, Ctrl + Alt + P el reproductor, Ctrl + Alt + R libera la RAM y Ctrl + Alt + T deja siempre visible la ventana activa",
+  "en": "Ctrl + Alt + M opens the resource monitor, Ctrl + Alt + P the player, Ctrl + Alt + R frees RAM and Ctrl + Alt + T keeps the active window always on top"
  },
  {
   "c": "x",
@@ -15806,6 +18051,11 @@
  },
  {
   "c": "s",
+  "es": "AVANZADO",
+  "en": "ADVANCED"
+ },
+ {
+  "c": "s",
   "es": "Nunca lo marca un perfil y pide confirmación.",
   "en": "No profile ever checks it and it asks for confirmation."
  },
@@ -15818,6 +18068,21 @@
   "c": "s",
   "es": "   (no aplica a tu versión de Windows)",
   "en": "   (does not apply to your Windows version)"
+ },
+ {
+  "c": "s",
+  "es": "Registro   {0}\\{1} = {2}  ({3}){4}",
+  "en": "Registry   {0}\\{1} = {2}  ({3}){4}"
+ },
+ {
+  "c": "s",
+  "es": "Servicio   {0} ({1}) -> {2}",
+  "en": "Service    {0} ({1}) -> {2}"
+ },
+ {
+  "c": "s",
+  "es": "Tarea      {0} -> desactivada",
+  "en": "Task       {0} -> disabled"
  },
  {
   "c": "s",
@@ -15861,6 +18126,16 @@
  },
  {
   "c": "s",
+  "es": "Comando    {0} {1}",
+  "en": "Command    {0} {1}"
+ },
+ {
+  "c": "s",
+  "es": "             al deshacer: vuelve al valor de antes (si no se puede leer: {0} {1})",
+  "en": "              on undo: returns to the previous value (if it cannot be read: {0} {1})"
+ },
+ {
+  "c": "s",
   "es": "             al deshacer: {0} {1}",
   "en": "              on undo: {0} {1}"
  },
@@ -15896,18 +18171,73 @@
  },
  {
   "c": "s",
+  "es": "Otro       {0}",
+  "en": "Other      {0}"
+ },
+ {
+  "c": "s",
   "es": "Cambios hechos a mano en la pestaña Servicios",
   "en": "Changes made by hand in the Services tab"
  },
  {
   "c": "s",
-  "es": "Arranques ocultos (pestaña Desinstalar)",
-  "en": "Hidden startups (Uninstall tab)"
+  "es": "Arranques ocultos (pestaña Arranque)",
+  "en": "Hidden startups (Startup tab)"
  },
  {
   "c": "s",
   "es": "Plan de energía \"Optimizador Competitivo\" (retirado: podía cerrar los juegos)",
   "en": "Power plan \"Optimizador Competitivo\" (retired: it could close games)"
+ },
+ {
+  "c": "s",
+  "es": "Tema claro u oscuro de Windows (Panel rápido)",
+  "en": "Windows light or dark theme (Quick panel)"
+ },
+ {
+  "c": "s",
+  "es": "Proxy de Windows desactivado (Salud)",
+  "en": "Windows proxy turned off (Health)"
+ },
+ {
+  "c": "s",
+  "es": "Líneas desactivadas del archivo hosts (Salud)",
+  "en": "Lines disabled in the hosts file (Health)"
+ },
+ {
+  "c": "s",
+  "es": "Carpetas que no existen sacadas de PATH (Salud)",
+  "en": "Missing folders removed from PATH (Health)"
+ },
+ {
+  "c": "s",
+  "es": "GPU de alto rendimiento para {0}",
+  "en": "High-performance GPU for {0}"
+ },
+ {
+  "c": "s",
+  "es": "Sin optimizaciones de pantalla completa para {0}",
+  "en": "No fullscreen optimizations for {0}"
+ },
+ {
+  "c": "s",
+  "es": "Otros cambios",
+  "en": "Other changes"
+ },
+ {
+  "c": "s",
+  "es": "Registro: {0}\\{1}",
+  "en": "Registry: {0}\\{1}"
+ },
+ {
+  "c": "s",
+  "es": "Servicio: {0}",
+  "en": "Service: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Tarea: {0}{1}",
+  "en": "Task: {0}{1}"
  },
  {
   "c": "s",
@@ -15928,6 +18258,11 @@
   "c": "s",
   "es": "Plan de energía propio",
   "en": "Custom power plan"
+ },
+ {
+  "c": "s",
+  "es": "Comando: {0}",
+  "en": "Command: {0}"
  },
  {
   "c": "s",
@@ -16181,6 +18516,11 @@
  },
  {
   "c": "s",
+  "es": "Deshacer: ",
+  "en": "Undo: "
+ },
+ {
+  "c": "s",
   "es": "se deshizo \"{0}\"",
   "en": "\"{0}\" undone"
  },
@@ -16341,6 +18681,16 @@
  },
  {
   "c": "s",
+  "es": "·  {0} servicios",
+  "en": "·  {0} services"
+ },
+ {
+  "c": "s",
+  "es": "·  {0} tareas programadas",
+  "en": "·  {0} scheduled tasks"
+ },
+ {
+  "c": "s",
   "es": "·  {0} cambios de energía",
   "en": "·  {0} power changes"
  },
@@ -16353,6 +18703,11 @@
   "c": "s",
   "es": "·  {0} cambios de otro tipo (red, USB, limpieza...)",
   "en": "·  {0} other changes (network, USB, cleanup...)"
+ },
+ {
+  "c": "s",
+  "es": "·  apps a quitar: {0}",
+  "en": "·  apps to remove: {0}"
  },
  {
   "c": "s",
@@ -16521,8 +18876,18 @@
  },
  {
   "c": "s",
+  "es": "Plan Competitivo (retirado)",
+  "en": "Competitive plan (retired)"
+ },
+ {
+  "c": "s",
   "es": "Listo. Si querés el máximo rendimiento sin ese problema, aplicá el plan \"Máximo\" de tu procesador en Ajustes > Procesador y energía.",
   "en": "Done. If you want maximum performance without that problem, apply your processor's \"Máximo\" plan in Tweaks > Processor and power."
+ },
+ {
+  "c": "s",
+  "es": "No estoy seguro",
+  "en": "I am not sure"
  },
  {
   "c": "s",
@@ -16736,6 +19101,11 @@
  },
  {
   "c": "s",
+  "es": "Otro",
+  "en": "Other"
+ },
+ {
+  "c": "s",
   "es": "¿Usás mapas, el clima de tu zona o \"Buscar mi dispositivo\"?",
   "en": "Do you use maps, local weather or \"Find my device\"?"
  },
@@ -16871,6 +19241,16 @@
  },
  {
   "c": "s",
+  "es": "{0} preguntas",
+  "en": "{0} questions"
+ },
+ {
+  "c": "s",
+  "es": "Terminar",
+  "en": "Finish"
+ },
+ {
+  "c": "s",
   "es": "Elegí una opción para seguir.",
   "en": "Choose an option to continue."
  },
@@ -16931,6 +19311,16 @@
  },
  {
   "c": "s",
+  "es": "FPS promedio",
+  "en": "Average FPS"
+ },
+ {
+  "c": "s",
+  "es": "FPS 1 % low (estabilidad)",
+  "en": "1 % low FPS (stability)"
+ },
+ {
+  "c": "s",
   "es": "Se guardó una medición de \"antes\" de optimizar (pestaña Inicio > Antes y después).",
   "en": "A \"before\" measurement was saved before optimizing (Home tab > Before and after)."
  },
@@ -16958,6 +19348,11 @@
   "c": "s",
   "es": "Medición de \"después\" guardada. Ya podés crear la tarjeta para compartir.",
   "en": "\"After\" measurement saved. You can now create the card to share."
+ },
+ {
+  "c": "s",
+  "es": "igual",
+  "en": "same"
  },
  {
   "c": "s",
@@ -17286,8 +19681,18 @@
  },
  {
   "c": "s",
+  "es": "== Avisos ==",
+  "en": "== Notices =="
+ },
+ {
+  "c": "s",
   "es": "== Estado de cada ajuste (en efecto / en parte / no) ==",
   "en": "== Status of each tweak (active / partial / no) =="
+ },
+ {
+  "c": "s",
+  "es": "{0,-24} {1,-8} cambios guardados: {2}",
+  "en": "{0,-24} {1,-8} saved changes: {2}"
  },
  {
   "c": "s",
@@ -17346,6 +19751,11 @@
  },
  {
   "c": "s",
+  "es": "{0} ajustes",
+  "en": "{0} tweaks"
+ },
+ {
+  "c": "s",
   "es": "Recomendación de cada ajuste",
   "en": "Recommendation of each tweak"
  },
@@ -17366,6 +19776,16 @@
  },
  {
   "c": "s",
+  "es": "Perfiles",
+  "en": "Profiles"
+ },
+ {
+  "c": "s",
+  "es": "{0} caracteres",
+  "en": "{0} characters"
+ },
+ {
+  "c": "s",
   "es": "Aplicar todos los ajustes en simulación",
   "en": "Apply all tweaks in simulation"
  },
@@ -17378,6 +19798,11 @@
   "c": "s",
   "es": "Medir antes y después",
   "en": "Measure before and after"
+ },
+ {
+  "c": "s",
+  "es": "arranque={0} s, procesos={1}, servicios={2}, inicio={3}, RAM={4} GB",
+  "en": "boot={0} s, processes={1}, services={2}, startup={3}, RAM={4} GB"
  },
  {
   "c": "s",
@@ -17436,6 +19861,11 @@
  },
  {
   "c": "s",
+  "es": "RAM {0} a {1} MT/s (garantizado: {2})",
+  "en": "RAM {0} at {1} MT/s (guaranteed: {2})"
+ },
+ {
+  "c": "s",
   "es": "RAM: Windows no informa la velocidad (normal en máquinas virtuales)",
   "en": "RAM: Windows does not report the speed (normal on virtual machines)"
  },
@@ -17448,6 +19878,11 @@
   "c": "s",
   "es": "Lista de programas instalados",
   "en": "List of installed programs"
+ },
+ {
+  "c": "s",
+  "es": "{0} programas",
+  "en": "{0} programs"
  },
  {
   "c": "s",
@@ -17478,6 +19913,16 @@
   "c": "s",
   "es": "{0} dispositivos con batería informada",
   "en": "{0} devices with reported battery"
+ },
+ {
+  "c": "s",
+  "es": "Limpieza profunda: medir",
+  "en": "Deep cleanup: measure"
+ },
+ {
+  "c": "s",
+  "es": "informes {0}, instaladores {1}, registros {2}",
+  "en": "reports {0}, installers {1}, logs {2}"
  },
  {
   "c": "s",
@@ -17516,6 +19961,11 @@
  },
  {
   "c": "s",
+  "es": "{0} monitores, {1} ajustables",
+  "en": "{0} monitors, {1} adjustable"
+ },
+ {
+  "c": "s",
   "es": "Salida de audio (Core Audio): listar y cambiar en simulación",
   "en": "Audio output (Core Audio): list and switch in simulation"
  },
@@ -17536,6 +19986,16 @@
  },
  {
   "c": "s",
+  "es": "{0} pantallas: {1}",
+  "en": "{0} displays: {1}"
+ },
+ {
+  "c": "s",
+  "es": "{0} {1} a {2} Hz (admite {3})",
+  "en": "{0} {1} at {2} Hz (supports {3})"
+ },
+ {
+  "c": "s",
   "es": "Modo presentación en simulación",
   "en": "Presentation mode in simulation"
  },
@@ -17553,6 +20013,66 @@
   "c": "s",
   "es": "menú con {0} opciones, panel abierto: {1}, {2} acciones rápidas en el buscador",
   "en": "menu with {0} options, panel opened: {1}, {2} quick actions in search"
+ },
+ {
+  "c": "s",
+  "es": "Ventanas para dejar siempre visibles y tema de Windows en simulación",
+  "en": "Windows to keep on top and Windows theme in simulation"
+ },
+ {
+  "c": "s",
+  "es": "{0} ventanas abiertas, {1} fijas",
+  "en": "{0} open windows, {1} on top"
+ },
+ {
+  "c": "s",
+  "es": "Placa de video y pantalla completa por juego en simulación",
+  "en": "Graphics card and fullscreen per game in simulation"
+ },
+ {
+  "c": "s",
+  "es": "{0} programas con GPU de alto rendimiento, {1} sin optimizaciones de pantalla completa",
+  "en": "{0} programs with the high-performance GPU, {1} without fullscreen optimizations"
+ },
+ {
+  "c": "s",
+  "es": "Red y entorno de Windows (proxy, archivo hosts y PATH)",
+  "en": "Windows network and environment (proxy, hosts file and PATH)"
+ },
+ {
+  "c": "s",
+  "es": "proxy activo: {0}, {1} entradas en hosts, {2} carpetas de PATH que no existen",
+  "en": "proxy active: {0}, {1} entries in hosts, {2} PATH folders that do not exist"
+ },
+ {
+  "c": "s",
+  "es": "Qué programa usa un archivo (Restart Manager)",
+  "en": "Which program is using a file (Restart Manager)"
+ },
+ {
+  "c": "s",
+  "es": "Windows no dijo qué programa tiene abierto el archivo de prueba",
+  "en": "Windows did not say which program has the test file open"
+ },
+ {
+  "c": "s",
+  "es": "lo detecta bien",
+  "en": "detected correctly"
+ },
+ {
+  "c": "s",
+  "es": "Búsqueda de archivos olvidados: empezar y cancelar",
+  "en": "Forgotten files search: start and cancel"
+ },
+ {
+  "c": "s",
+  "es": "la búsqueda no se canceló",
+  "en": "the search was not canceled"
+ },
+ {
+  "c": "s",
+  "es": "{0} lugares, {1} archivos vistos, cancelada en {2} ms",
+  "en": "{0} places, {1} files seen, canceled in {2} ms"
  },
  {
   "c": "s",
@@ -17586,6 +20106,11 @@
  },
  {
   "c": "s",
+  "es": ", conviene actualizarlo",
+  "en": ", worth updating"
+ },
+ {
+  "c": "s",
   "es": "sin placa NVIDIA, AMD o Intel reconocida",
   "en": "no recognized NVIDIA, AMD or Intel card"
  },
@@ -17598,6 +20123,16 @@
   "c": "s",
   "es": "{0} datos acumulados (en simulación no se suma nada)",
   "en": "{0} accumulated items (nothing is added in simulation)"
+ },
+ {
+  "c": "s",
+  "es": "Atajo Ctrl + Alt + C",
+  "en": "Ctrl + Alt + C shortcut"
+ },
+ {
+  "c": "s",
+  "es": "registrado",
+  "en": "registered"
  },
  {
   "c": "s",
@@ -17696,6 +20231,11 @@
  },
  {
   "c": "s",
+  "es": "Anti-cheats: no tocar juegos protegidos",
+  "en": "Anti-cheats: leave protected games alone"
+ },
+ {
+  "c": "s",
   "es": "no reconoció {0}",
   "en": "it did not recognize {0}"
  },
@@ -17721,8 +20261,18 @@
  },
  {
   "c": "s",
+  "es": "GPU {0}, disco {1}, red {2}, {3} procesos",
+  "en": "GPU {0}, disk {1}, network {2}, {3} processes"
+ },
+ {
+  "c": "s",
   "es": "Guía personalizada",
   "en": "Personalized guide"
+ },
+ {
+  "c": "s",
+  "es": "Chauri Tune {0} · autoprueba · {1}",
+  "en": "Chauri Tune {0} · self-test · {1}"
  },
  {
   "c": "s",
@@ -17743,6 +20293,61 @@
   "c": "d",
   "es": "Autoprueba terminada: {0} pasos bien y {1} con error.`n`nEl informe quedó en el Escritorio:`n{2}",
   "en": "Self-test finished: {0} steps OK and {1} with errors.`n`nThe report is on the Desktop:`n{2}"
+ },
+ {
+  "c": "s",
+  "es": "herramientas para jugar|gaming tools",
+  "en": "herramientas para jugar|gaming tools"
+ },
+ {
+  "c": "s",
+  "es": "modo juego automático|automatic game mode",
+  "en": "modo juego automático|automatic game mode"
+ },
+ {
+  "c": "s",
+  "es": "optimizar un juego|optimize a specific game",
+  "en": "optimizar un juego|optimize a specific game"
+ },
+ {
+  "c": "s",
+  "es": "monitor de recursos|resource monitor",
+  "en": "monitor de recursos|resource monitor"
+ },
+ {
+  "c": "s",
+  "es": "qué programa usa un archivo|which program is using a file",
+  "en": "qué programa usa un archivo|which program is using a file"
+ },
+ {
+  "c": "s",
+  "es": "^red y entorno|^network and environment",
+  "en": "^red y entorno|^windows network and environment"
+ },
+ {
+  "c": "s",
+  "es": "^barra de tareas|^taskbar",
+  "en": "^barra de tareas|^taskbar"
+ },
+ {
+  "c": "s",
+  "es": "salida de audio|audio output",
+  "en": "salida de audio|audio output"
+ },
+ {
+  "c": "s",
+  "es": "al cerrar la ventana|when closing the window",
+  "en": "al cerrar la ventana|when closing the window"
+ },
+ {
+  "c": "s",
+  "es": "^versión$|^version$",
+  "en": "^versión$|^version$"
+ },
+ {
+  "c": "s",
+  "es": "inicio de windows y atajos|windows startup and keyboard shortcuts",
+  "en": "inicio de windows y atajos|windows startup and keyboard shortcuts"
  },
  {
   "c": "s",
@@ -17906,8 +20511,18 @@
  },
  {
   "c": "s",
+  "es": "quita apps",
+  "en": "removes apps"
+ },
+ {
+  "c": "s",
   "es": "servicios",
   "en": "services"
+ },
+ {
+  "c": "s",
+  "es": "tareas programadas",
+  "en": "scheduled tasks"
  },
  {
   "c": "s",
@@ -17928,6 +20543,11 @@
   "c": "s",
   "es": "energía de USB",
   "en": "USB power"
+ },
+ {
+  "c": "s",
+  "es": "limpieza",
+  "en": "cleanup"
  },
  {
   "c": "s",
@@ -17976,6 +20596,16 @@
  },
  {
   "c": "s",
+  "es": "Modo simple",
+  "en": "Simple mode"
+ },
+ {
+  "c": "s",
+  "es": "Modo avanzado",
+  "en": "Advanced mode"
+ },
+ {
+  "c": "s",
   "es": "Estás viendo solo lo esencial. Tocá para ver todas las pestañas y opciones (Ctrl + M). F1: atajos de teclado.",
   "en": "You are seeing only the essentials. Click to see all tabs and options (Ctrl + M). F1: keyboard shortcuts."
  },
@@ -17983,6 +20613,16 @@
   "c": "s",
   "es": "Estás viendo todas las opciones. Tocá para ver solo lo esencial (Ctrl + M). F1: atajos de teclado.",
   "en": "You are seeing all options. Click to see only the essentials (Ctrl + M). F1: keyboard shortcuts."
+ },
+ {
+  "c": "s",
+  "es": " (1 mejora activa)",
+  "en": " (1 active improvement)"
+ },
+ {
+  "c": "s",
+  "es": " ({0} mejoras activas)",
+  "en": " ({0} active improvements)"
  },
  {
   "c": "s",
@@ -17998,6 +20638,11 @@
   "c": "s",
   "es": "Se optimizó el {0:dd/MM} a las {0:HH:mm}. Si cambiaste algo (empezaste a usar una impresora, auriculares Bluetooth o una VPN) o la usás para otra cosa, volvé a responder las preguntas.",
   "en": "It was optimized on {0:dd/MM} at {0:HH:mm}. If you changed something (started using a printer, Bluetooth headphones or a VPN) or use it for something else, answer the questions again."
+ },
+ {
+  "c": "s",
+  "es": "Volver a responder",
+  "en": "Answer again"
  },
  {
   "c": "s",
@@ -18201,6 +20846,26 @@
  },
  {
   "c": "s",
+  "es": "pantallazo azul",
+  "en": "blue screen"
+ },
+ {
+  "c": "s",
+  "es": "pantallazos azules",
+  "en": "blue screens"
+ },
+ {
+  "c": "s",
+  "es": "apagado inesperado",
+  "en": "unexpected shutdown"
+ },
+ {
+  "c": "s",
+  "es": "apagados inesperados",
+  "en": "unexpected shutdowns"
+ },
+ {
+  "c": "s",
   "es": "Última optimización: {0:dd/MM/yyyy} a las {0:HH:mm} · 1 cambio que podés deshacer con un clic. Si notás algo raro desde entonces (algo que no conecta, un juego que se cierra), deshacela.",
   "en": "Last optimization: {0:dd/MM/yyyy} at {0:HH:mm} · 1 change you can undo with one click. If you notice something odd since then (something that does not connect, a game that closes), undo it."
  },
@@ -18223,6 +20888,11 @@
   "c": "s",
   "es": "Programa de Windows que corre en segundo plano, sin ventana (por ejemplo, el de impresión o el de Bluetooth).",
   "en": "A Windows program that runs in the background, without a window (for example, the printing or Bluetooth one)."
+ },
+ {
+  "c": "s",
+  "es": "tarea programada",
+  "en": "scheduled task"
  },
  {
   "c": "s",
@@ -18485,9 +21155,14 @@
   "en": "Glossary: what each technical word means"
  },
  {
+  "c": "s",
+  "es": "Glosario",
+  "en": "Glossary"
+ },
+ {
   "c": "h",
-  "es": "Atajos de teclado\r\n\r\nF1              Esta ayuda\r\nF5              Volver a revisar el estado de los ajustes\r\nF11             Pantalla completa (F11 o Esc para salir)\r\nCtrl + 1 a 9    Ir a la pestaña 1 a 9 (de las que estás viendo)\r\nCtrl + K        Buscar en todo Chauri Tune: pestañas, secciones, ajustes, programas y herramientas\r\nCtrl + F        Buscar en la pestaña que estás viendo (Ajustes, Instalar, Desinstalar, Arranque o Servicios)\r\nCtrl + Enter    Aplicar los ajustes marcados (en la pestaña Ajustes)\r\nCtrl + M        Cambiar entre modo simple y avanzado\r\nCtrl + T        Pasar al tema siguiente\r\nEsc             Borrar la búsqueda en la que estás escribiendo\r\n\r\nDesde cualquier programa (con Chauri Tune abierto o junto al reloj):\r\nCtrl + Alt + C  Panel rápido\r\nCtrl + Alt + M  Monitor de recursos\r\nCtrl + Alt + P  Reproductor de música\r\nCtrl + Alt + R  Liberar la memoria RAM\r\n\r\nLínea de comandos (desde PowerShell como administrador, sin abrir la ventana):\r\n\r\n  .\\ChauriTune.ps1 -Ayuda\r\n  .\\ChauriTune.ps1 -Listar\r\n  .\\ChauriTune.ps1 -Perfil gaming              (simula: muestra qué haría)\r\n  .\\ChauriTune.ps1 -Perfil gaming -Aplicar     (aplica de verdad)\r\n  .\\ChauriTune.ps1 -Ids priv-telemetria,svc-xbox -Aplicar\r\n  .\\ChauriTune.ps1 -DeshacerUltima",
-  "en": "Keyboard shortcuts\r\n\r\nF1              This help\r\nF5              Check the status of the settings again\r\nF11             Full screen (F11 or Esc to exit)\r\nCtrl + 1 to 9   Go to tab 1 to 9 (of the ones you are seeing)\r\nCtrl + K        Search all of Chauri Tune: tabs, sections, settings, programs and tools\r\nCtrl + F        Search in the tab you are viewing (Tweaks, Install, Uninstall, Startup or Services)\r\nCtrl + Enter    Apply the checked settings (in the Tweaks tab)\r\nCtrl + M        Switch between simple and advanced mode\r\nCtrl + T        Switch to the next theme\r\nEsc             Clear the search you are typing in\r\n\r\nFrom any program (with Chauri Tune open or next to the clock):\r\nCtrl + Alt + C  Quick panel\r\nCtrl + Alt + M  Resource monitor\r\nCtrl + Alt + P  Music player\r\nCtrl + Alt + R  Free up RAM\r\n\r\nCommand line (from PowerShell as administrator, without opening the window):\r\n\r\n  .\\ChauriTune.ps1 -Ayuda\r\n  .\\ChauriTune.ps1 -Listar\r\n  .\\ChauriTune.ps1 -Perfil gaming              (simulates: shows what it would do)\r\n  .\\ChauriTune.ps1 -Perfil gaming -Aplicar     (applies for real)\r\n  .\\ChauriTune.ps1 -Ids priv-telemetria,svc-xbox -Aplicar\r\n  .\\ChauriTune.ps1 -DeshacerUltima"
+  "es": "Atajos de teclado\r\n\r\nF1              Esta ayuda\r\nF5              Volver a revisar el estado de los ajustes\r\nF11             Pantalla completa (F11 o Esc para salir)\r\nCtrl + 1 a 9    Ir a la pestaña 1 a 9 (de las que estás viendo)\r\nCtrl + K        Buscar en todo Chauri Tune: pestañas, secciones, ajustes, programas y herramientas\r\nCtrl + F        Buscar en la pestaña que estás viendo (Ajustes, Instalar, Desinstalar, Arranque o Servicios)\r\nCtrl + Enter    Aplicar los ajustes marcados (en la pestaña Ajustes)\r\nCtrl + M        Cambiar entre modo simple y avanzado\r\nCtrl + T        Pasar al tema siguiente\r\nEsc             Borrar la búsqueda en la que estás escribiendo\r\n\r\nDesde cualquier programa (con Chauri Tune abierto o junto al reloj):\r\nCtrl + Alt + C  Panel rápido\r\nCtrl + Alt + M  Monitor de recursos\r\nCtrl + Alt + P  Reproductor de música\r\nCtrl + Alt + R  Liberar la memoria RAM\r\nCtrl + Alt + T  Dejar siempre visible la ventana activa (o soltarla)\r\n\r\nLínea de comandos (desde PowerShell como administrador, sin abrir la ventana):\r\n\r\n  .\\ChauriTune.ps1 -Ayuda\r\n  .\\ChauriTune.ps1 -Listar\r\n  .\\ChauriTune.ps1 -Perfil gaming              (simula: muestra qué haría)\r\n  .\\ChauriTune.ps1 -Perfil gaming -Aplicar     (aplica de verdad)\r\n  .\\ChauriTune.ps1 -Ids priv-telemetria,svc-xbox -Aplicar\r\n  .\\ChauriTune.ps1 -DeshacerUltima",
+  "en": "Keyboard shortcuts\r\n\r\nF1              This help\r\nF5              Check the status of the settings again\r\nF11             Full screen (F11 or Esc to exit)\r\nCtrl + 1 to 9   Go to tab 1 to 9 (of the ones you are seeing)\r\nCtrl + K        Search all of Chauri Tune: tabs, sections, settings, programs and tools\r\nCtrl + F        Search in the tab you are viewing (Tweaks, Install, Uninstall, Startup or Services)\r\nCtrl + Enter    Apply the checked settings (in the Tweaks tab)\r\nCtrl + M        Switch between simple and advanced mode\r\nCtrl + T        Switch to the next theme\r\nEsc             Clear the search you are typing in\r\n\r\nFrom any program (with Chauri Tune open or next to the clock):\r\nCtrl + Alt + C  Quick panel\r\nCtrl + Alt + M  Resource monitor\r\nCtrl + Alt + P  Music player\r\nCtrl + Alt + R  Free up RAM\r\nCtrl + Alt + T  Keep the active window always on top (or release it)\r\n\r\nCommand line (from PowerShell as administrator, without opening the window):\r\n\r\n  .\\ChauriTune.ps1 -Ayuda\r\n  .\\ChauriTune.ps1 -Listar\r\n  .\\ChauriTune.ps1 -Perfil gaming              (simulates: shows what it would do)\r\n  .\\ChauriTune.ps1 -Perfil gaming -Aplicar     (applies for real)\r\n  .\\ChauriTune.ps1 -Ids priv-telemetria,svc-xbox -Aplicar\r\n  .\\ChauriTune.ps1 -DeshacerUltima"
  },
  {
   "c": "s",
@@ -18498,6 +21173,16 @@
   "c": "s",
   "es": "Chauri Tune {0} · detectando tu equipo...",
   "en": "Chauri Tune {0} · detecting your PC..."
+ },
+ {
+  "c": "s",
+  "es": "Equipo: {0} · {1}",
+  "en": "PC: {0} · {1}"
+ },
+ {
+  "c": "s",
+  "es": "VPN detectada: {0}",
+  "en": "VPN detected: {0}"
  },
  {
   "c": "s",
@@ -18523,6 +21208,11 @@
   "c": "s",
   "es": "\"{0}\" se omite: es incompatible con \"{1}\".",
   "en": "\"{0}\" is skipped: it is incompatible with \"{1}\"."
+ },
+ {
+  "c": "s",
+  "es": "{0} ajustes elegidos{1}.",
+  "en": "{0} tweaks chosen{1}."
  },
  {
   "c": "s",
@@ -18566,13 +21256,13 @@
  },
  {
   "c": "s",
-  "es": "instalado",
-  "en": "installed"
+  "es": "Ya está en tu PC: ",
+  "en": "Already on your PC: "
  },
  {
   "c": "s",
-  "es": "Ya está en tu PC: ",
-  "en": "Already on your PC: "
+  "es": " · {0} recomendados",
+  "en": " · {0} recommended"
  },
  {
   "c": "s",
@@ -18716,6 +21406,11 @@
  },
  {
   "c": "s",
+  "es": "Modo partida: {0}",
+  "en": "Match mode: {0}"
+ },
+ {
+  "c": "s",
   "es": "Brillo de los monitores",
   "en": "Monitor brightness"
  },
@@ -18766,6 +21461,16 @@
  },
  {
   "c": "s",
+  "es": "Autoprueba",
+  "en": "Self-test"
+ },
+ {
+  "c": "s",
+  "es": "Revisar estado actual",
+  "en": "Check current status"
+ },
+ {
+  "c": "s",
   "es": "Ver como tarjetas",
   "en": "View as cards"
  },
@@ -18783,6 +21488,11 @@
   "c": "s",
   "es": "GPU para mis juegos",
   "en": "GPU for my games"
+ },
+ {
+  "c": "s",
+  "es": "Medir FPS",
+  "en": "Measure FPS"
  },
  {
   "c": "s",
@@ -18881,13 +21591,28 @@
  },
  {
   "c": "s",
-  "es": "Archivos más grandes",
-  "en": "Largest files"
+  "es": "Borrar restos",
+  "en": "Delete leftovers"
+ },
+ {
+  "c": "s",
+  "es": "Red y entorno de Windows",
+  "en": "Windows network and environment"
  },
  {
   "c": "s",
   "es": "Marcá al menos una carpeta.",
   "en": "Check at least one folder."
+ },
+ {
+  "c": "s",
+  "es": "Medir temporales",
+  "en": "Measure temp files"
+ },
+ {
+  "c": "s",
+  "es": "Archivos temporales",
+  "en": "Temporary files"
  },
  {
   "c": "s",
@@ -18898,6 +21623,16 @@
   "c": "s",
   "es": "Listo: el tamaño de la caché se ve en cada tarjeta.",
   "en": "Done: the cache size is shown on each card."
+ },
+ {
+  "c": "s",
+  "es": "Mis apps",
+  "en": "My apps"
+ },
+ {
+  "c": "s",
+  "es": "Ordenar mis apps",
+  "en": "Sort my apps"
  },
  {
   "c": "s",
@@ -18926,13 +21661,13 @@
  },
  {
   "c": "s",
-  "es": "Atajos activados: Ctrl + Alt + M (monitor), Ctrl + Alt + P (reproductor) y Ctrl + Alt + R (liberar RAM).",
-  "en": "Shortcuts on: Ctrl + Alt + M (monitor), Ctrl + Alt + P (player) and Ctrl + Alt + R (free RAM)."
+  "es": "Atajos activados: Ctrl + Alt + M (monitor), Ctrl + Alt + P (reproductor), Ctrl + Alt + R (liberar RAM) y Ctrl + Alt + T (ventana siempre visible).",
+  "en": "Shortcuts on: Ctrl + Alt + M (monitor), Ctrl + Alt + P (player), Ctrl + Alt + R (free RAM) and Ctrl + Alt + T (window always on top)."
  },
  {
   "c": "s",
-  "es": "Atajos de monitor, reproductor y RAM desactivados.",
-  "en": "Monitor, player and RAM shortcuts turned off."
+  "es": "Atajos de monitor, reproductor, RAM y ventana siempre visible desactivados.",
+  "en": "Monitor, player, RAM and always-on-top window shortcuts turned off."
  },
  {
   "c": "s",
@@ -18950,9 +21685,24 @@
   "en": "Check at least one program."
  },
  {
+  "c": "s",
+  "es": "Instalar programas",
+  "en": "Install programs"
+ },
+ {
   "c": "d",
   "es": "Se van a desinstalar:`n`n$lista`n`n¿Continuar?",
   "en": "These will be uninstalled:`n`n$lista`n`nContinue?"
+ },
+ {
+  "c": "s",
+  "es": "Desinstalar programas",
+  "en": "Uninstall programs"
+ },
+ {
+  "c": "s",
+  "es": "Actualizar programas",
+  "en": "Update programs"
  },
  {
   "c": "s",
@@ -18977,7 +21727,7 @@
  {
   "c": "d",
   "es": "¿Querés salir de Chauri Tune o dejarlo junto al reloj?`n`nJunto al reloj queda su ícono, casi sin usar recursos. Un clic abre el panel rápido (liberar RAM, sonido, pantalla, modo partida, arreglos y más); doble clic vuelve a abrir la ventana.",
-  "en": "Do you want to exit Chauri Tune or leave it next to the clock?`n`nNext to the clock you get its icon, using almost no resources. One click opens the quick panel (free RAM, sound, display, game mode, fixes and more); double-click opens the window again."
+  "en": "Do you want to exit Chauri Tune or leave it next to the clock?`n`nNext to the clock you get its icon, using almost no resources. One click opens the quick panel (free RAM, sound, display, match mode, fixes and more); double-click opens the window again."
  },
  {
   "c": "d",
@@ -18998,6 +21748,11 @@
   "c": "s",
   "es": "Versión {0}  ·  {2} {1}",
   "en": "Version {0}  ·  {2} {1}"
+ },
+ {
+  "c": "s",
+  "es": "Iniciando...",
+  "en": "Starting..."
  },
  {
   "c": "s",
@@ -19071,6 +21826,11 @@
  },
  {
   "c": "s",
+  "es": "Listo.",
+  "en": "Ready."
+ },
+ {
+  "c": "s",
   "es": "El modo presentación sigue activo (escritorio sin íconos y sin notificaciones). Para apagarlo: panel rápido (clic en el ícono junto al reloj) > Salir de presentación, o Configuración > Modo presentación.",
   "en": "Presentation mode is still on (desktop without icons and without notifications). To turn it off: quick panel (click the icon next to the clock) > Exit presentation, or Settings > Presentation mode."
  },
@@ -19113,6 +21873,11 @@
   "c": "s",
   "es": "Chauri Tune funciona en Windows 11 y en Windows 10 versión 1809 o posterior (incluida la LTSC 2019). Actualizá Windows desde Windows Update y volvé a abrirlo.",
   "en": "Chauri Tune works on Windows 11 and on Windows 10 version 1809 or later (including LTSC 2019). Update Windows from Windows Update and open it again."
+ },
+ {
+  "c": "s",
+  "es": "Chauri Tune: iniciando...",
+  "en": "Chauri Tune: starting..."
  },
  {
   "c": "s",

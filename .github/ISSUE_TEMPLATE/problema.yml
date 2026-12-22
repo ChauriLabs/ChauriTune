@@ -1,0 +1,27 @@
+name: Problema · Problem
+description: Algo no funciona como debería. · Something does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Si algo dejó de andar después de optimizar, podés volver atrás ahora mismo: **Inicio › Deshacer la última optimización**, o doble clic en `Rescate-ChauriTune.bat`. Esta consulta es pública: no pongas datos personales.
+
+        If something stopped working after optimizing, you can go back right now: **Home › Undo the last optimization**, or double-click `Rescate-ChauriTune.bat`. This page is public: do not include personal data.
+  - type: input
+    id: windows
+    attributes:
+      label: Windows
+      description: Qué Windows usás. · Which Windows you use.
+      placeholder: Windows 11 25H2
+  - type: input
+    id: version
+    attributes:
+      label: Versión de Chauri Tune · Chauri Tune version
+      description: Está en el título de la ventana. · It is in the window title.
+      value: "8.0"
+  - type: textarea
+    id: detalle
+    attributes:
+      label: Detalle · Details
+      description: Qué hiciste, qué esperabas y qué pasó. Si aparece un mensaje, copialo entero. · What you did, what you expected and what happened. If there is a message, copy all of it.

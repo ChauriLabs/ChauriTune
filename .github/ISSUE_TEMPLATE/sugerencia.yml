@@ -1,0 +1,21 @@
+name: Sugerencia · Suggestion
+description: Una idea para mejorar Chauri Tune. · An idea to improve Chauri Tune.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Contá qué te gustaría poder hacer. Esta consulta es pública: no pongas datos personales.
+
+        Tell us what you would like to be able to do. This page is public: do not include personal data.
+  - type: input
+    id: windows
+    attributes:
+      label: Windows
+      description: Qué Windows usás. · Which Windows you use.
+      placeholder: Windows 11 25H2
+  - type: textarea
+    id: detalle
+    attributes:
+      label: Detalle · Details
+      description: Para qué te serviría y cómo te imaginás que funcione. · What you would use it for and how you picture it working.

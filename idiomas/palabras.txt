@@ -117,3 +117,331 @@ Sonido	Son = 'Sonido'
 Pantalla (Hz)	Hz = 'Pantalla \(Hz\)'
 Subir	'Subir' \} else \{ 'Bajar'
 Bajar	'Subir' \} else \{ 'Bajar'
+Siempre visible	(Avisar-App|Mosaico-Panel 0xE718) 'Siempre visible'
+1 ventana	Cant \$n '1 ventana'
+{0} ventanas	Cant \$n '1 ventana'
+Quitado: {0}	Registrar \('Quitado: 
+GPU alta	Boton-PrefJuego 'gpu'
+Proxy activo: {0}	'Proxy activo: \{0\}' -f
+Bloquea {0}	'Bloquea \{0\}'
+Manda {0} a {1}	'Manda \{0\} a \{1\}'
+Limpiar PATH	Correr-Tarea 'Limpiar PATH'
+{0} {1} archivos revisados.	\$b\.Esp\.Text
+Archivos temporales: {0}	Grupo-Olvidados \('Archivos temporales
+Ir a limpiarlos	'Ir a limpiarlos'
+Ocupan {0}.	'Ocupan \{0\}\.'
+1 programa tiene abierto "{1}":	TxtUsoInfo\.Text
+{0} programas tienen abierto "{1}":	TxtUsoInfo\.Text
+{0} (PID {1}) usa {2} archivos.	usa \{2\} archivos
+Ventana siempre visible	Top = 'Ventana siempre visible'
+{0} ventanas abiertas, {1} fijas	ventanas abiertas, \{1\} fijas
+claro	\{ 'claro' \} else \{ 'oscuro' \}
+oscuro	\{ 'claro' \} else \{ 'oscuro' \}
+Chauri Tune {0} · autoprueba · {1}	'Chauri Tune \{0\} · autoprueba
+# Frases sin acentos ni palabras que delaten el idioma (el extractor no las reconoce solo).
+Terminado: {0}	.
+Aplicado: {0}	.
+Restaurado: {0}	.
+Servicio restaurado: {0}	.
+Tarea desactivada: {0}	.
+Tarea reactivada: {0}	.
+App quitada: {0}	.
+Limpiado {0}: {1} archivos borrados (~{2} MB liberados)	.
+{0}: {1} archivos (~{2} MB).	.
+{0}: {1} archivos borrados ({2} liberados)	.
+{0} (puede tardar)...	.
+Listo: {0}	.
+Activada: {0}	.
+Activar: {0}	.
+Instalar: {0}	.
+Instalando {0}...	.
+Desinstalar: {0}	.
+Actualizando programas (puede tardar varios minutos)...	.
+Programas actualizados.	.
+Programas reinstalados.	.
+Reinstalar programas	.
+Instalar programas	.
+Desinstalar programas	.
+Actualizar programas	.
+Restableciendo Winsock...	.
+Restablecer red	.
+Carpeta renombrada: {0}	.
+Pausa quitada: Windows Update vuelve a funcionar normalmente.	.
+Pausar Windows Update	.
+Reanudar Windows Update	.
+Prioridad fija quitada: {0}	.
+Prioridad Alta fija: {0}	.
+Copiando {0} ({1})...	.
+{0}: copiado.	.
+{0}: cancelado.	.
+Hora sincronizada: {0:dd/MM/yyyy HH:mm:ss}.	.
+Disco {0}: {1} libres ({2:N0} %).	.
+Chauri Tune: disco casi lleno	.
+Juego detectado ({0}).	.
+Partida: {0}	.
+Modo partida: {0}	.
+Jugaste {0} a {1}	.
+Inicio {0}: {1}	.
+Archivo: {0}	.
+PresentMon instalado.	.
+PresentMon listo: 	.
+Instalar PresentMon	.
+Perfil "{0}" borrado.	.
+Perfil "{0}" exportado a {1}	.
+Exportar perfil	.
+Mi perfil	.
+falta: {0}	.
+Mis apps: 1 app detectada.	.
+Mis apps: {0} apps detectadas.	.
+{0} elementos seleccionados.	.
+Deshacer: 	.
+Optimizar mis apps	.
+Limpiar temporales	.
+Limpiar archivos temporales	.
+Optimizar unidades	.
+Respaldar drivers	.
+Arranques ocultos	.
+Desactivar arranques ocultos	.
+Analizar espacio: 	.
+Analizar espacio	.
+Limpieza profunda	.
+Limpieza profunda: medir	.
+Archivos olvidados	.
+Archivos temporales	.
+Medir temporales	.
+Modo juego fijo	(Seccion|Correr-Tarea) 'Modo juego fijo'
+Revisar estado actual	.
+Borrar restos	.
+Mis apps	.
+Ordenar mis apps	.
+Desinstalar	Seccion 'Desinstalar'|Correr-Tarea 'Desinstalar'
+Medir FPS	Correr-Tarea 'Medir FPS'
+Medir FPS: 	.
+Autoprueba	.
+Servicio: 	.
+Plan Competitivo (retirado)	.
+Glosario	.
+Ocultar detalle  	.
+Pantalla completa (F11)	.
+Tema: 	.
+ aplicado	.
+AVANZADO	.
+Salir	'Dejar junto al reloj', 'Salir'
+Listo.	Paso-Splash 'Listo\.'
+Chauri Tune: iniciando...	.
+Cerrar	\$bc\.Content = 'Cerrar'
+Volver a responder	.
+Modo avanzado	.
+Modo simple	.
+ (1 mejora activa)	.
+ ({0} mejoras activas)	.
+ · mostrando {0}	.
+no arranca	.
+a mano	.
+desactivada	.
+activada	.
+Liberar RAM	.
+Borrar temporales	.
+Modo partida	.
+Mantener despierta	.
+Pantalla	Mosaico-Panel 0xE7F4 'Pantalla'
+Liberar memoria	ShowBalloonTip\(4000|T = 'Liberar memoria'
+liberar memoria ram	.
+modo presentacion stream grabar compartir pantalla notificaciones iconos escritorio	.
+tema claro oscuro modo noche windows dark light	.
+siempre visible encima fijar ventana always on top	.
+ solucionar arreglar problema	.
+{0} salida audio sonido parlantes auriculares altavoces monitor headset	.
+{0} hz frecuencia pantalla monitor	.
+Pantalla {0} a {1} Hz	.
+{0} optimizaciones restauradas	.
+1 problema resuelto	.
+{0} problemas resueltos	.
+{0}: temperatura	.
+{0}: uso	.
+Disco {0}	.
+pantalla a {0} Hz	.
+notificaciones	\$vuelto\.Add
+temporizador	\$vuelto\.Add
+1 programa reabierto	.
+{0} programas reabiertos	.
+midiendo...	.
+  ·  carpeta: 	.
+Nombre (Z-A)	BtnAppsOrdNombre
+Nombre (A-Z)	BtnAppsOrdNombre
+uso	fecha = 'más antiguos'; uso = 'uso'
+desconocido	'Unknown' \{ 'desconocido'
+todo	nf = @\{ todos = 'todo'
+programas	nf = @\{ todos = 'todo'
+Limpiado (~{0} MB): {1}	.
+Programa	NombresTipoApp = @
+Juego	NombresTipoApp = @
+Tienda	NombresTipoApp = @
+igual	@\{ T = 'igual'
+== Equipo ==	.
+Iniciando...	.
+Claro	NombresTema = @
+Oscuro	NombresTema = @
+Medianoche	NombresTema = @
+Negro	NombresTema = @
+Rosa	NombresTema = @
+Cereza	NombresTema = @
+Atardecer	NombresTema = @
+Esmeralda	NombresTema = @
+Turquesa	NombresTema = @
+Memoria RAM	.
+Placa base	.
+Procesador	\$infoVer = @|\$filas\.Add\(@\('Cpu'
+Sistema	\$infoVer = @
+Equipo	\$infoVer = @
+{0} · {1} · {2} GB · estado: {3}	.
+no detectado	.
+no disponible	.
+VPN instalada	.
+{0} GB libres ({1} %)	.
+tipo no identificado	.
+Usuario actual	.
+Deshabilitados ({0})	.
+Apps preinstaladas	.
+Servicios	Grupo = 'Servicios'|'Servicios' = 0xE912; 'Rendimiento'|'svc-manual'\) \{ return
+Rendimiento	Grupo = 'Rendimiento'|; 'Rendimiento' = 0xEC4A
+Interfaz	Grupo = 'Interfaz'|'Interfaz' = 0xE7C4|'panel-tema'\) \{ return
+Mantenimiento	Grupo = 'Mantenimiento'|'Mantenimiento' = 0xE90F
+Juegos	'juego-\*'\) \{ return
+Otros cambios	.
+Quitar apps preinstaladas innecesarias	.
+Quitar Microsoft To Do	.
+Quitar OneDrive	.
+Desinstalar OneDrive	.
+Activar modo oscuro	.
+Desactivar SysMain (Superfetch)	.
+Desactivar Widgets	.
+Desactivar Teredo	.
+Desactivar LLMNR	.
+Mejor rendimiento	.
+Equilibrado	.
+Discos duros: nunca apagar	.
+Discos: nunca apagar	.
+Registro remoto	.
+Mapas descargados	.
+Captura SNMP	.
+Tarjetas inteligentes	.
+Servidor (compartir archivos e impresoras)	.
+Control parental	.
+Enrutador AllJoyn	.
+Apagar disco duro tras 0 minutos = nunca (enchufado)	.
+Suspender tras 0 minutos = nunca (enchufado)	.
+Liberar almacenamiento reservado	.
+efectos visuales	.
+servidores DNS	.
+no existe	.
+quita apps	.
+tareas programadas	.
+limpieza	Temp = @\(0xE74D, 'limpieza'\)
+Registro   {0}\{1} = {2}  ({3}){4}	.
+Servicio   {0} ({1}) -> {2}	.
+Tarea      {0} -> desactivada	.
+Comando    {0} {1}	.
+Otro       {0}	.
+Registro: {0}\{1}	.
+Servicio: {0}	.
+Tarea: {0}{1}	.
+Comando: {0}	.
+{0} ajustes	.
+ · {0} recomendados	.
+ (no reversible)	.
+·  {0} servicios	.
+·  {0} tareas programadas	.
+·  apps a quitar: {0}	.
+No estoy seguro	.
+Otro	@\('otro', 'Otro'\)
+{0} preguntas	.
+Terminar	.
+uso general	.
+Acceso remoto	.
+Microsoft Teams (trabajo)	.
+Visual C++ 2015-2022 (64 bits)	.
+Visual C++ 2015-2022 (32 bits)	.
+Visual C++ 2013 (32 bits)	.
+Visual C++ 2012 (32 bits)	.
+Visual C++ 2010 (32 bits)	.
+Visual C++ 2008 (32 bits)	.
+Visual C++ 2005 (32 bits)	.
+Programa	Tipo = 'Programa'; G = 
+{0} programas	.
+Cliente Telnet	.
+DirectPlay (juegos viejos)	.
+Cliente NFS	.
+Reiniciar Windows Update	.
+Elegir navegador predeterminado	.
+Optimizar unidades (TRIM / desfragmentar)	.
+Drivers NVIDIA (web oficial)	.
+Pantalla avanzada (Hz)	.
+Amazon AWS São Paulo (Brasil)	.
+Amazon AWS Ohio (EE. UU. centro)	.
+PASO 1 · PREPARAR WINDOWS	.
+PASO 6 · MONITOR	.
+Ventiladores: Smart Fan (tecla F6)	.
+Ventiladores: Q-Fan Control (tecla F6)	.
+Ventiladores: Hardware Monitor	.
+Ventiladores: H/W Monitor > Fan-Tastic Tuning	.
+  Almacenamiento:	.
+Memoria RAM: {0} GB {1}.	.
+Pantalla a {0} Hz.	.
+  [ ] Memoria RAM: 	.
+ con 	\$gpu\.Vram
+Procesadores Intel: ajustes recomendados	.
+Procesadores AMD Ryzen: ajustes recomendados	.
+tarea programada	.
+FPS prom.	.
+  FPS promedio: {0:+0.0;-0.0;0.0} %      1 % low: {1:+0.0;-0.0;0.0} %	.
+FPS promedio	.
+FPS 1 % low (estabilidad)	.
+DISCOS	.
+MEMORIA RAM	.
+estado: 	.
+desgaste: {0} %	.
+temperatura: {0} °C	.
+[juego] 	.
+no tiene driver instalado	.
+  Apagados inesperados (Kernel-Power 41): {0}	.
+  Pantallazos azules: {0}	.
+pantallazo azul	.
+pantallazos azules	.
+apagado inesperado	.
+apagados inesperados	.
+dispositivo PCI {0:X4}:{1:X4}	.
+procesador (corregido)	.
+memoria RAM (corregido)	.
+procesador (grave)	.
+memoria RAM (grave)	.
+Fuente: 	.
+prioridad Alta	.
+   [hardware, audio o seguridad: mejor no tocarlo]	.
+Escritorio	nombresCopia = @
+Documentos	nombresCopia = @
+Descargas	nombresCopia = @
+Imagenes	nombresCopia = @
+Musica	nombresCopia = @
+Partidas guardadas	.
+Equipo: {0}  ·  Fecha: {1:yyyy-MM-dd HH:mm}	.
+Fecha: 	.
+Chauri Tune - MODO RESCATE	.
+VPN detectada: {0}	.
+{0} ajustes elegidos{1}.	.
+Equipo: {0} · {1}	.
+Perfiles	\$paso 'Perfiles'
+registrado	.
+== Avisos ==	.
+{0,-24} {1,-8} cambios guardados: {2}	.
+{0} caracteres	.
+arranque={0} s, procesos={1}, servicios={2}, inicio={3}, RAM={4} GB	.
+RAM {0} a {1} MT/s (garantizado: {2})	.
+informes {0}, instaladores {1}, registros {2}	.
+{0} monitores, {1} ajustables	.
+{0} pantallas: {1}	.
+{0} {1} a {2} Hz (admite {3})	.
+, conviene actualizarlo	.
+Atajo Ctrl + Alt + C	.
+Anti-cheats: no tocar juegos protegidos	.
+GPU {0}, disco {1}, red {2}, {3} procesos	.

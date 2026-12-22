@@ -1,10 +1,10 @@
 ﻿# Chauri Tune (English)
 
-Free, open-source (GNU GPL v3) Windows optimizer and everyday toolkit, with no ads: optimize your PC to the max and keep a resource monitor, cleanup, a music player, audio and brightness controls at hand. Made by **Chauri**. Version {VERSION}.
+Free, open-source (GNU GPL v3) Windows optimizer and everyday toolkit, with no ads: optimize your PC to the max, make the taskbar yours, and keep a resource monitor, cleanup, a music player, audio and brightness controls at hand. Made by **Chauri**. Version {VERSION}.
 
 Community, help and new versions: **[Chauri Tune on Discord](https://discord.gg/ek6TN52VF)** (the community speaks Spanish).
 
-Chauri Tune leaves Windows 10 and 11 optimized right after a fresh install, and keeps it fast day to day: privacy, performance, processor and power plans, graphics card (NVIDIA, AMD and Intel), services, startup programs, games, health checks, a live resource monitor with RAMMap-style memory tools, backup and repairs. Every tweak explains what it changes, and almost everything can be undone with one click.
+Chauri Tune leaves Windows 10 and 11 optimized right after a fresh install, and keeps it fast day to day: privacy, performance, processor and power plans, graphics card (NVIDIA, AMD and Intel), services, startup programs, taskbar, games, health checks, a live resource monitor with RAMMap-style memory tools, backup and repairs. Each of its 203 tweaks explains what it changes, and almost everything can be undone with one click. Every PC only sees the ones that work on its Windows: 201 on Windows 11 24H2 or later and 181 on Windows 10.
 
 ## How to use it
 
@@ -21,6 +21,12 @@ The other files in the folder:
 
 ## Day-to-day features
 
+- **Taskbar:** 15 options in one group: icons on the left, ungrouped buttons with labels, small icons, "End task" on right-click, seconds in the clock, each monitor with its own windows, no Widgets, no Chat, no counters and more. They are Windows' own settings, nothing keeps running, the ones that are a matter of taste are never checked automatically, and undoing them brings back exactly what you had.
+- **Quick panel** (click the icon next to the clock, or Ctrl + Alt + C): free RAM, delete temporary files, keep awake, keep a window always on top (also Ctrl + Alt + T), Windows light or dark theme, brightness (if your screen allows it), refresh rate, power plan, audio output, microphone, volume per app and one-click fixes.
+- **Games:** on the card of each installed game, **High-perf GPU** (Windows always uses the most powerful graphics card) and **No FSO** (turns off fullscreen optimizations) with one click, showing whether they are already on. Automatic game mode, anti-cheat aware.
+- **Which program is using a file?** (Tools): for when Windows does not let you delete or move a file. It asks Windows (Restart Manager) and does not close anything.
+- **Forgotten files** (Tools): downloads and temporary files larger than 500 MB, error dumps, previous Windows installations and caches. It only shows them, and the search can be canceled.
+- **Windows network and environment** (Health): finds a proxy that was left on, sites blocked or redirected in the hosts file and PATH folders that no longer exist. Checking only reads, and anything you fix can be undone.
 - **Deep cleanup** (Tools): measures and deletes what Windows and drivers leave behind (crash reports, driver installer leftovers, old logs, old driver versions, old restore points, Windows.old). **Largest files** shows the 30 biggest files on the drive.
 - **Automatic tasks:** weekly temp cleanup, monthly deep cleanup, weekly health check and restore point, monthly review, low disk space alert, automatic light/dark theme, and an alert if a Windows update undid your optimizations.
 - **Repairs:** DISM/SFC, network reset, Windows Update reset, icon cache, Store cache, chkdsk scan, time sync, search index rebuild, print queue, Compact OS.

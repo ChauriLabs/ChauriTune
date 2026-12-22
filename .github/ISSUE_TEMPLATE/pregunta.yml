@@ -1,0 +1,21 @@
+name: Pregunta · Question
+description: Una duda sobre cómo funciona o cómo se usa Chauri Tune. · A question about how Chauri Tune works or how to use it.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Puede que tu duda ya esté respondida en las [preguntas frecuentes](https://chaurilabs.github.io/ChauriTune/#preguntas). Esta consulta es pública: no pongas datos personales.
+
+        Your question may already be answered in the [FAQ](https://chaurilabs.github.io/ChauriTune/#preguntas). This page is public: do not include personal data.
+  - type: input
+    id: windows
+    attributes:
+      label: Windows
+      description: Qué Windows usás. · Which Windows you use.
+      placeholder: Windows 11 25H2
+  - type: textarea
+    id: detalle
+    attributes:
+      label: Detalle · Details
+      description: Contá lo que querés saber, con el nombre del ajuste o de la pestaña si lo tenés. · What you want to know, with the name of the tweak or tab if you have it.

@@ -1,4 +1,5 @@
-/* Chauri Tune 8.0 · sitio web: temas en vivo, ES | EN, galería, verificador SHA-256 y botones de copiar.
+/* Chauri Tune 8.0 · sitio web: temas en vivo, ES | EN, galería, verificador SHA-256, preguntas frecuentes,
+   consultas a GitHub y botones de copiar.
    Sin dependencias. El español sale del propio HTML; acá están los textos en inglés. */
 (function () {
   'use strict';
@@ -6,8 +7,8 @@
   var REPO = 'https://github.com/ChauriLabs/ChauriTune';
   var DESCARGA = REPO + '/releases/latest/download/';
   var VT = {
-    es: 'https://www.virustotal.com/gui/file/c53b27c103d316f03a79fddc46bd3ac7d355b426420999cf0842c31706026102',
-    en: 'https://www.virustotal.com/gui/file/a9dabb5a758f8e6eda94b451dde35a9abaf2f0cd1b1c470a49f21318dd70496f'
+    es: 'https://www.virustotal.com/gui/file/31a39c1d4c8a3ace494a9175988e7c5f0133f8bdde3c5e7320b3d6835272bc55',
+    en: 'https://www.virustotal.com/gui/file/0d3b0440ac1b6cd341afa888dba81f8254619b362b3f99617f66c45be29e49de'
   };
   // Enlaces que cambian con el idioma elegido (data-enlace)
   var ENLACES = {
@@ -16,10 +17,10 @@
   };
   // Las 4 huellas SHA-256 oficiales de la versión 8.0
   var HUELLAS = {
-    'c53b27c103d316f03a79fddc46bd3ac7d355b426420999cf0842c31706026102': { archivo: 'ChauriTune-8.0.zip', idioma: 'es' },
-    'a9dabb5a758f8e6eda94b451dde35a9abaf2f0cd1b1c470a49f21318dd70496f': { archivo: 'ChauriTune-8.0-English.zip', idioma: 'en' },
-    '3134ec442108a3d761f8690de40e6172284c6e1abf31919447cbd6eeed7c2bf0': { archivo: 'ChauriTune.ps1', idioma: 'es' },
-    'a7b1a15b95517533d3bcf8590862b2340ec0a197ab54c9a01449492db8a49666': { archivo: 'ChauriTune.ps1', idioma: 'en' }
+    '31a39c1d4c8a3ace494a9175988e7c5f0133f8bdde3c5e7320b3d6835272bc55': { archivo: 'ChauriTune-8.0.zip', idioma: 'es' },
+    '0d3b0440ac1b6cd341afa888dba81f8254619b362b3f99617f66c45be29e49de': { archivo: 'ChauriTune-8.0-English.zip', idioma: 'en' },
+    'fa888750dbb731a4c5fb2b773406b242ee34759babbea1782b4586bbdff7afa5': { archivo: 'ChauriTune.ps1', idioma: 'es' },
+    '434c7b83e9f697bc1808a18095f17a5b05ae20ce0e9803540506cf8ca8e8c4b5': { archivo: 'ChauriTune.ps1', idioma: 'en' }
   };
   var TEMAS = ['oscuro', 'medianoche', 'claro', 'cereza', 'esmeralda'];
   var NOMBRES_TEMA = {
@@ -55,7 +56,7 @@
     chip3: 'No telemetry',
     chip4: 'Reversible changes',
     heroDescargar: 'Download Chauri Tune 8.0',
-    heroPeso: 'ChauriTune-8.0-English.zip · 592 KB',
+    heroPeso: 'ChauriTune-8.0-English.zip · 633 KB',
     heroCodigo: 'View the source code',
     heroVT: 'VirusTotal scan',
     heroNota: 'For Windows 11 and Windows 10 (1809 or later), with the PowerShell that comes with Windows. <a href="#verificar">Check the SHA-256 fingerprint</a>.',
@@ -72,29 +73,29 @@
     f1c: '“Undo the last optimization” in one click.',
     verCaptura: 'See screenshot',
     f2Titulo: 'Advanced mode',
-    f2Dato: '197 explained tweaks',
+    f2Dato: '203 explained tweaks',
     f2Texto: 'Privacy, performance, processor, graphics card, network and maintenance. Each tweak says whether it suits your PC and whether it is safe, and “See what changes ›” shows the exact change. You only see the ones that apply to your Windows and your hardware.',
     f2a: 'Basic, Gaming, Content creation, Work and Minimal profiles, plus your own (exportable to another PC).',
     f2b: 'Program installer with winget, and an uninstaller that checks that programs are really gone.',
     f2c: 'Startup and Services: what starts with Windows, with essential services protected and a way back.',
     f2d: 'Starts in simulation mode: you see what it would do without changing anything.',
     f3Titulo: 'Quick panel next to the clock',
-    f3Dato: '≈ 14–34 MB in the tray',
+    f3Dato: '≈ 14–35 MB in the tray · 0% processor',
     f3Texto: 'When you close the window, Chauri Tune can stay next to the clock using very little memory. One click on its icon opens a Windows 11-style panel in your theme’s colors.',
     f3a: 'Tiles you rearrange by dragging one onto another; the gear lets you pick which ones to show.',
-    f3b: 'Audio output, microphone and display refresh rate (Hz) in 1 click.',
-    f3c: 'Mini monitor, music player and Free RAM always at hand.',
-    f3d: 'Ctrl + Alt + C opens it from any program.',
-    f4Titulo: 'Match mode and Presentation mode',
+    f3b: 'Audio, microphone, brightness and display refresh rate (Hz) one click away.',
+    f3c: 'Keep the PC awake, Windows light or dark theme and a window always on top (Ctrl + Alt + T).',
+    f3d: 'Mini monitor, music player and Free RAM at hand. Ctrl + Alt + C opens it from any program.',
+    f4Titulo: 'Games and Match mode',
     f4Dato: '1 click to play · everything goes back afterwards',
     f4Texto: 'Match mode gets the PC ready to play: high-performance power plan, maximum refresh rate, no notifications and, if needed, the standby memory cleared. When you finish, everything goes back to how it was.',
-    f4a: 'Closes only the programs you choose.',
-    f4b: 'Restores everything even after a power outage.',
+    f4a: 'On each installed game: “High-perf GPU” (always the most powerful card) and “No FSO” (no fullscreen optimizations).',
+    f4b: 'Match mode closes only what you choose and restores everything, even after a power outage.',
     f4c: 'Presentation mode: a desktop without icons or notifications to share your screen or stream.',
     f4d: 'Never touches the priority of games with anti-cheat.',
     capturasAnte: 'Screenshots',
     capturasTitulo: 'This is Chauri Tune 8.0',
-    capturasIntro: 'Real screenshots of the app. They follow the theme you pick above: Light shows them in light mode, every other theme in dark mode. They show the Spanish version; the English one has the same screens in English.',
+    capturasIntro: 'Real screenshots of the app. They follow the theme you pick above: Light shows them in light mode, every other theme in dark mode.',
     galeriaAria: 'Chauri Tune screens',
     gModoSimple: 'Simple mode',
     gInicio: 'Home',
@@ -105,17 +106,17 @@
     gMonitor: 'Mini monitor',
     altModoSimple: 'Simple mode: the PC already optimized, with the button to answer again and the before-and-after table',
     altInicio: 'Home in advanced mode: optimizations in effect, active power plan and before and after',
-    altAjustes: 'Tweaks: profiles, status filters and tweak cards with “See what changes ›”',
-    altInstalar: 'Install: browsers with checkboxes, packs and search',
+    altAjustes: 'Tweaks: the Taskbar group, with what each option does, whether it is safe and “See what changes ›”',
+    altInstalar: 'Install: utilities with checkboxes, including PowerToys and Sysinternals Suite, packs and search',
     altDesinstalar: 'Uninstall: list of programs, games and Store apps with size and date',
-    altPanel: 'Quick panel: Free RAM, resource monitor, music player, microphone, sound, volume per app, temp files, fixes and Match mode',
+    altPanel: 'Quick panel: Free RAM, Match mode, Keep awake, Always on top, Display, Brightness, Windows theme, sound, monitor and more tiles',
     altMonitor: 'Mini monitor: processor, memory, graphics card and temperatures, with buttons to free RAM and delete temp files',
     cModoSimple: 'Simple mode: your PC’s status, the assistant and the before and after, without jargon.',
     cInicio: 'Home in advanced mode: which optimizations are in effect, the active power plan and simulation mode.',
-    cAjustes: 'Tweaks: each one says whether it suits you, whether it is safe, whether it can be undone from the app and exactly what it changes.',
+    cAjustes: 'Tweaks, showing the Taskbar group: each one says whether it suits you, whether it is safe, whether it can be undone from the app and exactly what it changes.',
     cInstalar: 'Install: programs by category and packs with winget, Windows’ official installer.',
     cDesinstalar: 'Uninstall: programs, games and Store apps with search, filters and their real size.',
-    cPanel: 'Quick panel next to the clock: tiles in the theme’s colors that you rearrange by dragging.',
+    cPanel: 'Quick panel next to the clock: tiles in the theme’s colors that you rearrange by dragging. “Brightness” only shows up if your screen allows it.',
     cMonitor: 'Mini monitor: a small window with processor, memory, graphics card and temperatures. Closed, it uses nothing.',
     transAnte: 'Transparency',
     transTitulo: 'Everything is visible, almost everything can be undone',
@@ -133,7 +134,7 @@
     nh4: 'Advanced tweaks are never checked automatically and ask for confirmation.',
     nh5: 'The few things that can’t be undone (removing preinstalled apps, OneDrive and cleanups) are marked before you apply them.',
     vtTitulo: 'VirusTotal scans',
-    vtTexto: 'Both version 8.0 packages have been scanned on VirusTotal. Each report’s address is the file’s SHA-256 fingerprint: the same one the verifier below recognizes.',
+    vtTexto: 'Each version 8.0 package has its own report on VirusTotal. The address is the file’s SHA-256 fingerprint: the same one the verifier below recognizes.',
     vtEs: 'VirusTotal · ChauriTune-8.0.zip (Spanish)',
     vtEn: 'VirusTotal · ChauriTune-8.0-English.zip (English)',
     vtNota: 'Some antivirus programs distrust scripts that ask for administrator rights and change Windows settings: it’s a common false alarm with optimizers. Don’t disable your antivirus: compare the fingerprint and, if you want, read the code.',
@@ -164,8 +165,8 @@
     tuIdioma: 'Your language',
     paqEs: 'Spanish',
     paqEn: 'English',
-    pesoEs: '629 KB · 643,966 bytes',
-    pesoEn: '592 KB · 606,093 bytes',
+    pesoEs: '672 KB · 687,923 bytes',
+    pesoEn: '633 KB · 647,925 bytes',
     descargarEs: 'Download in Spanish',
     descargarEn: 'Download in English',
     todasVersiones: 'All versions (Releases)',
@@ -188,7 +189,63 @@
     pieReleases: 'Releases',
     pieDiscord: 'Community on Discord (in Spanish)',
     pieCafecito: 'Buy me a coffee (Cafecito, Argentina)',
-    pieKofi: 'Support on Ko-fi'
+    pieKofi: 'Support on Ko-fi',
+    navPreguntas: 'FAQ',
+    fbTitulo: 'The taskbar your way',
+    fbDato: '15 options · nothing left running',
+    fbTexto: 'Everything about the taskbar in one group, with options Windows 10 and 11 already include. What you had is saved and, if you undo it, it comes back exactly the same.',
+    fba: 'Icons and Start button on the left, ungrouped buttons with labels, and small icons.',
+    fbb: '“End task” on right-click, seconds in the clock, and each monitor with its own windows.',
+    fbc: 'No Widgets, Chat, counters or flashing, if you don’t want them.',
+    fbd: 'The ones that are a matter of taste are never checked automatically.',
+    fuTitulo: 'Everyday utilities',
+    fuDato: 'Only when you ask for them',
+    fuTexto: 'What you usually look for in separate programs, built on Windows’ own features and with nothing to install.',
+    fua: 'Which program is using a file?: for when Windows won’t let you delete or move it.',
+    fub: 'Forgotten files: downloads over 500 MB, dumps, Windows.old and caches. It finds and shows them, it doesn’t delete.',
+    fuc: 'Windows network and environment: a proxy left on, the hosts file and PATH folders that no longer exist.',
+    fud: 'In Install, Microsoft’s suites: PowerToys and Sysinternals.',
+    gJuegos: 'Games',
+    altJuegos: 'Games: each installed game with its “High-perf GPU” and “No FSO” buttons',
+    cJuegos: 'Games: for each installed game, always use the most powerful graphics card or turn off fullscreen optimizations, in one click and with a way back.',
+    pregAnte: 'FAQ',
+    pregTitulo: 'What to know before you use it',
+    pregIntro: 'Short answers, based on what the code does and on what we measured.',
+    consTitulo: 'Do you have a question or suggestion?',
+    consTexto: 'Write it here and GitHub opens with everything filled in: all that’s left is to review and confirm.',
+    cons1: 'Fill in the title and, if you want, the details.',
+    cons2: 'GitHub opens in another tab with your message already written and labeled.',
+    cons3: 'Review it and confirm. The answer reaches you there.',
+    consCategoria: 'Category',
+    catPregunta: 'Question',
+    catSugerencia: 'Suggestion',
+    catProblema: 'Something isn’t working',
+    consWindows: 'Your Windows',
+    consTituloCampo: 'Short title',
+    consObligatorio: '(required)',
+    consTituloEj: 'E.g. How do I group the taskbar buttons again?',
+    consDetalle: 'Details',
+    consOpcional: '(optional)',
+    consDetalleEj: 'Tell us what you want to do or what happened, with the name of the tweak if you have it.',
+    consEnviar: 'Open on GitHub',
+    consDiscord: 'Ask on Discord',
+    consSinCuenta: 'No GitHub account? You don’t need one on Discord (the community speaks Spanish).',
+    consPrivacidad: 'This page doesn’t send or store what you write: it only builds the link. On GitHub your message is public: don’t include personal data.',
+    piePreguntas: 'FAQ and questions',
+    q_ps1: 'Why a single .ps1 file instead of an .exe program?',
+    a_ps1: '<p>Because you can read it before giving it permissions. <code>ChauriTune.ps1</code> is a single plain-text file, neither obfuscated nor encrypted: open it in Notepad and see what it changes and how it undoes it. With a closed <code>.exe</code>, all you can do is trust whoever made it.</p><p>It is also easier to check: the published SHA-256 fingerprint is that same file’s. The only compiled part is a small piece of C#, so it opens faster, and it is built on your PC from the same <code>.ps1</code>.</p>',
+    q_smartscreen: 'How do I open it if Windows stops me, and how do I know it is the original?',
+    a_smartscreen: '<ol><li>Check the <code>.zip</code>’s SHA-256 fingerprint with <a href="#verificar">the verifier on this page</a> or with <code>Get-FileHash</code>, and look at its <a data-enlace="vt" href="https://www.virustotal.com/gui/file/0d3b0440ac1b6cd341afa888dba81f8254619b362b3f99617f66c45be29e49de">VirusTotal report</a>.</li><li>Right-click the <code>.zip</code> › <strong>Properties</strong> › check <strong>Unblock</strong> › <strong>OK</strong>, and extract all of it into a folder.</li><li>Double-click <code>Iniciar-ChauriTune.bat</code>. If <strong>“Windows protected your PC”</strong> appears, click <strong>More info</strong> › <strong>Run anyway</strong>.</li></ol><p>SmartScreen shows that warning because the program is free and has no commercial signature, which is paid for every year. Don’t disable your antivirus to use it and, if the fingerprint doesn’t match, don’t run it.</p>',
+    q_anticheat: 'Can I get banned? Does it work with anti-cheat, Xbox and Game Pass?',
+    a_anticheat: '<p>Chauri Tune changes normal Windows settings: it doesn’t get into games, it doesn’t touch their files or memory, and it uses no drivers of its own or global keyboard or mouse hooks. It never changes the priority of games with anti-cheat (Vanguard, FACEIT, EAC, BattlEye, EA Javelin and others).</p><p>Some anti-cheats require Secure Boot or virtualization-based security (VBS). The tweak that turns it off is an advanced one, it is never checked automatically, and the app warns you if it finds a game that needs Secure Boot. If you use Xbox or Game Pass, say so in the assistant: it leaves their services as they are.</p>',
+    q_deshacer: 'How do I undo what I changed?',
+    a_deshacer: '<p>Before every change, the exact original value is saved in <code>C:\\ProgramData\\ChauriTune\\respaldo.json</code>. With it you can:</p><ul><li>Undo one tweak, or all of them, from <strong>History</strong>.</li><li>Click <strong>Undo the last optimization</strong> on Home.</li><li>If the window doesn’t open, double-click <code>Rescate-ChauriTune.bat</code> (“Rescue”): it undoes everything recorded without opening the interface.</li></ul><p>It also offers to create a Windows restore point before the first change. The few things that can’t be undone (removing preinstalled apps, OneDrive and cleanups) are marked before you apply them.</p>',
+    q_compatible: 'Does it work on laptops, on Windows 10 and on the latest versions of Windows 11?',
+    a_compatible: '<p>Yes. It works on Windows 11 (including 24H2, 25H2 and Insider builds) and on Windows 10 version 1809 or later, Home or Pro. Out of 203 tweaks, each PC sees the ones that work on its Windows: 201 on Windows 11 24H2 or later and 181 on Windows 10.</p><p>On laptops it doesn’t recommend anything that uses battery for no good reason and, if your device uses Modern Standby, it suggests the Windows Power mode instead of its own plan. On Windows Insider it doesn’t check the telemetry tweak automatically, because Insider needs it.</p>',
+    q_consumo: 'How much does it use next to the clock? Can I use it without keeping it open?',
+    a_consumo: '<p>Measured on our test PC: about 14 MB of RAM right after it hides, 35 MB after two minutes and 0% processor when idle. Memory can go up for a while (we have seen 140 MB) and it is compacted again every time you close the panel or the window.</p><p>You don’t have to keep it either: when you close the window, choose <strong>Exit</strong> and the tweaks stay applied with nothing running. Something only stays in the background if you turn on an automatic feature, and you can see and turn off all of them in <strong>Tools › Automatic tasks</strong>.</p>',
+    q_barra: 'How does the taskbar customization work? Does it slow the PC down?',
+    a_barra: '<p>It uses Windows’ own options: align to the left, ungroup buttons, small icons, “End task” on right-click, seconds in the clock, each monitor with its own windows, no Widgets or Chat, and more. It doesn’t replace the taskbar or leave any program running, so performance doesn’t change. The only one that makes the clock work a little more is showing the seconds, and its description says so.</p><p>Each PC sees the ones that exist in its version of Windows, the ones that are a matter of taste are never checked automatically and, when you undo them, you get back what you had.</p>'
   };
 
   // Mensajes que arma el verificador y los botones de copiar
@@ -203,6 +260,12 @@
       copiado: 'Copiado',
       copiadoAviso: 'Copiado al portapapeles.',
       noCopiado: 'No se pudo copiar: seleccioná el texto y copialo a mano.',
+      consFalta: 'Escribí un título breve para poder abrir la consulta.',
+      consAbierta: 'Se abrió GitHub en otra pestaña con tu consulta. Si no la ves,',
+      consEnlace: 'abrila desde acá',
+      consCortada: 'El detalle era muy largo para un enlace: quedó copiado entero para que lo pegues en GitHub.',
+      consPegar: 'El texto completo quedó copiado: pegalo acá.',
+      consPie: 'Enviado desde la web de Chauri Tune 8.0',
       idiomas: { es: 'español', en: 'inglés' }
     },
     en: {
@@ -215,6 +278,12 @@
       copiado: 'Copied',
       copiadoAviso: 'Copied to the clipboard.',
       noCopiado: 'Couldn’t copy: select the text and copy it manually.',
+      consFalta: 'Write a short title so your message can be opened.',
+      consAbierta: 'GitHub opened in another tab with your message. If you don’t see it,',
+      consEnlace: 'open it from here',
+      consCortada: 'The details were too long for a link: the full text was copied so you can paste it on GitHub.',
+      consPegar: 'The full text was copied: paste it here.',
+      consPie: 'Sent from the Chauri Tune 8.0 website',
       idiomas: { es: 'Spanish', en: 'English' }
     }
   };
@@ -281,6 +350,10 @@
     $$('[data-paquete]').forEach(function (c) { c.classList.toggle('actual', c.getAttribute('data-paquete') === idioma); });
     ponerNombreTema();
     pintarResultados();
+    ponerCapturas();
+    escribirDatosPreguntas();
+    pintarErrorConsulta();
+    pintarEstadoConsulta();
     raiz.classList.remove('idioma-pendiente');
     if (guardar) { try { localStorage.setItem('ct-idioma', idioma); } catch (e) { /* sin almacenamiento */ } }
   }
@@ -291,7 +364,7 @@
     if (n) n.textContent = NOMBRES_TEMA[idioma][tema];
   }
   function ponerCapturas() {
-    var v = tema === 'claro' ? 'claro' : 'oscuro';
+    var v = (tema === 'claro' ? 'claro' : 'oscuro') + (idioma === 'en' ? '-en' : '');
     $$('img[data-cap]').forEach(function (img) {
       var base = 'assets/' + img.getAttribute('data-cap') + '-' + v;
       if (img.hasAttribute('data-grande')) {
@@ -568,12 +641,162 @@
     });
   }
 
+  // ---- Preguntas frecuentes ----
+  function abrirPregunta(item, si) {
+    item.classList.toggle('abierta', si);
+    $('.pregunta-boton', item).setAttribute('aria-expanded', String(si));
+  }
+  function iniciarPreguntas() {
+    var lista = $('#listaPreguntas');
+    if (!lista) return;
+    var items = $$('.pregunta', lista);
+    var botones = $$('.pregunta-boton', lista);
+    items.forEach(function (it, i) { abrirPregunta(it, i === 0); });
+    lista.addEventListener('click', function (e) {
+      var b = e.target.closest('.pregunta-boton');
+      if (!b) return;
+      var it = b.closest('.pregunta');
+      abrirPregunta(it, !it.classList.contains('abierta'));
+    });
+    // Con el teclado, las flechas pasan de una pregunta a otra
+    lista.addEventListener('keydown', function (e) {
+      var i = botones.indexOf(document.activeElement);
+      if (i < 0) return;
+      var n = null;
+      if (e.key === 'ArrowDown') n = (i + 1) % botones.length;
+      else if (e.key === 'ArrowUp') n = (i - 1 + botones.length) % botones.length;
+      else if (e.key === 'Home') n = 0;
+      else if (e.key === 'End') n = botones.length - 1;
+      if (n !== null) { e.preventDefault(); botones[n].focus(); }
+    });
+    // Un enlace directo a una pregunta (#faq-…) la abre
+    function desdeDireccion() {
+      var it = document.getElementById(location.hash.slice(1));
+      if (it && it.classList.contains('pregunta')) abrirPregunta(it, true);
+    }
+    window.addEventListener('hashchange', desdeDireccion);
+    desdeDireccion();
+  }
+  // Datos estructurados (FAQPage) con el mismo texto y el mismo idioma que se ven en la página
+  function textoPlano(el) {
+    var c = el.cloneNode(true);
+    $$('p, li', c).forEach(function (n) { n.appendChild(document.createTextNode(' ')); });
+    return c.textContent.replace(/\s+/g, ' ').trim();
+  }
+  function escribirDatosPreguntas() {
+    var s = $('#faqDatos');
+    if (!s) return;
+    var datos = { '@context': 'https://schema.org', '@type': 'FAQPage', inLanguage: idioma, mainEntity: [] };
+    $$('.pregunta').forEach(function (p) {
+      datos.mainEntity.push({
+        '@type': 'Question',
+        name: textoPlano($('.pregunta-boton', p)),
+        acceptedAnswer: { '@type': 'Answer', text: textoPlano($('.respuesta-texto', p)) }
+      });
+    });
+    s.textContent = JSON.stringify(datos, null, 1).replace(/</g, '\\u003c');
+  }
+
+  // ---- Consultas: arma el enlace a GitHub con el formulario completo. Esta página no envía ni guarda nada ----
+  // La etiqueta la pone la plantilla de cada categoría (.github/ISSUE_TEMPLATE): así funciona para cualquier cuenta.
+  var PLANTILLAS = { pregunta: 'pregunta.yml', sugerencia: 'sugerencia.yml', problema: 'problema.yml' };
+  var LARGO_MAXIMO = 7500; // GitHub rechaza las direcciones más largas; se cuenta como queda si antes hay que iniciar sesión
+  var consulta = { falta: false, url: '', cortada: false };
+
+  function codificar(t) {
+    var c;
+    try { c = encodeURIComponent(t); } catch (e) { c = encodeURIComponent(t.replace(/[\uD800-\uDFFF]/g, '')); }
+    return c.replace(/%20/g, '+');
+  }
+  function enlaceConsulta(d, detalle) {
+    var q = [['template', PLANTILLAS[d.categoria] || PLANTILLAS.pregunta], ['title', d.titulo], ['windows', d.windows]];
+    if (detalle) q.push(['detalle', detalle]);
+    return REPO + '/issues/new?' + q.map(function (p) { return p[0] + '=' + codificar(p[1]); }).join('&');
+  }
+  function entra(url) { return encodeURIComponent(url).length <= LARGO_MAXIMO; }
+  function armarConsulta(d) {
+    var pie = '\n\n---\n_' + MSG[idioma].consPie + '_';
+    var url = enlaceConsulta(d, d.detalle ? d.detalle + pie : '');
+    if (entra(url)) return { url: url, cortada: false };
+    var n = d.detalle.length;
+    do {
+      n = Math.floor(n * 0.9);
+      url = enlaceConsulta(d, d.detalle.slice(0, n).replace(/[\uD800-\uDBFF]$/, '') + '…\n\n**' + MSG[idioma].consPegar + '**' + pie);
+    } while (!entra(url) && n > 0);
+    return { url: url, cortada: true };
+  }
+  function abrirAparte(url) {
+    var a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+  function pintarErrorConsulta() {
+    var p = $('#cError'), t = $('#cTitulo');
+    if (!p || !t) return;
+    p.hidden = !consulta.falta;
+    p.textContent = consulta.falta ? MSG[idioma].consFalta : '';
+    if (consulta.falta) t.setAttribute('aria-invalid', 'true'); else t.removeAttribute('aria-invalid');
+  }
+  function pintarEstadoConsulta() {
+    var caja = $('#cEstado');
+    if (!caja) return;
+    caja.textContent = '';
+    if (!consulta.url) return;
+    var m = MSG[idioma];
+    var p = document.createElement('p');
+    p.appendChild(icono('i-check'));
+    var t = document.createElement('span');
+    var a = document.createElement('a');
+    a.href = consulta.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = m.consEnlace;
+    t.appendChild(document.createTextNode(m.consAbierta + ' '));
+    t.appendChild(a);
+    t.appendChild(document.createTextNode('.' + (consulta.cortada ? ' ' + m.consCortada : '')));
+    p.appendChild(t);
+    caja.appendChild(p);
+  }
+  function iniciarConsulta() {
+    var f = $('#formConsulta'), titulo = $('#cTitulo');
+    if (!f || !titulo) return;
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var d = {
+        categoria: $('#cCategoria').value,
+        windows: $('#cWindows').value,
+        titulo: titulo.value.replace(/\s+/g, ' ').trim(),
+        detalle: $('#cDetalle').value.trim()
+      };
+      consulta = { falta: !d.titulo, url: '', cortada: false };
+      if (d.titulo) {
+        var r = armarConsulta(d);
+        consulta.url = r.url;
+        consulta.cortada = r.cortada;
+        // Si no entra entero, primero se copia (la página todavía tiene el foco) y después se abre
+        if (r.cortada) copiarTexto(d.detalle).then(function () { abrirAparte(r.url); });
+        else abrirAparte(r.url);
+      } else titulo.focus();
+      pintarErrorConsulta();
+      pintarEstadoConsulta();
+    });
+    titulo.addEventListener('input', function () {
+      if (consulta.falta && titulo.value.trim()) { consulta.falta = false; pintarErrorConsulta(); }
+    });
+  }
+
   function iniciar() {
     guardarOriginales();
     iniciarMenuTema();
     iniciarGaleria();
     iniciarVerificador();
     iniciarCopiar();
+    iniciarPreguntas();
+    iniciarConsulta();
     $$('[data-idioma]').forEach(function (b) {
       b.addEventListener('click', function () { aplicarIdioma(b.getAttribute('data-idioma'), true); });
     });

@@ -1,0 +1,9 @@
+# Sin consultas en blanco: así cada una llega con lo necesario para poder responderla.
+blank_issues_enabled: false
+contact_links:
+  - name: Comunidad en Discord · Discord community
+    url: https://discord.gg/ek6TN52VF
+    about: Ayuda y charla sin cuenta de GitHub. · Help and chat without a GitHub account (the community speaks Spanish).
+  - name: Preguntas frecuentes · FAQ
+    url: https://chaurilabs.github.io/ChauriTune/#preguntas
+    about: SmartScreen, anti-cheat, cómo deshacer los cambios, consumo y más. · SmartScreen, anti-cheat, undoing changes, resource usage and more.
