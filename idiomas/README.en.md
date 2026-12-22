@@ -2,7 +2,7 @@
 
 Free, open-source (GNU GPL v3) Windows optimizer and everyday toolkit, with no ads: optimize your PC to the max, make the taskbar yours, and keep a resource monitor, cleanup, a music player, audio and brightness controls at hand. Made by **Chauri**. Version {VERSION}.
 
-Community, help and new versions: **[Chauri Tune on Discord](https://discord.gg/ek6TN52VF)** (the community speaks Spanish).
+Community, help and new versions: **[Chauri Tune on Discord](https://chaurilabs.github.io/ChauriTune/discord/)** (the community speaks Spanish).
 
 Chauri Tune leaves Windows 10 and 11 optimized right after a fresh install, and keeps it fast day to day: privacy, performance, processor and power plans, graphics card (NVIDIA, AMD and Intel), services, startup programs, taskbar, games, health checks, a live resource monitor with RAMMap-style memory tools, backup and repairs. Each of its 203 tweaks explains what it changes, and almost everything can be undone with one click. Every PC only sees the ones that work on its Windows: 201 on Windows 11 24H2 or later and 181 on Windows 10.
 

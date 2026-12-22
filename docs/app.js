@@ -7,8 +7,8 @@
   var REPO = 'https://github.com/ChauriLabs/ChauriTune';
   var DESCARGA = REPO + '/releases/latest/download/';
   var VT = {
-    es: 'https://www.virustotal.com/gui/file/31a39c1d4c8a3ace494a9175988e7c5f0133f8bdde3c5e7320b3d6835272bc55',
-    en: 'https://www.virustotal.com/gui/file/0d3b0440ac1b6cd341afa888dba81f8254619b362b3f99617f66c45be29e49de'
+    es: 'https://www.virustotal.com/gui/file/ed9ad85fcdeac66f01c47dba28f64f563acebb60dc7f95421b1b48edb0b91feb',
+    en: 'https://www.virustotal.com/gui/file/a928dde18a145bfcefb5d5dc28a37ecb781e1ac4425ad3542f3f71d48a68a37f'
   };
   // Enlaces que cambian con el idioma elegido (data-enlace)
   var ENLACES = {
@@ -17,10 +17,10 @@
   };
   // Las 4 huellas SHA-256 oficiales de la versión 8.0
   var HUELLAS = {
-    '31a39c1d4c8a3ace494a9175988e7c5f0133f8bdde3c5e7320b3d6835272bc55': { archivo: 'ChauriTune-8.0.zip', idioma: 'es' },
-    '0d3b0440ac1b6cd341afa888dba81f8254619b362b3f99617f66c45be29e49de': { archivo: 'ChauriTune-8.0-English.zip', idioma: 'en' },
-    'fa888750dbb731a4c5fb2b773406b242ee34759babbea1782b4586bbdff7afa5': { archivo: 'ChauriTune.ps1', idioma: 'es' },
-    '434c7b83e9f697bc1808a18095f17a5b05ae20ce0e9803540506cf8ca8e8c4b5': { archivo: 'ChauriTune.ps1', idioma: 'en' }
+    'ed9ad85fcdeac66f01c47dba28f64f563acebb60dc7f95421b1b48edb0b91feb': { archivo: 'ChauriTune-8.0.zip', idioma: 'es' },
+    'a928dde18a145bfcefb5d5dc28a37ecb781e1ac4425ad3542f3f71d48a68a37f': { archivo: 'ChauriTune-8.0-English.zip', idioma: 'en' },
+    'a316c9dc3571297dd1c42be567c841a0cf2b53fda125745216bfde930284317f': { archivo: 'ChauriTune.ps1', idioma: 'es' },
+    '6969a3030c937f91c1e9457e85734d0fc9375227fd3e16b7950420ed16c8953d': { archivo: 'ChauriTune.ps1', idioma: 'en' }
   };
   var TEMAS = ['oscuro', 'medianoche', 'claro', 'cereza', 'esmeralda'];
   var NOMBRES_TEMA = {
@@ -165,8 +165,8 @@
     tuIdioma: 'Your language',
     paqEs: 'Spanish',
     paqEn: 'English',
-    pesoEs: '672 KB · 687,923 bytes',
-    pesoEn: '633 KB · 647,925 bytes',
+    pesoEs: '672 KB · 688,068 bytes',
+    pesoEn: '633 KB · 648,008 bytes',
     descargarEs: 'Download in Spanish',
     descargarEn: 'Download in English',
     todasVersiones: 'All versions (Releases)',
@@ -235,7 +235,7 @@
     q_ps1: 'Why a single .ps1 file instead of an .exe program?',
     a_ps1: '<p>Because you can read it before giving it permissions. <code>ChauriTune.ps1</code> is a single plain-text file, neither obfuscated nor encrypted: open it in Notepad and see what it changes and how it undoes it. With a closed <code>.exe</code>, all you can do is trust whoever made it.</p><p>It is also easier to check: the published SHA-256 fingerprint is that same file’s. The only compiled part is a small piece of C#, so it opens faster, and it is built on your PC from the same <code>.ps1</code>.</p>',
     q_smartscreen: 'How do I open it if Windows stops me, and how do I know it is the original?',
-    a_smartscreen: '<ol><li>Check the <code>.zip</code>’s SHA-256 fingerprint with <a href="#verificar">the verifier on this page</a> or with <code>Get-FileHash</code>, and look at its <a data-enlace="vt" href="https://www.virustotal.com/gui/file/0d3b0440ac1b6cd341afa888dba81f8254619b362b3f99617f66c45be29e49de">VirusTotal report</a>.</li><li>Right-click the <code>.zip</code> › <strong>Properties</strong> › check <strong>Unblock</strong> › <strong>OK</strong>, and extract all of it into a folder.</li><li>Double-click <code>Iniciar-ChauriTune.bat</code>. If <strong>“Windows protected your PC”</strong> appears, click <strong>More info</strong> › <strong>Run anyway</strong>.</li></ol><p>SmartScreen shows that warning because the program is free and has no commercial signature, which is paid for every year. Don’t disable your antivirus to use it and, if the fingerprint doesn’t match, don’t run it.</p>',
+    a_smartscreen: '<ol><li>Check the <code>.zip</code>’s SHA-256 fingerprint with <a href="#verificar">the verifier on this page</a> or with <code>Get-FileHash</code>, and look at its <a data-enlace="vt" href="https://www.virustotal.com/gui/file/a928dde18a145bfcefb5d5dc28a37ecb781e1ac4425ad3542f3f71d48a68a37f">VirusTotal report</a>.</li><li>Right-click the <code>.zip</code> › <strong>Properties</strong> › check <strong>Unblock</strong> › <strong>OK</strong>, and extract all of it into a folder.</li><li>Double-click <code>Iniciar-ChauriTune.bat</code>. If <strong>“Windows protected your PC”</strong> appears, click <strong>More info</strong> › <strong>Run anyway</strong>.</li></ol><p>SmartScreen shows that warning because the program is free and has no commercial signature, which is paid for every year. Don’t disable your antivirus to use it and, if the fingerprint doesn’t match, don’t run it.</p>',
     q_anticheat: 'Can I get banned? Does it work with anti-cheat, Xbox and Game Pass?',
     a_anticheat: '<p>Chauri Tune changes normal Windows settings: it doesn’t get into games, it doesn’t touch their files or memory, and it uses no drivers of its own or global keyboard or mouse hooks. It never changes the priority of games with anti-cheat (Vanguard, FACEIT, EAC, BattlEye, EA Javelin and others).</p><p>Some anti-cheats require Secure Boot or virtualization-based security (VBS). The tweak that turns it off is an advanced one, it is never checked automatically, and the app warns you if it finds a game that needs Secure Boot. If you use Xbox or Game Pass, say so in the assistant: it leaves their services as they are.</p>',
     q_deshacer: 'How do I undo what I changed?',

@@ -3166,7 +3166,9 @@ $Script:UltimoArranque  = $null
 # Apoyo al proyecto: completá con tus enlaces reales (solo https). Si quedan vacíos, la sección no se muestra.
 $Script:LinkProyecto    = 'https://github.com/ChauriLabs/ChauriTune'
 # Servidor de Discord de la comunidad (versiones nuevas, ayuda, ideas y la beta). Vacío = no se muestra el botón.
-$Script:LinkComunidad   = 'https://discord.gg/ek6TN52VF'
+# Es una página fija de la web del proyecto (docs\discord) que lleva a la invitación vigente: si la invitación vence o cambia,
+# se corrige ahí y no en este archivo.
+$Script:LinkComunidad   = 'https://chaurilabs.github.io/ChauriTune/discord/'
 # Cafecito cobra con Mercado Pago (Argentina); Ko-fi con PayPal (cualquier país). La versión en inglés muestra solo Ko-fi.
 $Script:IdiomaUI        = 'español'
 $Script:LinksApoyo      = @(

@@ -122,6 +122,7 @@ La 8.0 tiene **203 ajustes**. Cada PC ve los que le sirven a su Windows: 201 en 
 - Arranques ocultos: no repite el nombre del servicio cuando ya viene en su nombre visible y no muestra tareas internas de Windows sin programa. Restos: no sugiere borrar las carpetas de los anti-cheat (Easy Anti-Cheat, BattlEye y Riot Vanguard).
 - Los cartelitos que aparecen al pasar el mouse en el panel rápido, el monitor y el reproductor toman los colores del tema, y el tilde de las casillas quedó centrado en su cuadrito.
 - **Versión en inglés completa:** quedaban unos 300 textos en español (nombres de algunos ajustes y de los temas, mosaicos del panel rápido y mensajes del registro de actividad) y, en Modo Simple, la tarjeta de tu equipo no mostraba el sistema, el procesador ni el modelo. Ya está todo traducido.
+- **Comunidad en Discord:** el botón pasa por la web del proyecto, que lleva a la invitación vigente. Así sigue andando aunque la invitación cambie.
 - **Más robusto:** la carpeta de datos nunca sigue enlaces que otro usuario haya dejado preparados (ni al protegerla ni al medir carpetas de restos o de drivers).
 
 ## Cambios en la versión 7.7 (desde la 7.6)

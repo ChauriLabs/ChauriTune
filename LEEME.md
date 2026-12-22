@@ -6,7 +6,7 @@ Optimizá Windows 10 y 11 al máximo, fácil y sin romper nada, y tené a mano l
 
 Autor: **Chauri**. Versión 8.0. Antes se llamaba "Optimizador by Chauri".
 
-Página del proyecto y descargas: **[github.com/ChauriLabs/ChauriTune](https://github.com/ChauriLabs/ChauriTune)**. Comunidad y ayuda: **[Discord de Chauri Tune](https://discord.gg/ek6TN52VF)**.
+Página del proyecto y descargas: **[github.com/ChauriLabs/ChauriTune](https://github.com/ChauriLabs/ChauriTune)**. Comunidad y ayuda: **[Discord de Chauri Tune](https://chaurilabs.github.io/ChauriTune/discord/)**.
 
 English version: `ChauriTune-8.0-English.zip` in the [latest release](https://github.com/ChauriLabs/ChauriTune/releases/latest).
 
@@ -140,13 +140,13 @@ Quitar apps preinstaladas, quitar OneDrive y las limpiezas de archivos. Están m
 Huella SHA-256 de `ChauriTune.ps1` (versión 8.0):
 
 ```
-fa888750dbb731a4c5fb2b773406b242ee34759babbea1782b4586bbdff7afa5
+a316c9dc3571297dd1c42be567c841a0cf2b53fda125745216bfde930284317f
 ```
 
 Y la de la versión en inglés (el `ChauriTune.ps1` de `ChauriTune-8.0-English.zip`):
 
 ```
-434c7b83e9f697bc1808a18095f17a5b05ae20ce0e9803540506cf8ca8e8c4b5
+6969a3030c937f91c1e9457e85734d0fc9375227fd3e16b7950420ed16c8953d
 ```
 
 En la herramienta: pestaña **Configuración > Verificar la integridad de este script (SHA-256)**. O en PowerShell: `Get-FileHash .\ChauriTune.ps1 -Algorithm SHA256`. Si no coincide con la huella publicada por el autor, no lo ejecutes.
