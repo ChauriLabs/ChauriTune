@@ -86,6 +86,11 @@
  },
  {
   "c": "s",
+  "es": "Chauri Tune ya está abierto en la sesión de otro usuario de esta PC. Cerralo ahí (clic derecho en su ícono > Salir) y volvé a abrirlo.",
+  "en": "Chauri Tune is already open in another user's session on this PC. Close it there (right-click its icon > Exit) and open it again."
+ },
+ {
+  "c": "s",
   "es": "Al iniciar Windows se abre directo junto al reloj, sin pantalla de carga",
   "en": "At Windows startup it opens straight next to the clock, without the loading screen"
  },
@@ -186,16 +191,6 @@
  },
  {
   "c": "s",
-  "es": "Ver detalle  ",
-  "en": "Show details  "
- },
- {
-  "c": "s",
-  "es": "Ocultar detalle  ",
-  "en": "Hide details  "
- },
- {
-  "c": "s",
   "es": "Sí",
   "en": "Yes"
  },
@@ -211,8 +206,8 @@
  },
  {
   "c": "s",
-  "es": "No se pudo leer el respaldo anterior. Se empieza con uno vacío.",
-  "en": "The previous backup could not be read. Starting with an empty one."
+  "es": "Otro programa tiene abierto el respaldo y no se pudo leer. Se vuelve a leer antes de guardar cualquier cambio.",
+  "en": "Another program has the backup open and it could not be read. It will be read again before saving any change."
  },
  {
   "c": "s",
@@ -241,6 +236,16 @@
  },
  {
   "c": "s",
+  "es": "El archivo {0} estaba dañado (¿se cortó la luz mientras se guardaba?): se recuperó la copia anterior.",
+  "en": "The file {0} was damaged (did the power go out while it was being saved?): the previous copy was recovered."
+ },
+ {
+  "c": "s",
+  "es": "El archivo {0} estaba dañado y no había una copia sana: quedó apartado en la carpeta de datos y se empieza de nuevo.",
+  "en": "The file {0} was damaged and there was no good copy: it was set aside in the data folder and a new one was started."
+ },
+ {
+  "c": "s",
   "es": "Tema: ",
   "en": "Theme: "
  },
@@ -261,23 +266,23 @@
  },
  {
   "c": "s",
-  "es": " en efecto",
-  "en": " active"
+  "es": "en efecto",
+  "en": "active"
  },
  {
   "c": "s",
-  "es": " en parte",
-  "en": " partial"
+  "es": "en parte",
+  "en": "partial"
  },
  {
   "c": "s",
-  "es": " aplicado antes, ya no está en efecto",
-  "en": " applied before, no longer in effect"
+  "es": "aplicado antes, ya no está en efecto",
+  "en": "applied before, no longer in effect"
  },
  {
   "c": "s",
-  "es": " aplicado",
-  "en": " applied"
+  "es": "aplicado",
+  "en": "applied"
  },
  {
   "c": "s",
@@ -321,6 +326,11 @@
  },
  {
   "c": "s",
+  "es": "No se cambió {0}: no se pudo guardar el respaldo ({1}).",
+  "en": "{0} was not changed: the backup could not be saved ({1})."
+ },
+ {
+  "c": "s",
   "es": "Windows no deja cambiar {0} desde programas en esta versión (lo protege). No se cambió nada.",
   "en": "Windows doesn't let programs change {0} on this version (it's protected). Nothing was changed."
  },
@@ -341,6 +351,21 @@
  },
  {
   "c": "s",
+  "es": "un valor del plan de energía",
+  "en": "a power plan value"
+ },
+ {
+  "c": "s",
+  "es": "Ya no existe, nada que restaurar: {0}",
+  "en": "No longer exists, nothing to restore: {0}"
+ },
+ {
+  "c": "s",
+  "es": "es un cambio de otra cuenta de Windows. Abrí Chauri Tune desde esa cuenta para deshacerlo.",
+  "en": "this change belongs to another Windows account. Open Chauri Tune from that account to undo it."
+ },
+ {
+  "c": "s",
   "es": "Restaurado: {0}",
   "en": "Restored: {0}"
  },
@@ -348,6 +373,21 @@
   "c": "s",
   "es": "No se pudo restaurar {0}: {1}",
   "en": "Could not restore {0}: {1}"
+ },
+ {
+  "c": "s",
+  "es": "El servicio {0} quedó detenido. Reiniciá la PC para que vuelva a funcionar.",
+  "en": "The {0} service was left stopped. Restart the PC to get it working again."
+ },
+ {
+  "c": "s",
+  "es": "el servicio {0} no terminó de detenerse",
+  "en": "the {0} service did not finish stopping"
+ },
+ {
+  "c": "s",
+  "es": "el servicio {0} no volvió a iniciarse",
+  "en": "the {0} service did not start again"
  },
  {
   "c": "s",
@@ -396,6 +436,11 @@
  },
  {
   "c": "s",
+  "es": "el Programador de tareas de Windows está detenido (pasa en Modo seguro)",
+  "en": "Windows Task Scheduler is stopped (this happens in Safe Mode)"
+ },
+ {
+  "c": "s",
   "es": "Tarea no presente (se omite): {0}",
   "en": "Task not present (skipped): {0}"
  },
@@ -436,18 +481,13 @@
  },
  {
   "c": "s",
-  "es": "El plan de Máximo rendimiento ya estaba aplicado por esta herramienta.",
-  "en": "The Ultimate Performance plan was already applied by this tool."
- },
- {
-  "c": "s",
   "es": "No se pudo leer el plan de energía actual.",
   "en": "Could not read the current power plan."
  },
  {
   "c": "s",
-  "es": "Se activaría el plan de energía Máximo rendimiento.",
-  "en": "Would activate the Ultimate Performance power plan."
+  "es": "El plan de Máximo rendimiento ya estaba aplicado por esta herramienta.",
+  "en": "The Ultimate Performance plan was already applied by this tool."
  },
  {
   "c": "s",
@@ -456,8 +496,33 @@
  },
  {
   "c": "s",
+  "es": "Se activaría el plan de energía Máximo rendimiento.",
+  "en": "Would activate the Ultimate Performance power plan."
+ },
+ {
+  "c": "s",
+  "es": "El plan base no está disponible en este Windows: se usa \"Alto rendimiento\".",
+  "en": "The base plan is not available on this Windows: \"High performance\" is used."
+ },
+ {
+  "c": "s",
+  "es": "Windows no dejó activar ese plan de energía.",
+  "en": "Windows did not allow activating that power plan."
+ },
+ {
+  "c": "s",
   "es": "No se pudo cambiar el plan de energía: {0}",
   "en": "Could not change the power plan: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Windows no dejó borrar el plan de energía que se había creado.",
+  "en": "Windows did not allow deleting the power plan that had been created."
+ },
+ {
+  "c": "s",
+  "es": "Windows no dejó leer las apps instaladas: {0}",
+  "en": "Windows did not allow reading the installed apps: {0}"
  },
  {
   "c": "s",
@@ -591,6 +656,11 @@
  },
  {
   "c": "s",
+  "es": "Otro programa tiene abierto el respaldo de las apps. Probá de nuevo en un momento.",
+  "en": "Another program has the apps backup open. Try again in a moment."
+ },
+ {
+  "c": "s",
   "es": "No se puede cambiar {0}: lo maneja una directiva de la empresa.",
   "en": "Cannot change {0}: it is managed by a company policy."
  },
@@ -658,11 +728,6 @@
   "c": "s",
   "es": "Sin telemetría ni procesos de fondo",
   "en": "No telemetry or background processes"
- },
- {
-  "c": "s",
-  "es": "en efecto",
-  "en": "active"
  },
  {
   "c": "d",
@@ -1011,13 +1076,13 @@
  },
  {
   "c": "s",
-  "es": "Es una notebook: los ajustes de energía máxima gastan batería. Los perfiles los omiten automáticamente; podés marcarlos a mano si la usás siempre enchufada.",
-  "en": "This is a laptop: maximum power tweaks drain the battery. Profiles skip them automatically; you can check them by hand if it is always plugged in."
+  "es": "Es una notebook: los perfiles dejan afuera los ajustes que gastan más batería, y el plan de energía de Chauri Tune cambia solo el modo enchufado. Podés marcar los demás a mano si la usás siempre enchufada.",
+  "en": "This is a laptop: profiles leave out the tweaks that use the most battery, and the Chauri Tune power plan only changes plugged-in mode. You can check the others by hand if it is always plugged in."
  },
  {
   "c": "s",
-  "es": "Tu procesador es un Ryzen X3D de dos CCD: el driver de AMD estaciona núcleos a propósito para mandar los juegos a los de 3D V-Cache, y solo funciona con el plan de energía \"Equilibrado\", el Modo Juego y la Barra de juegos de Xbox actualizada. Por eso los perfiles no tocan el estacionamiento de núcleos ni crean planes de energía en tu equipo. Tené instalado el driver de chipset de AMD y no uses \"optimizadores\" que cambien esto.",
-  "en": "Your processor is a dual-CCD Ryzen X3D: the AMD driver parks cores on purpose to send games to the 3D V-Cache ones, and it only works with the \"Balanced\" power plan, Game Mode and an up-to-date Xbox Game Bar. That is why profiles do not touch core parking or create power plans on your PC. Keep the AMD chipset driver installed and do not use \"optimizers\" that change this."
+  "es": "Tu procesador es un Ryzen X3D de dos CCD: el driver de AMD estaciona núcleos a propósito para mandar los juegos a los de 3D V-Cache, y solo funciona con el plan de energía \"Equilibrado\", el Modo Juego y la Barra de juegos de Xbox actualizada. Por eso Chauri Tune no toca el estacionamiento de núcleos y su plan para tu equipo parte de \"Equilibrado\". Tené instalado el driver de chipset de AMD y no uses \"optimizadores\" que cambien esto.",
+  "en": "Your processor is a dual-CCD Ryzen X3D: the AMD driver parks cores on purpose to send games to the 3D V-Cache ones, and it only works with the \"Balanced\" power plan, Game Mode and an up-to-date Xbox Game Bar. That is why Chauri Tune does not touch core parking and its plan for your PC starts from \"Balanced\". Keep the AMD chipset driver installed and do not use \"optimizers\" that change this."
  },
  {
   "c": "s",
@@ -1043,6 +1108,11 @@
   "c": "s",
   "es": "{0} · {1} núcleos / {2} hilos",
   "en": "{0} · {1} cores / {2} threads"
+ },
+ {
+  "c": "s",
+  "es": "{0} · {1} hilos",
+  "en": "{0} · {1} threads"
  },
  {
   "c": "s",
@@ -1073,6 +1143,11 @@
   "c": "s",
   "es": "Pantalla",
   "en": "Display"
+ },
+ {
+  "c": "s",
+  "es": "{0} x {1} a {2} Hz",
+  "en": "{0} x {1} at {2} Hz"
  },
  {
   "c": "s",
@@ -1271,6 +1346,11 @@
  },
  {
   "c": "s",
+  "es": "Ajustes avanzados del perfil que no se marcaron solos (si los querés, marcalos a mano): {0}",
+  "en": "Advanced tweaks in the profile that were not checked automatically (if you want them, check them by hand): {0}"
+ },
+ {
+  "c": "s",
   "es": "Marcá primero los ajustes que querés guardar en el perfil.",
   "en": "First check the tweaks you want to save in the profile."
  },
@@ -1360,6 +1440,11 @@
   "en": "Could not read the profile: {0}"
  },
  {
+  "c": "s",
+  "es": "Se reiniciaría la PC para entrar directo a la BIOS/UEFI (modo simulación: no se reinicia).",
+  "en": "The PC would restart straight into the BIOS/UEFI (simulation mode: it does not restart)."
+ },
+ {
   "c": "d",
   "es": "La PC se va a reiniciar en unos segundos y entrará directo a la BIOS/UEFI.`n`nGuardá tu trabajo antes de continuar. ¿Reiniciar ahora?",
   "en": "The PC will restart in a few seconds and go straight into the BIOS/UEFI.`n`nSave your work before continuing. Restart now?"
@@ -1436,6 +1521,216 @@
  },
  {
   "c": "s",
+  "es": "No se pudo restaurar el plan de energía: {0}",
+  "en": "Could not restore the power plan: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Ryzen X3D de dos CCD",
+  "en": "dual-CCD Ryzen X3D"
+ },
+ {
+  "c": "s",
+  "es": "Ryzen 9 de dos CCD",
+  "en": "dual-CCD Ryzen 9"
+ },
+ {
+  "c": "s",
+  "es": "Intel con núcleos P y E",
+  "en": "Intel with P and E cores"
+ },
+ {
+  "c": "s",
+  "es": "procesador con dos clases de núcleos",
+  "en": "processor with two types of cores"
+ },
+ {
+  "c": "s",
+  "es": "Intel sin núcleos E",
+  "en": "Intel without E cores"
+ },
+ {
+  "c": "s",
+  "es": "procesador de otra marca",
+  "en": "processor from another brand"
+ },
+ {
+  "c": "s",
+  "es": "disco mecánico",
+  "en": "mechanical drive"
+ },
+ {
+  "c": "s",
+  "es": "placa de video dedicada",
+  "en": "dedicated graphics card"
+ },
+ {
+  "c": "s",
+  "es": "espera moderna",
+  "en": "Modern Standby"
+ },
+ {
+  "c": "s",
+  "es": "Estado mínimo del procesador = 10 % (en reposo no calienta de más y sube al instante)",
+  "en": "Minimum processor state = 10 % (stays cool at idle and ramps up instantly)"
+ },
+ {
+  "c": "s",
+  "es": "Estado mínimo del procesador = 5 % (nunca fijo al 100 %: le quitaría margen al turbo)",
+  "en": "Minimum processor state = 5 % (never fixed at 100 %: that would take headroom away from turbo)"
+ },
+ {
+  "c": "s",
+  "es": "Estado máximo del procesador = 100 %",
+  "en": "Maximum processor state = 100 %"
+ },
+ {
+  "c": "s",
+  "es": "Estados de reposo del procesador (C-States) activos: hacen falta para la frecuencia máxima de turbo",
+  "en": "Processor idle states (C-States) on: they are needed to reach maximum turbo frequency"
+ },
+ {
+  "c": "s",
+  "es": "Modo Boost del procesador = agresivo",
+  "en": "Processor boost mode = aggressive"
+ },
+ {
+  "c": "s",
+  "es": "Preferencia energética (EPP) = 0, máximo rendimiento",
+  "en": "Energy performance preference (EPP) = 0, maximum performance"
+ },
+ {
+  "c": "s",
+  "es": "Preferencia energética (EPP) = 25: ágil, sin sacarle temperatura a la placa de video",
+  "en": "Energy performance preference (EPP) = 25: snappy, without taking thermal headroom from the graphics card"
+ },
+ {
+  "c": "s",
+  "es": "Preferencia energética (EPP) = {0}: respuesta ágil sin gastar de más",
+  "en": "Energy performance preference (EPP) = {0}: snappy response without wasting power"
+ },
+ {
+  "c": "s",
+  "es": "La misma preferencia energética en los núcleos más rápidos (P)",
+  "en": "The same energy preference on the fastest (P) cores"
+ },
+ {
+  "c": "s",
+  "es": "Estados de limitación (throttle states) = no permitidos",
+  "en": "Throttle states = not allowed"
+ },
+ {
+  "c": "s",
+  "es": "Indicio de sensibilidad a la latencia = rendimiento al 100 % (responde al instante al mouse y al teclado)",
+  "en": "Latency sensitivity hint = 100 % performance (responds instantly to mouse and keyboard)"
+ },
+ {
+  "c": "s",
+  "es": "Núcleos mínimos activos = 100 % (sin estacionar núcleos)",
+  "en": "Minimum active cores = 100 % (no core parking)"
+ },
+ {
+  "c": "s",
+  "es": "Núcleos despiertos ante la latencia = 100 %",
+  "en": "Cores unparked for latency = 100 %"
+ },
+ {
+  "c": "s",
+  "es": "PCI Express: ahorro de energía (ASPM) desactivado",
+  "en": "PCI Express: power saving (ASPM) disabled"
+ },
+ {
+  "c": "s",
+  "es": "PCI Express: ahorro de energía en el valor normal de Windows (no hay NVMe ni placa dedicada)",
+  "en": "PCI Express: power saving at Windows' default value (no NVMe or dedicated card)"
+ },
+ {
+  "c": "s",
+  "es": "USB: suspensión selectiva desactivada",
+  "en": "USB: selective suspend disabled"
+ },
+ {
+  "c": "s",
+  "es": "USB 3: administración de energía del enlace desactivada (menos cortes y latencia en mouse, teclado y auriculares)",
+  "en": "USB 3: link power management disabled (fewer dropouts and less latency on mouse, keyboard and headsets)"
+ },
+ {
+  "c": "s",
+  "es": "Wi-Fi: modo de máximo rendimiento",
+  "en": "Wi-Fi: maximum performance mode"
+ },
+ {
+  "c": "s",
+  "es": "Discos mecánicos: nunca apagar",
+  "en": "Mechanical drives: never turn off"
+ },
+ {
+  "c": "s",
+  "es": "Discos: apagado por inactividad en el valor normal de Windows (ninguno es mecánico)",
+  "en": "Drives: idle turn-off at Windows' default value (none is mechanical)"
+ },
+ {
+  "c": "s",
+  "es": "SATA (AHCI): enlace siempre activo, sin ahorro de energía",
+  "en": "SATA (AHCI): link always active, no power saving"
+ },
+ {
+  "c": "s",
+  "es": "Suspensión: nunca (enchufada)",
+  "en": "Sleep: never (plugged in)"
+ },
+ {
+  "c": "s",
+  "es": "Gráficos Intel: máximo rendimiento",
+  "en": "Intel graphics: maximum performance"
+ },
+ {
+  "c": "s",
+  "es": "Gráficos AMD conmutables: máximo rendimiento",
+  "en": "AMD switchable graphics: maximum performance"
+ },
+ {
+  "c": "s",
+  "es": "el estacionamiento de núcleos: el driver de AMD lo usa para mandar los juegos a los núcleos con 3D V-Cache",
+  "en": "core parking: the AMD driver uses it to send games to the 3D V-Cache cores"
+ },
+ {
+  "c": "s",
+  "es": "el estacionamiento de núcleos: AMD recomienda \"Equilibrado\" en los X3D",
+  "en": "core parking: AMD recommends \"Balanced\" on X3D processors"
+ },
+ {
+  "c": "s",
+  "es": "el estacionamiento de núcleos: AMD lo usa para que el juego no salte de un CCD al otro",
+  "en": "core parking: AMD uses it so the game does not jump from one CCD to the other"
+ },
+ {
+  "c": "s",
+  "es": "el reparto entre núcleos P y E ni su estacionamiento: los maneja Windows",
+  "en": "the split between P and E cores and their parking: Windows handles them"
+ },
+ {
+  "c": "s",
+  "es": "el reparto entre núcleos P y E ni su estacionamiento: los maneja Windows 11 con Thread Director",
+  "en": "the split between P and E cores and their parking: Windows 11 handles them with Thread Director"
+ },
+ {
+  "c": "s",
+  "es": "el reparto entre las dos clases de núcleos ni su estacionamiento: los maneja Windows",
+  "en": "the split between the two types of cores and their parking: Windows handles them"
+ },
+ {
+  "c": "s",
+  "es": "el ahorro de PCI Express: no hay NVMe ni placa dedicada",
+  "en": "PCI Express power saving: there is no NVMe or dedicated card"
+ },
+ {
+  "c": "s",
+  "es": "el apagado de discos: queda el de Windows, porque ninguno es mecánico",
+  "en": "drive turn-off: stays as Windows has it, because none is mechanical"
+ },
+ {
+  "c": "s",
   "es": "No hay adaptadores de red activos.",
   "en": "There are no active network adapters."
  },
@@ -1468,151 +1763,6 @@
   "c": "s",
   "es": "No se pudo restaurar el DNS de {0}: {1}",
   "en": "Could not restore the DNS of {0}: {1}"
- },
- {
-  "c": "s",
-  "es": "Estado máximo del procesador = 100 %",
-  "en": "Maximum processor state = 100 %"
- },
- {
-  "c": "s",
-  "es": "Modo Boost del procesador = agresivo",
-  "en": "Processor boost mode = aggressive"
- },
- {
-  "c": "s",
-  "es": "Preferencia energética (EPP) = máximo rendimiento",
-  "en": "Energy performance preference (EPP) = maximum performance"
- },
- {
-  "c": "s",
-  "es": "Núcleos mínimos activos = 100 % (sin estacionar núcleos)",
-  "en": "Minimum active cores = 100 % (no core parking)"
- },
- {
-  "c": "s",
-  "es": "Núcleos máximos activos = 100 %",
-  "en": "Maximum active cores = 100 %"
- },
- {
-  "c": "s",
-  "es": "PCI Express: ahorro de energía desactivado",
-  "en": "PCI Express: power saving disabled"
- },
- {
-  "c": "s",
-  "es": "USB: suspensión selectiva desactivada",
-  "en": "USB: selective suspend disabled"
- },
- {
-  "c": "s",
-  "es": "Discos duros: nunca apagar",
-  "en": "Hard drives: never turn off"
- },
- {
-  "c": "s",
-  "es": "Suspensión: nunca (enchufada)",
-  "en": "Sleep: never (plugged in)"
- },
- {
-  "c": "s",
-  "es": "Wi-Fi: modo de máximo rendimiento",
-  "en": "Wi-Fi: maximum performance mode"
- },
- {
-  "c": "s",
-  "es": "Gráficos AMD conmutables: máximo rendimiento",
-  "en": "AMD switchable graphics: maximum performance"
- },
- {
-  "c": "s",
-  "es": "Estado mínimo del procesador = 10 % (deja que Precision Boost suba y baje libremente)",
-  "en": "Minimum processor state = 10 % (lets Precision Boost ramp up and down freely)"
- },
- {
-  "c": "s",
-  "es": "Estado mínimo del procesador = 5 % (baja en reposo y Turbo Boost sube al instante cuando hace falta)",
-  "en": "Minimum processor state = 5 % (drops at idle and Turbo Boost kicks in instantly when needed)"
- },
- {
-  "c": "s",
-  "es": "Gráficos Intel: máximo rendimiento",
-  "en": "Intel graphics: maximum performance"
- },
- {
-  "c": "s",
-  "es": "Estado mínimo del procesador = 10 % (con preferencia energética en rendimiento, Boost agresivo y respuesta inmediata sube al instante; en reposo no calienta de más)",
-  "en": "Minimum processor state = 10 % (with performance energy preference, aggressive Boost and instant response it ramps up immediately; at idle it doesn't run hot)"
- },
- {
-  "c": "s",
-  "es": "Estados de limitación (throttle states) = no permitidos",
-  "en": "Throttle states = not allowed"
- },
- {
-  "c": "s",
-  "es": "Ciclo de trabajo del procesador (duty cycling) = desactivado",
-  "en": "Processor duty cycling = disabled"
- },
- {
-  "c": "s",
-  "es": "Indicio de sensibilidad a la latencia = rendimiento al 100 % (responde al instante al mouse y al teclado)",
-  "en": "Latency sensitivity hint = 100 % performance (responds instantly to mouse and keyboard)"
- },
- {
-  "c": "s",
-  "es": "Núcleos despiertos ante la latencia = 100 %",
-  "en": "Cores unparked for latency = 100 %"
- },
- {
-  "c": "s",
-  "es": "Núcleos P: preferencia energética (EPP) = máximo rendimiento",
-  "en": "P-cores: energy performance preference (EPP) = maximum performance"
- },
- {
-  "c": "s",
-  "es": "Núcleos P: mínimos activos = 100 %",
-  "en": "P-cores: minimum active = 100 %"
- },
- {
-  "c": "s",
-  "es": "Núcleos P: indicio de sensibilidad a la latencia = 100 %",
-  "en": "P-cores: latency sensitivity hint = 100 %"
- },
- {
-  "c": "s",
-  "es": "Hilos largos (el juego) preferentemente en núcleos P",
-  "en": "Long-running threads (the game) preferably on P-cores"
- },
- {
-  "c": "s",
-  "es": "PCI Express: ahorro de energía (ASPM) desactivado",
-  "en": "PCI Express: power saving (ASPM) disabled"
- },
- {
-  "c": "s",
-  "es": "USB 3: administración de energía del enlace desactivada (menos cortes y latencia en mouse, teclado y auriculares)",
-  "en": "USB 3: link power management disabled (fewer dropouts and less latency on mouse, keyboard and headsets)"
- },
- {
-  "c": "s",
-  "es": "Discos: nunca apagar",
-  "en": "Drives: never turn off"
- },
- {
-  "c": "s",
-  "es": "SATA (AHCI): enlace siempre activo, sin ahorro de energía",
-  "en": "SATA (AHCI): link always active, no power saving"
- },
- {
-  "c": "s",
-  "es": "Suspensión: nunca",
-  "en": "Sleep: never"
- },
- {
-  "c": "s",
-  "es": "Preferencia energética (EPP) = 25 (respuesta ágil sin gastar de más)",
-  "en": "Energy performance preference (EPP) = 25 (snappy response without wasting power)"
  },
  {
   "c": "s",
@@ -2581,8 +2731,8 @@
  },
  {
   "c": "s",
-  "es": "Activa el plan \"Máximo rendimiento\" (el procesador no se frena para ahorrar energía). Ideal en PC de escritorio; en notebooks gasta más batería. Al deshacer vuelve al plan anterior.",
-  "en": "Activates the \"Ultimate Performance\" plan (the processor does not slow down to save power). Ideal on desktop PCs; on laptops it uses more battery. Undoing it goes back to the previous plan."
+  "es": "Activa el plan \"Máximo rendimiento\" (el procesador no se frena para ahorrar energía). Ideal en PC de escritorio; en notebooks gasta más batería. Despierta todos los núcleos: en Ryzen X3D, Ryzen 9 de dos CCD e Intel con núcleos P y E usá mejor el plan de Chauri Tune. Al deshacer vuelve al plan anterior.",
+  "en": "Activates the \"Ultimate Performance\" plan (the processor does not slow down to save power). Ideal on desktop PCs; on laptops it uses more battery. It wakes up every core: on Ryzen X3D, dual-CCD Ryzen 9 and Intel with P and E cores, use the Chauri Tune plan instead. Undoing it goes back to the previous plan."
  },
  {
   "c": "s",
@@ -2746,8 +2896,8 @@
  },
  {
   "c": "s",
-  "es": "Parte del plan \"Máximo rendimiento\" de Windows (ya trae los temporizadores de reposo al mínimo) y lo lleva más lejos, solo con la PC enchufada: preferencia energética en rendimiento y Boost agresivo (el procesador sube al máximo apenas el juego lo pide), estado mínimo en 10 % para que en reposo no caliente de más, sin estados de limitación ni ciclo de trabajo, respuesta inmediata al mouse y al teclado, todos los núcleos despiertos, y sin ahorro de energía en PCI Express, USB (incluido el enlace USB 3), discos SATA, Wi-Fi ni suspensión. Precision Boost sigue funcionando igual. Si querés el procesador siempre a frecuencia alta, también en reposo, sumá el ajuste \"Procesador siempre a frecuencia alta\". Elegí un solo plan de energía por vez. Al deshacer vuelve tu plan anterior y se elimina el creado. Si ya lo habías creado, aplicarlo de nuevo lo actualiza.",
-  "en": "Starts from Windows' \"Ultimate Performance\" plan (which already keeps idle timers to a minimum) and goes further, only while plugged in: performance energy preference and aggressive Boost (the processor goes to full speed as soon as the game asks for it), minimum state at 10 % so it doesn't run hot at idle, no throttle states or duty cycling, instant response to mouse and keyboard, all cores awake, and no power saving on PCI Express, USB (including the USB 3 link), SATA drives, Wi-Fi or sleep. Precision Boost keeps working as usual. If you want the processor always at high clock speed, even at idle, add the \"Processor always at high clock speed\" setting. Pick only one power plan at a time. Undoing it brings back your previous plan and deletes the created one. If you had already created it, applying it again updates it."
+  "es": "Se arma según tu PC: la tarjeta dice qué detectó, y en \"Ver qué cambia\" está cada valor. Con la PC enchufada: preferencia energética en rendimiento y Boost agresivo (el procesador sube apenas el juego lo pide), mínimo bajo y estados de reposo activos (es lo que le da margen a Precision Boost), y sin ahorro de energía en USB, Wi-Fi ni, si hay un NVMe o una placa dedicada, en PCI Express. En los Ryzen comunes parte de \"Máximo rendimiento\" y deja todos los núcleos despiertos; en los X3D y en los Ryzen 9 9900X y 9950X parte de \"Equilibrado\" y no toca el estacionamiento de núcleos. En notebooks y equipos con espera moderna no crea otro plan: ajusta \"Equilibrado\" cuidando la temperatura. Con batería queda el ahorro de siempre. Elegí un solo plan de energía por vez. Al deshacer vuelve tu plan anterior y se elimina el creado. Si ya lo habías creado, aplicarlo de nuevo lo actualiza.",
+  "en": "It is built for your PC: the card says what it detected, and \"See what changes\" lists every value. While plugged in: performance energy preference and aggressive Boost (the processor ramps up as soon as the game asks for it), a low minimum and idle states on (that is what gives Precision Boost its headroom), and no power saving on USB, Wi-Fi or, if there is an NVMe or a dedicated card, PCI Express. On regular Ryzen chips it starts from \"Ultimate Performance\" and keeps every core awake; on X3D chips and on the Ryzen 9 9900X and 9950X it starts from \"Balanced\" and does not touch core parking. On laptops and PCs with Modern Standby it does not create another plan: it tunes \"Balanced\" while keeping temperatures in check. On battery, power saving stays as usual. Choose only one power plan at a time. Undoing it brings back your previous plan and deletes the created one. If you had already created it, applying it again updates it."
  },
  {
   "c": "s",
@@ -2766,8 +2916,8 @@
  },
  {
   "c": "s",
-  "es": "Para Ryzen 9 7900X3D, 7950X3D, 9900X3D y 9950X3D. En estos procesadores los planes \"Alto rendimiento\" y \"Máximo rendimiento\" bajan los FPS: despiertan todos los núcleos y el driver de AMD ya no puede mandar el juego a los núcleos con 3D V-Cache. Por eso este plan parte de \"Equilibrado\", deja que Windows estacione núcleos como espera el driver, y ajusta todo lo demás al máximo (Boost agresivo, preferencia energética en rendimiento, respuesta inmediata, estado mínimo en 10 % para que en reposo no caliente, sin limitación, sin ahorro de energía en PCI Express, USB, discos, Wi-Fi ni suspensión). Necesita el driver de chipset de AMD y el Modo Juego activados. Elegí un solo plan de energía por vez. Al deshacer vuelve tu plan anterior.",
-  "en": "For Ryzen 9 7900X3D, 7950X3D, 9900X3D and 9950X3D. On these processors the \"High performance\" and \"Ultimate Performance\" plans lower FPS: they wake up every core and the AMD driver can no longer send the game to the cores with 3D V-Cache. That's why this plan starts from \"Balanced\", lets Windows park cores the way the driver expects, and sets everything else to the maximum (aggressive Boost, performance energy preference, instant response, minimum state at 10 % so it doesn't run hot at idle, no throttling, no power saving on PCI Express, USB, drives, Wi-Fi or sleep). It needs the AMD chipset driver and Game Mode turned on. Pick only one power plan at a time. Undoing it brings back your previous plan."
+  "es": "Para Ryzen 9 7900X3D, 7950X3D, 9900X3D y 9950X3D. En estos procesadores los planes \"Alto rendimiento\" y \"Máximo rendimiento\" bajan los FPS: despiertan todos los núcleos y el driver de AMD ya no puede mandar el juego a los núcleos con 3D V-Cache. Por eso este plan parte de \"Equilibrado\", deja que Windows estacione núcleos como espera el driver, y ajusta el resto para jugar, con la PC enchufada: preferencia energética en rendimiento (lo mismo que hace el modo \"Mejor rendimiento\" de Windows), Boost agresivo, mínimo en 5 % para que en reposo no caliente, y sin ahorro de energía en PCI Express, USB, Wi-Fi ni suspensión. Necesita el driver de chipset de AMD y el Modo Juego activados. Elegí un solo plan de energía por vez. Al deshacer vuelve tu plan anterior y se elimina el creado.",
+  "en": "For Ryzen 9 7900X3D, 7950X3D, 9900X3D and 9950X3D. On these processors the \"High performance\" and \"Ultimate Performance\" plans lower FPS: they wake up every core and the AMD driver can no longer send the game to the cores with 3D V-Cache. That's why this plan starts from \"Balanced\", lets Windows park cores the way the driver expects, and tunes the rest for gaming while plugged in: performance energy preference (the same thing Windows' \"Best performance\" mode does), aggressive Boost, a 5 % minimum so it doesn't run hot at idle, and no power saving on PCI Express, USB, Wi-Fi or sleep. It needs the AMD chipset driver and Game Mode turned on. Choose only one power plan at a time. Undoing it brings back your previous plan and deletes the created one."
  },
  {
   "c": "s",
@@ -2786,8 +2936,8 @@
  },
  {
   "c": "s",
-  "es": "Parte del plan \"Máximo rendimiento\" de Windows y lo lleva más lejos, solo con la PC enchufada: preferencia energética en rendimiento y Boost agresivo (sube al máximo apenas hace falta), estado mínimo en 10 % para que en reposo no caliente de más, sin estados de limitación ni ciclo de trabajo, respuesta inmediata al mouse y al teclado, todos los núcleos despiertos, gráficos Intel al máximo, y sin ahorro de energía en PCI Express, USB (incluido el enlace USB 3), discos SATA, Wi-Fi ni suspensión. En procesadores con núcleos P y E (12.ª generación en adelante y Core Ultra) además: preferencia energética y respuesta al máximo también en los núcleos P, y los hilos largos (como el del juego) van preferentemente a los núcleos P. Si querés el procesador siempre a frecuencia alta, también en reposo, sumá el ajuste \"Procesador siempre a frecuencia alta\". Elegí un solo plan de energía por vez. Al deshacer vuelve tu plan anterior. Si ya lo habías creado, aplicarlo de nuevo lo actualiza.",
-  "en": "Starts from Windows' \"Ultimate Performance\" plan and goes further, only while plugged in: performance energy preference and aggressive Boost (it goes to full speed as soon as it's needed), minimum state at 10 % so it doesn't run hot at idle, no throttle states or duty cycling, instant response to mouse and keyboard, all cores awake, Intel graphics at maximum, and no power saving on PCI Express, USB (including the USB 3 link), SATA drives, Wi-Fi or sleep. On processors with P and E cores (12th gen and later, and Core Ultra) also: energy preference and response at maximum on the P cores too, and long threads (like the game's) go preferably to the P cores. If you want the processor always at high clock speed, even at idle, add the \"Processor always at high clock speed\" setting. Pick only one power plan at a time. Undoing it brings back your previous plan. If you had already created it, applying it again updates it."
+  "es": "Se arma según tu PC: la tarjeta dice qué detectó, y en \"Ver qué cambia\" está cada valor. Con la PC enchufada: preferencia energética en rendimiento y Boost agresivo (sube apenas hace falta), mínimo bajo y estados de reposo activos (sin ellos, Turbo Boost no llega a su frecuencia máxima), y sin ahorro de energía en USB, Wi-Fi ni, si hay un NVMe o una placa dedicada, en PCI Express. En los Intel sin núcleos E (hasta la 11.ª generación y algunos más nuevos, como el i5-12400) parte de \"Máximo rendimiento\" y deja todos los núcleos despiertos. Con núcleos P y E (12.ª generación en adelante y Core Ultra) parte de \"Equilibrado\" y no toca el reparto ni el estacionamiento: Thread Director los necesita libres para mandar el juego a los núcleos P. En notebooks y equipos con espera moderna no crea otro plan: ajusta \"Equilibrado\" cuidando la temperatura. Con batería queda el ahorro de siempre. Elegí un solo plan de energía por vez. Al deshacer vuelve tu plan anterior y se elimina el creado. Si ya lo habías creado, aplicarlo de nuevo lo actualiza.",
+  "en": "It is built for your PC: the card says what it detected, and \"See what changes\" lists every value. While plugged in: performance energy preference and aggressive Boost (it ramps up as soon as it is needed), a low minimum and idle states on (without them, Turbo Boost does not reach its maximum frequency), and no power saving on USB, Wi-Fi or, if there is an NVMe or a dedicated card, PCI Express. On Intel chips without E cores (up to 11th gen and some newer ones, like the i5-12400) it starts from \"Ultimate Performance\" and keeps every core awake. With P and E cores (12th gen onwards and Core Ultra) it starts from \"Balanced\" and does not touch how work is split or core parking: Thread Director needs them free to send the game to the P cores. On laptops and PCs with Modern Standby it does not create another plan: it tunes \"Balanced\" while keeping temperatures in check. On battery, power saving stays as usual. Choose only one power plan at a time. Undoing it brings back your previous plan and deletes the created one. If you had already created it, applying it again updates it."
  },
  {
   "c": "s",
@@ -2806,8 +2956,8 @@
  },
  {
   "c": "s",
-  "es": "Versión suave, que calienta y consume menos que el plan \"Máximo\". Crea un plan nuevo a partir de \"Equilibrado\" (así, con batería, tu notebook se comporta como siempre) y, solo con la PC enchufada, ajusta: estado mínimo del procesador en 10 % (deja que Precision Boost suba y baje la frecuencia libremente y mantenga temperaturas bajas), máximo 100 %, Boost agresivo, preferencia de energía en rendimiento, núcleos siempre despiertos (se omite en Ryzen X3D de dos CCD, donde Windows los estaciona a propósito), sin ahorro de energía en PCI Express, USB, discos ni Wi-Fi, y sin suspensión. Es un punto de partida: frente a \"Equilibrado\" la mejora típica es chica y se nota sobre todo en la estabilidad de los FPS mínimos. Elegí un solo plan de energía por vez. Al deshacer vuelve tu plan anterior y se elimina el creado.",
-  "en": "Lighter version that runs cooler and uses less power than the \"Chauri Tune Máximo\" plan. Creates a new plan based on \"Balanced\" (so on battery your laptop behaves as usual) and, only while plugged in, sets: minimum processor state at 10 % (lets Precision Boost raise and lower the clock freely and keep temperatures low), maximum 100 %, aggressive Boost, energy preference set to performance, cores always awake (skipped on dual-CCD Ryzen X3D, where Windows parks them on purpose), no power saving on PCI Express, USB, drives or Wi-Fi, and no sleep. It is a starting point: compared to \"Balanced\" the typical gain is small and shows mostly in steadier minimum FPS. Choose only one power plan at a time. Undoing it brings back your previous plan and deletes the created one."
+  "es": "Versión suave, que calienta y consume menos que el plan \"Máximo\": parte siempre de \"Equilibrado\" y no toca el estacionamiento de núcleos. Con la PC enchufada ajusta: preferencia energética ágil (15, contra 0 del Máximo), Boost agresivo, mínimo en 5 % para que en reposo baje la frecuencia, y sin ahorro de energía en USB, Wi-Fi ni, si hay un NVMe o una placa dedicada, en PCI Express. En notebooks no crea otro plan: ajusta \"Equilibrado\" y deja la preferencia energética como la trae Windows. Frente a \"Equilibrado\" la mejora típica es chica y se nota sobre todo en la estabilidad de los FPS mínimos. Elegí un solo plan de energía por vez. Al deshacer vuelve tu plan anterior y se elimina el creado.",
+  "en": "Lighter version that runs cooler and uses less power than the \"Máximo\" plan: it always starts from \"Balanced\" and does not touch core parking. While plugged in it sets: a snappy energy preference (15, against 0 in Máximo), aggressive Boost, a 5 % minimum so the clock drops at idle, and no power saving on USB, Wi-Fi or, if there is an NVMe or a dedicated card, PCI Express. On laptops it does not create another plan: it tunes \"Balanced\" and leaves the energy preference as Windows ships it. The typical gain over \"Balanced\" is small and shows mostly in steadier minimum FPS. Choose only one power plan at a time. Undoing it brings back your previous plan and deletes the created one."
  },
  {
   "c": "s",
@@ -2821,11 +2971,6 @@
  },
  {
   "c": "s",
-  "es": "Versión suave, que calienta y consume menos que el plan \"Máximo\". Crea un plan nuevo a partir de \"Equilibrado\" y, solo con la PC enchufada, ajusta: estado máximo del procesador al 100 % y mínimo al 5 % (en reposo baja la frecuencia y no calienta; con EPP en rendimiento y Boost agresivo sube al instante), Boost agresivo, preferencia de energía en rendimiento, núcleos siempre despiertos, gráficos Intel en máximo rendimiento, sin ahorro de energía en PCI Express, USB, discos ni Wi-Fi, y sin suspensión. Es un punto de partida: la mejora típica frente a \"Equilibrado\" es chica y se nota en la estabilidad de los FPS mínimos. Elegí un solo plan de energía por vez. Al deshacer vuelve tu plan anterior y se elimina el creado.",
-  "en": "Lighter version that runs cooler and uses less power than the \"Chauri Tune Máximo\" plan. Creates a new plan based on \"Balanced\" and, only while plugged in, sets: maximum processor state at 100 % and minimum at 5 % (at idle the clock drops and it stays cool; with EPP set to performance and aggressive Boost it ramps up instantly), aggressive Boost, energy preference set to performance, cores always awake, Intel graphics at maximum performance, no power saving on PCI Express, USB, drives or Wi-Fi, and no sleep. It is a starting point: the typical gain over \"Balanced\" is small and shows in steadier minimum FPS. Choose only one power plan at a time. Undoing it brings back your previous plan and deletes the created one."
- },
- {
-  "c": "s",
   "es": "Plan creado por Chauri Tune para jugar con procesadores Intel",
   "en": "Plan created by Chauri Tune for gaming with Intel processors"
  },
@@ -2836,8 +2981,8 @@
  },
  {
   "c": "s",
-  "es": "Parte de \"Equilibrado\" y mejora la respuesta sin gastar de más: preferencia de energía algo inclinada al rendimiento, sin ahorro en USB, Wi-Fi ni discos, y sin suspensión mientras está enchufada. Ideal para trabajar, programar o editar. Funciona con cualquier procesador. Elegí un solo plan de energía por vez. Al deshacer vuelve tu plan anterior y se elimina el creado.",
-  "en": "Starts from \"Balanced\" and improves responsiveness without wasting power: energy preference leaning a bit toward performance, no power saving on USB, Wi-Fi or drives, and no sleep while plugged in. Ideal for working, programming or editing. Works with any processor. Choose only one power plan at a time. Undoing it brings back your previous plan and deletes the created one."
+  "es": "Parte de \"Equilibrado\" y mejora la respuesta sin gastar de más: preferencia de energía algo inclinada al rendimiento, sin ahorro en USB ni Wi-Fi y, en PC de escritorio, sin suspensión. Ideal para trabajar, programar o editar. Funciona con cualquier procesador. En notebooks no crea otro plan: ajusta \"Equilibrado\", solo enchufada. Elegí un solo plan de energía por vez. Al deshacer vuelve tu plan anterior y se elimina el creado.",
+  "en": "Starts from \"Balanced\" and improves responsiveness without wasting power: energy preference leaning a bit toward performance, no power saving on USB or Wi-Fi and, on desktop PCs, no sleep. Ideal for working, programming or editing. Works with any processor. On laptops it does not create another plan: it tunes \"Balanced\", only while plugged in. Choose only one power plan at a time. Undoing it brings back your previous plan and deletes the created one."
  },
  {
   "c": "s",
@@ -2856,8 +3001,8 @@
  },
  {
   "c": "s",
-  "es": "Windows \"duerme\" los núcleos que cree que no necesita y tarda un instante en despertarlos. Esto los deja siempre disponibles: menos tirones en juegos y mejor respuesta en programas que usan muchos núcleos. Se aplica sobre el plan de energía activo: si querés el plan \"Máximo rendimiento\", aplicalo antes.",
-  "en": "Windows \"sleeps\" the cores it thinks it does not need and takes a moment to wake them. This keeps them always available: less stutter in games and better response in programs that use many cores. It applies to the active power plan: if you want the \"Ultimate Performance\" plan, apply it first."
+  "es": "Windows \"duerme\" los núcleos que cree que no necesita y tarda un instante en despertarlos. Esto los deja siempre disponibles: menos tirones en juegos y mejor respuesta en programas que usan muchos núcleos. No conviene en Ryzen X3D, en Ryzen 9 de dos CCD ni en Intel con núcleos P y E: ahí Windows los estaciona a propósito para elegir dónde corre el juego. Se aplica sobre el plan de energía activo: si querés el plan \"Máximo rendimiento\", aplicalo antes.",
+  "en": "Windows \"sleeps\" the cores it thinks it does not need and takes a moment to wake them. This keeps them always available: less stutter in games and better response in programs that use many cores. Not advisable on Ryzen X3D, dual-CCD Ryzen 9 or Intel with P and E cores: there Windows parks them on purpose to choose where the game runs. It applies to the active power plan: if you want the \"Ultimate Performance\" plan, apply it first."
  },
  {
   "c": "s",
@@ -2878,6 +3023,11 @@
   "c": "s",
   "es": "Preferencia de rendimiento energético = rendimiento (enchufado)",
   "en": "Energy performance preference = performance (plugged in)"
+ },
+ {
+  "c": "s",
+  "es": "La misma preferencia en los núcleos más rápidos (P)",
+  "en": "The same preference on the fastest (P) cores"
  },
  {
   "c": "s",
@@ -3026,23 +3176,23 @@
  },
  {
   "c": "s",
-  "es": "Solución a parpadeos: desactivar MPO (Multiplane Overlay)",
-  "en": "Fix for flickering: disable MPO (Multiplane Overlay)"
+  "es": "Solución a parpadeos: desactivar MPO (probar)",
+  "en": "Fix for flickering: disable MPO (try)"
  },
  {
   "c": "s",
-  "es": "Solo si tenés parpadeos, pantallas negras o cuadros raros (típico con monitores de alta frecuencia o varios monitores, en NVIDIA y AMD). Desactiva la superposición multiplano. Si no tenés ese problema, no lo apliques. Requiere reiniciar. En Windows 11 24H2 hay reportes mixtos: a muchos les sigue funcionando y a otros no les cambia nada; si no notás diferencia, deshacelo.",
-  "en": "Only if you have flickering, black screens or odd frames (typical with high refresh rate monitors or multiple monitors, on NVIDIA and AMD). Disables multiplane overlay. If you do not have that problem, do not apply it. Requires a restart. On Windows 11 24H2 reports are mixed: for many it still works and for others it changes nothing; if you notice no difference, undo it."
+  "es": "Solo si tenés parpadeos, pantallas negras o cuadros raros (típico con monitores de alta frecuencia o varios monitores, en NVIDIA y AMD). Desactiva la superposición multiplano (Multiplane Overlay). Si no tenés ese problema, no lo apliques. Requiere reiniciar. En Windows 11 24H2 hay reportes mixtos: a muchos les sigue funcionando y a otros no les cambia nada; si no notás diferencia, la causa es otra: deshacelo con un clic.",
+  "en": "Only if you have flickering, black screens or odd frames (typical with high refresh rate monitors or multiple monitors, on NVIDIA and AMD). Disables Multiplane Overlay. If you do not have that problem, do not apply it. Requires a restart. On Windows 11 24H2 reports are mixed: for many it still works and for others it changes nothing; if you notice no difference, the cause is something else: undo it with one click."
  },
  {
   "c": "s",
-  "es": "Solución: Discord, Chrome o VS Code se congelan al salir de un juego (Windows 11 24H2)",
-  "en": "Fix: Discord, Chrome or VS Code freeze after leaving a game (Windows 11 24H2)"
+  "es": "Solución: Discord o Chrome se congelan al salir de un juego (probar)",
+  "en": "Fix: Discord or Chrome freeze after leaving a game (try)"
  },
  {
   "c": "s",
-  "es": "Solo si te pasa: desde Windows 11 24H2, al salir de un juego con Alt + Tab, algunas apps basadas en Chromium (Discord, Chrome, Edge, VS Code, Spotify) quedan congeladas o sin redibujarse hasta que las movés. Esto quita el límite mínimo de FPS que Windows aplica a las superposiciones de pantalla (OverlayMinFPS = 0), que es lo que lo causa. Es más suave que desactivar MPO; si ya lo desactivaste por este problema, podés deshacer ese ajuste. Requiere reiniciar.",
-  "en": "Only if it happens to you: since Windows 11 24H2, when you leave a game with Alt + Tab, some Chromium-based apps (Discord, Chrome, Edge, VS Code, Spotify) freeze or stop redrawing until you move them. This removes the minimum FPS limit Windows applies to screen overlays (OverlayMinFPS = 0), which is what causes it. It is gentler than disabling MPO; if you already disabled MPO for this problem, you can undo that tweak. Requires a restart."
+  "es": "Solo si te pasa: desde Windows 11 24H2, al salir de un juego con Alt + Tab, algunas apps basadas en Chromium (Discord, Chrome, Edge, VS Code, Spotify) quedan congeladas o sin redibujarse hasta que las movés. Esto quita el límite mínimo de FPS que Windows aplica a las superposiciones de pantalla (OverlayMinFPS = 0), que es lo que lo causa. Es más suave que desactivar MPO; si ya lo desactivaste por este problema, podés deshacer ese ajuste. Requiere reiniciar. Si te sigue pasando, la causa es otra: deshacelo con un clic.",
+  "en": "Only if it happens to you: since Windows 11 24H2, when you leave a game with Alt + Tab, some Chromium-based apps (Discord, Chrome, Edge, VS Code, Spotify) freeze or stop redrawing until you move them. This removes the minimum FPS limit Windows applies to screen overlays (OverlayMinFPS = 0), which is what causes it. It is gentler than disabling MPO; if you already disabled MPO for this problem, you can undo that tweak. Requires a restart. If it still happens, the cause is something else: undo it with one click."
  },
  {
   "c": "s",
@@ -3056,13 +3206,13 @@
  },
  {
   "c": "s",
-  "es": "Solución: tirones al jugar con joystick (desactivar Microsoft GameInput)",
-  "en": "Fix: stutters when playing with a controller (disable Microsoft GameInput)"
+  "es": "Solución: tirones al jugar con joystick (probar)",
+  "en": "Fix: stutters when playing with a controller (try)"
  },
  {
   "c": "s",
-  "es": "Solo si te pasa: a veces quedan instaladas dos versiones de \"Microsoft GameInput\" (la de Windows y una vieja en Archivos de programas) que chocan en segundo plano y causan tirones fuertes o congelamientos cada varios minutos, sobre todo con joystick. Esto apaga su servicio. OJO: algunos juegos de Game Pass o de la Microsoft Store y los mandos más nuevos lo necesitan. Si tu joystick deja de responder en algún juego, deshacelo desde Historial. Lo mejor es desinstalar la copia vieja de \"Microsoft GameInput\" desde la pestaña Desinstalar (Salud te avisa si la tenés).",
-  "en": "Only if it happens to you: sometimes two versions of \"Microsoft GameInput\" end up installed (the Windows one and an old one in Program Files) and they clash in the background, causing heavy stutters or freezes every few minutes, especially with a controller. This turns off its service. NOTE: some Game Pass or Microsoft Store games and the newest controllers need it. If your controller stops responding in a game, undo it from History. The best fix is to uninstall the old copy of \"Microsoft GameInput\" from the Uninstall tab (Health tells you if you have it)."
+  "es": "Solo si te pasa: a veces quedan instaladas dos versiones de \"Microsoft GameInput\" (la de Windows y una vieja en Archivos de programas) que chocan en segundo plano y causan tirones fuertes o congelamientos cada varios minutos, sobre todo con joystick. Esto apaga su servicio. OJO: algunos juegos de Game Pass o de la Microsoft Store y los mandos más nuevos lo necesitan. Si tu joystick deja de responder en algún juego, o los tirones siguen (la causa es otra), deshacelo con un clic. Lo mejor es desinstalar la copia vieja de \"Microsoft GameInput\" desde la pestaña Desinstalar (Salud te avisa si la tenés).",
+  "en": "Only if it happens to you: sometimes two versions of \"Microsoft GameInput\" end up installed (the Windows one and an old one in Program Files) and they clash in the background, causing heavy stutters or freezes every few minutes, especially with a controller. This turns off its service. NOTE: some Game Pass or Microsoft Store games and the newest controllers need it. If your controller stops responding in a game, or the stutters continue (the cause is something else), undo it with one click. The best fix is to uninstall the old copy of \"Microsoft GameInput\" from the Uninstall tab (Health tells you if you have it)."
  },
  {
   "c": "s",
@@ -3121,13 +3271,13 @@
  },
  {
   "c": "s",
-  "es": "AMD: desactivar ULPS (apagado profundo de la placa de video)",
-  "en": "AMD: disable ULPS (deep graphics card power-down)"
+  "es": "AMD: desactivar ULPS (probar)",
+  "en": "AMD: disable ULPS (try)"
  },
  {
   "c": "s",
-  "es": "ULPS apaga casi por completo la placa de video AMD cuando no se usa. Es una causa conocida de pantalla negra al volver de la suspensión, tirones al retomar un juego y problemas con programas de monitoreo. Desactivarlo lo evita. En notebooks con dos placas (integrada + dedicada AMD) gasta más batería: ahí aplicalo solo si tenés esos problemas. Requiere reiniciar y se pierde al actualizar el driver.",
-  "en": "ULPS almost completely powers down the AMD graphics card when it is not in use. It is a known cause of black screens when waking from sleep, stutter when resuming a game and problems with monitoring programs. Disabling it prevents that. On laptops with two graphics cards (integrated + dedicated AMD) it uses more battery: there, apply it only if you have those problems. Requires a restart and is lost when updating the driver."
+  "es": "ULPS apaga casi por completo la placa de video AMD cuando no se usa. Es una causa conocida de pantalla negra al volver de la suspensión, tirones al retomar un juego y problemas con programas de monitoreo. Desactivarlo lo evita. En notebooks con dos placas (integrada + dedicada AMD) gasta más batería: ahí aplicalo solo si tenés esos problemas. Requiere reiniciar y se pierde al actualizar el driver. Si el problema sigue, la causa es otra: deshacelo con un clic.",
+  "en": "ULPS almost completely powers down the AMD graphics card when it is not in use. It is a known cause of black screens when waking from sleep, stutter when resuming a game and problems with monitoring programs. Disabling it prevents that. On laptops with two graphics cards (integrated + dedicated AMD) it uses more battery: there, apply it only if you have those problems. Requires a restart and is lost when updating the driver. If the problem continues, the cause is something else: undo it with one click."
  },
  {
   "c": "s",
@@ -3221,8 +3371,8 @@
  },
  {
   "c": "s",
-  "es": "Cuando Windows detecta una llamada (Discord, Teams, WhatsApp), baja solo el volumen de todo lo demás un 80 %. Esto lo pone en \"No hacer nada\": el juego y la música mantienen su volumen.",
-  "en": "When Windows detects a call (Discord, Teams, WhatsApp), it lowers everything else by 80 % on its own. This sets it to \"Do nothing\": the game and music keep their volume."
+  "es": "Cuando Windows detecta una llamada (Discord, Teams, WhatsApp), baja solo el volumen de todo lo demás un 80 %. Esto lo pone en \"No hacer nada\": el juego y la música mantienen su volumen. Es la opción Comunicaciones del panel de Sonido, y se deshace con un clic.",
+  "en": "When Windows detects a call (Discord, Teams, WhatsApp), it lowers everything else by 80 % on its own. This sets it to \"Do nothing\": the game and music keep their volume. It is the Communications option in the Sound panel, and you can undo it with one click."
  },
  {
   "c": "s",
@@ -3236,13 +3386,13 @@
  },
  {
   "c": "s",
-  "es": "Solución: audio Bluetooth entrecortado o con retraso (desactivar AAC)",
-  "en": "Fix: choppy or delayed Bluetooth audio (disable AAC)"
+  "es": "Solución: audio Bluetooth entrecortado o con retraso (probar)",
+  "en": "Fix: choppy or delayed Bluetooth audio (try)"
  },
  {
   "c": "s",
-  "es": "Solo si te pasa: Windows usa el códec AAC con los auriculares Bluetooth que lo admiten, y con varios adaptadores (sobre todo cerca de Wi-Fi de 2,4 GHz o de puertos USB 3.0) eso provoca microcortes, ruido o retraso en el sonido. Esto hace que use el códec estándar SBC, más estable en PC. Si tus auriculares ya se escuchan bien, no lo apliques. Hay que reiniciar (o apagar y prender el Bluetooth).",
-  "en": "Only if it happens to you: Windows uses the AAC codec with Bluetooth headphones that support it, and with several adapters (especially near 2.4 GHz Wi-Fi or USB 3.0 ports) that causes dropouts, noise or audio delay. This makes it use the standard SBC codec, which is more stable on PCs. If your headphones already sound fine, don't apply it. Requires a restart (or turning Bluetooth off and on)."
+  "es": "Solo si te pasa: Windows usa el códec AAC con los auriculares Bluetooth que lo admiten, y con varios adaptadores (sobre todo cerca de Wi-Fi de 2,4 GHz o de puertos USB 3.0) eso provoca microcortes, ruido o retraso en el sonido. Esto hace que use el códec estándar SBC, más estable en PC. Si tus auriculares ya se escuchan bien, no lo apliques. Hay que reiniciar (o apagar y prender el Bluetooth). Si se sigue cortando, la causa es otra: deshacelo con un clic.",
+  "en": "Only if it happens to you: Windows uses the AAC codec with Bluetooth headphones that support it, and with several adapters (especially near 2.4 GHz Wi-Fi or USB 3.0 ports) that causes dropouts, noise or audio delay. This makes it use the standard SBC codec, which is more stable on PCs. If your headphones already sound fine, don't apply it. Requires a restart (or turning Bluetooth off and on). If it keeps cutting out, the cause is something else: undo it with one click."
  },
  {
   "c": "s",
@@ -3926,13 +4076,13 @@
  },
  {
   "c": "s",
-  "es": "Preferir IPv4 sobre IPv6 (sin desactivar IPv6)",
-  "en": "Prefer IPv4 over IPv6 (without disabling IPv6)"
+  "es": "Preferir IPv4 sobre IPv6 (probar)",
+  "en": "Prefer IPv4 over IPv6 (try)"
  },
  {
   "c": "s",
-  "es": "Cuando un sitio o servidor tiene las dos versiones, Windows usa primero IPv4. Sirve si tu proveedor tiene una ruta IPv6 peor (más ping o cortes). Es la forma que recomienda Microsoft: desactivar IPv6 del todo puede romper funciones de Windows, por eso no se hace. Requiere reiniciar.",
-  "en": "When a site or server has both versions, Windows uses IPv4 first. Helps if your provider has a worse IPv6 route (higher ping or dropouts). It is the method Microsoft recommends: disabling IPv6 completely can break Windows features, so that is not done. Requires a restart."
+  "es": "Cuando un sitio o servidor tiene las dos versiones, Windows usa primero IPv4. Sirve si tu proveedor tiene una ruta IPv6 peor (más ping o cortes). Es la forma que recomienda Microsoft: desactivar IPv6 del todo puede romper funciones de Windows, por eso no se hace. Requiere reiniciar. Si el ping sigue igual, la causa es otra: deshacelo con un clic.",
+  "en": "When a site or server has both versions, Windows uses IPv4 first. Helps if your provider has a worse IPv6 route (higher ping or dropouts). It is the method Microsoft recommends: disabling IPv6 completely can break Windows features, so that is not done. Requires a restart. If ping stays the same, the cause is something else: undo it with one click."
  },
  {
   "c": "s",
@@ -4081,13 +4231,13 @@
  },
  {
   "c": "s",
-  "es": "Placa de red sin moderación de interrupciones (menor latencia, más uso de procesador)",
-  "en": "Network card without interrupt moderation (lower latency, more CPU use)"
+  "es": "Placa de red sin moderación de interrupciones (probar)",
+  "en": "Network card without interrupt moderation (try)"
  },
  {
   "c": "s",
-  "es": "La placa de red junta varios paquetes antes de avisarle al procesador, para ahorrar trabajo. Desactivarlo hace que cada paquete se procese al instante: baja apenas la latencia de red en juegos online, a cambio de algo más de uso del procesador. En PCs con procesador justo o descargando a mucha velocidad puede ser peor: medilo con Herramientas > Red para jugar. Requiere reiniciar.",
-  "en": "The network card bundles several packets before notifying the processor, to save work. Disabling it makes each packet get processed instantly: it slightly lowers network latency in online games, at the cost of a bit more CPU use. On PCs with a weak processor or when downloading very fast it can be worse: measure it with Tools > Network for gaming. Requires a restart."
+  "es": "La placa de red junta varios paquetes antes de avisarle al procesador, para ahorrar trabajo. Desactivarlo hace que cada paquete se procese al instante: baja apenas la latencia de red en juegos online, a cambio de algo más de uso del procesador. En PCs con procesador justo o descargando a mucha velocidad puede ser peor: medilo con Herramientas > Red para jugar. Requiere reiniciar. Si el ping sigue igual, la causa es otra: deshacelo con un clic.",
+  "en": "The network card bundles several packets before notifying the processor, to save work. Disabling it makes each packet get processed instantly: it slightly lowers network latency in online games, at the cost of a bit more CPU use. On PCs with a weak processor or when downloading very fast it can be worse: measure it with Tools > Network for gaming. Requires a restart. If ping stays the same, the cause is something else: undo it with one click."
  },
  {
   "c": "s",
@@ -4316,8 +4466,8 @@
  },
  {
   "c": "s",
-  "es": "Frente a \"Equilibrado\", los planes de alto rendimiento suben poco el promedio (en general 0-7 %, según el juego) y se notan más en los 1 % low y en la latencia de entrada. En notebooks no conviene: el calor puede bajar el turbo.",
-  "en": "Compared to \"Balanced\", high-performance plans barely raise the average (usually 0-7 %, depending on the game) and show more in the 1 % lows and input latency. Not advisable on laptops: heat can lower turbo."
+  "es": "Frente a \"Equilibrado\", los planes de alto rendimiento suben poco el promedio (en general 0-7 %, según el juego) y se notan más en los 1 % low y en la latencia de entrada. En notebooks se ajusta menos: el calor puede bajar el turbo.",
+  "en": "Compared to \"Balanced\", high-performance plans barely raise the average (usually 0-7 %, depending on the game) and show more in the 1 % lows and input latency. On laptops less is changed: heat can lower turbo."
  },
  {
   "c": "s",
@@ -4361,18 +4511,13 @@
  },
  {
   "c": "s",
-  "es": "Diferencias chicas e inconsistentes: XDA (2026) midió en Fortnite +7 % de promedio y mejores mínimos con Máximo rendimiento, y nada en Cyberpunk 2077. En notebooks puede empeorar por temperatura. Rompe la optimización de los Ryzen X3D de dos CCD (se omite en esos equipos).",
-  "en": "Small and inconsistent differences: XDA (2026) measured +7 % average and better lows in Fortnite with Ultimate Performance, and nothing in Cyberpunk 2077. On laptops it can be worse because of heat. It breaks the optimization of dual-CCD Ryzen X3D (skipped on those PCs)."
+  "es": "Diferencias chicas e inconsistentes: XDA (2026) midió en Fortnite +7 % de promedio y mejores mínimos con Máximo rendimiento, y nada en Cyberpunk 2077. En notebooks puede empeorar por temperatura. Estorba el reparto de núcleos de los Ryzen X3D, los Ryzen 9 de dos CCD y los Intel con núcleos P y E (en los X3D de dos CCD se omite).",
+  "en": "Small and inconsistent differences: XDA (2026) measured +7 % average and better lows in Fortnite with Ultimate Performance, and nothing in Cyberpunk 2077. On laptops it can be worse because of heat. It gets in the way of how Ryzen X3D, dual-CCD Ryzen 9 and Intel with P and E cores choose which cores to use (on dual-CCD X3D it is skipped)."
  },
  {
   "c": "s",
-  "es": "Los planes de energía dan mejoras chicas y que dependen del juego (XDA, 2026: +7 % en Fortnite, nada en Cyberpunk 2077). En notebooks no se usa porque el calor puede bajar el rendimiento. En Ryzen X3D de dos CCD no se usa: AMD necesita el plan Equilibrado original.",
-  "en": "Power plans give small, game-dependent gains (XDA, 2026: +7 % in Fortnite, nothing in Cyberpunk 2077). Not used on laptops because heat can lower performance. Not used on dual-CCD Ryzen X3D: AMD needs the original Balanced plan."
- },
- {
-  "c": "s",
-  "es": "Los planes de energía dan mejoras chicas y que dependen del juego (XDA, 2026: +7 % en Fortnite, nada en Cyberpunk 2077). En notebooks no se usa porque el calor puede bajar el rendimiento.",
-  "en": "Power plans give small, game-dependent gains (XDA, 2026: +7 % in Fortnite, nothing in Cyberpunk 2077). Not used on laptops because heat can lower performance."
+  "es": "Los planes de energía dan mejoras chicas y que dependen del juego (XDA, 2026: +7 % en Fortnite, nada en Cyberpunk 2077).",
+  "en": "Power plans give small, game-dependent gains (XDA, 2026: +7 % in Fortnite, nothing in Cyberpunk 2077)."
  },
  {
   "c": "s",
@@ -4381,8 +4526,8 @@
  },
  {
   "c": "s",
-  "es": "Puede reducir micro tirones en algunos equipos; las mejoras medidas son chicas. En Ryzen X3D de dos CCD perjudica, por eso se omite ahí.",
-  "en": "It can reduce micro-stutters on some PCs; measured gains are small. On dual-CCD Ryzen X3D it hurts, which is why it is skipped there."
+  "es": "Puede reducir micro tirones en algunos equipos; las mejoras medidas son chicas. En procesadores que eligen núcleos al jugar (Ryzen X3D, Ryzen 9 de dos CCD, Intel con P y E) puede perjudicar, y en los X3D de dos CCD se omite.",
+  "en": "It can reduce micro-stutters on some PCs; measured gains are small. On processors that choose cores when gaming (Ryzen X3D, dual-CCD Ryzen 9, Intel with P and E) it can hurt, and on dual-CCD X3D it is skipped."
  },
  {
   "c": "s",
@@ -4981,8 +5126,8 @@
  },
  {
   "c": "s",
-  "es": "cond|Recomendado en notebooks con el plan Equilibrado",
-  "en": "cond|Recommended on laptops with the Balanced plan"
+  "es": "cond|Recomendado si preferís el control de Windows en lugar de un plan de Chauri Tune",
+  "en": "cond|Recommended if you prefer Windows' own control instead of a Chauri Tune plan"
  },
  {
   "c": "s",
@@ -5366,6 +5511,21 @@
  },
  {
   "c": "s",
+  "es": "No recomendado con tu Ryzen X3D: AMD aconseja \"Equilibrado\"",
+  "en": "Not recommended with your Ryzen X3D: AMD advises \"Balanced\""
+ },
+ {
+  "c": "s",
+  "es": "No recomendado con tu Ryzen 9 de dos CCD: al jugar, AMD estaciona uno",
+  "en": "Not recommended with your dual-CCD Ryzen 9: AMD parks one CCD when gaming"
+ },
+ {
+  "c": "s",
+  "es": "No recomendado con tu procesador: Windows reparte solo los núcleos P y E",
+  "en": "Not recommended with your processor: Windows manages P and E cores on its own"
+ },
+ {
+  "c": "s",
   "es": "No recomendado: tu PC está en un dominio de empresa",
   "en": "Not recommended: your PC is on a company domain"
  },
@@ -5383,6 +5543,11 @@
   "c": "s",
   "es": "No recomendado: tu equipo usa espera moderna (Modern Standby) y Windows solo garantiza el plan Equilibrado. Usá \"Modo de energía: Mejor rendimiento\"",
   "en": "Not recommended: your computer uses Modern Standby and Windows only guarantees the Balanced plan. Use \"Power mode: Best performance\""
+ },
+ {
+  "c": "s",
+  "es": "Recomendado si jugás con la notebook enchufada: ajusta \"Equilibrado\", sin crear otro plan",
+  "en": "Recommended if you game with the laptop plugged in: it tunes \"Balanced\", without creating another plan"
  },
  {
   "c": "s",
@@ -6061,6 +6226,16 @@
  },
  {
   "c": "s",
+  "es": "en tu Ryzen X3D de dos CCD despierta todos los núcleos, y el driver de AMD ya no puede mandar el juego a los que tienen 3D V-Cache. Usá el plan \"Chauri Tune Máximo (Ryzen X3D de dos CCD)\".",
+  "en": "on your dual-CCD Ryzen X3D it wakes up every core, and the AMD driver can no longer send the game to the ones with 3D V-Cache. Use the \"Chauri Tune Máximo (Ryzen X3D de dos CCD)\" plan."
+ },
+ {
+  "c": "s",
+  "es": "tu equipo usa espera moderna (Modern Standby) y Windows solo garantiza el plan Equilibrado. Usá \"Modo de energía de Windows: Mejor rendimiento\".",
+  "en": "your computer uses Modern Standby and Windows only guarantees the Balanced plan. Use \"Windows power mode: Best performance\"."
+ },
+ {
+  "c": "s",
   "es": "Mouse, teclado y transparencias: el cambio ya está activo (no hace falta cerrar sesión).",
   "en": "Mouse, keyboard and transparency: the change is already active (no need to sign out)."
  },
@@ -6086,8 +6261,8 @@
  },
  {
   "c": "s",
-  "es": "No se pudo restaurar el plan de energía: {0}",
-  "en": "Could not restore the power plan: {0}"
+  "es": "No se pudo revertir {0}: {1}",
+  "en": "Could not revert {0}: {1}"
  },
  {
   "c": "s",
@@ -6231,6 +6406,16 @@
  },
  {
   "c": "s",
+  "es": "No se puede guardar el respaldo ({0}). No se aplica nada más, para no cambiar algo que después no se pueda deshacer.",
+  "en": "The backup cannot be saved ({0}). Nothing else will be applied, so nothing is changed that could not be undone later."
+ },
+ {
+  "c": "s",
+  "es": "Esperá a que termine la tarea en curso y volvé a intentarlo.",
+  "en": "Wait for the current task to finish and try again."
+ },
+ {
+  "c": "s",
   "es": "Marcá al menos un ajuste de la lista.",
   "en": "Check at least one tweak on the list."
  },
@@ -6331,6 +6516,11 @@
  },
  {
   "c": "s",
+  "es": "No se pudo aplicar la optimización.",
+  "en": "The optimization could not be applied."
+ },
+ {
+  "c": "s",
   "es": " Se aplicó 1 mejora.",
   "en": " 1 improvement was applied."
  },
@@ -6338,6 +6528,16 @@
   "c": "s",
   "es": " Se aplicaron {0} mejoras.",
   "en": " {0} improvements were applied."
+ },
+ {
+  "c": "s",
+  "es": "Hubo 1 ajuste con problemas: el detalle está en el registro.",
+  "en": "1 tweak had problems: the details are in the log."
+ },
+ {
+  "c": "s",
+  "es": "Hubo {0} ajustes con problemas: el detalle está en el registro.",
+  "en": "{0} tweaks had problems: the details are in the log."
  },
  {
   "c": "d",
@@ -7521,48 +7721,53 @@
  },
  {
   "c": "s",
-  "es": "Ejecuta DISM y SFC para reparar la imagen de Windows y archivos dañados. Puede tardar entre 10 y 30 minutos.",
-  "en": "Runs DISM and SFC to repair the Windows image and damaged files. It can take 10 to 30 minutes."
+  "es": "Reparar archivos del sistema (probar)",
+  "en": "Repair system files (try)"
  },
  {
   "c": "s",
-  "es": "Restablecer la red",
-  "en": "Reset the network"
+  "es": "Para archivos de Windows dañados: los repone con DISM y SFC (10 a 30 minutos). Si el problema sigue, la causa es otra: un driver, un programa o el hardware. No cambia ajustes: no hay nada que deshacer.",
+  "en": "For damaged Windows files: replaces them with DISM and SFC (10 to 30 minutes). If it continues, the cause is something else: a driver, a program or the hardware. There is nothing to undo."
  },
  {
   "c": "s",
-  "es": "Vacía la caché DNS y restablece Winsock y TCP/IP. Soluciona problemas de conexión raros. Pide reiniciar después.",
-  "en": "Flushes the DNS cache and resets Winsock and TCP/IP. Fixes odd connection problems. Asks to restart afterwards."
+  "es": "Restablecer la red (probar)",
+  "en": "Reset the network (try)"
  },
  {
   "c": "s",
-  "es": "Reiniciar Windows Update",
-  "en": "Restart Windows Update"
+  "es": "Para una red dañada: vacía la caché DNS y restablece Winsock y TCP/IP. Pide reiniciar y no se deshace con un clic (si tenés una IP fija, antes te la muestra). Si sigue igual, mirá el router o tu proveedor.",
+  "en": "For a broken network: clears the DNS cache and resets Winsock and TCP/IP. Needs a restart and has no 1-click undo (a static IP is shown first). If nothing changes, check the router or your provider."
  },
  {
   "c": "s",
-  "es": "Reinicia los componentes de Windows Update y renombra sus carpetas de caché. Útil cuando las actualizaciones se traban o fallan.",
-  "en": "Resets the Windows Update components and renames their cache folders. Useful when updates get stuck or fail."
+  "es": "Reiniciar Windows Update (probar)",
+  "en": "Restart Windows Update (try)"
  },
  {
   "c": "s",
-  "es": "Destrabar la barra de tareas y el menú Inicio",
-  "en": "Unfreeze the taskbar and Start menu"
+  "es": "Para actualizaciones trabadas: reinicia sus servicios y aparta la caché de descargas. Si siguen fallando, la causa es otra: archivos dañados, poco espacio o un driver. No hay nada que deshacer.",
+  "en": "For stuck updates: restarts their services and sets the download cache aside. If they still fail, the cause is something else: damaged files, low disk space or a driver. There is nothing to undo."
  },
  {
   "c": "s",
-  "es": "Reinicia el Explorador de Windows, que dibuja la barra de tareas, el menú Inicio y el escritorio. Es lo primero que conviene probar cuando no responden: la barra desaparece un segundo y vuelve, sin reiniciar la PC.",
-  "en": "Restarts Windows Explorer, which draws the taskbar, the Start menu and the desktop. It's the first thing to try when they stop responding: the taskbar disappears for a second and comes back, without restarting the PC."
+  "es": "Destrabar la barra de tareas y el menú Inicio (probar)",
+  "en": "Unfreeze the taskbar and Start menu (try)"
  },
  {
   "c": "s",
-  "es": "Destrabar la búsqueda de Windows",
-  "en": "Unfreeze Windows search"
+  "es": "Para cuando no responden: reinicia el Explorador de Windows (la barra desaparece un segundo). Si se traba de nuevo, suele ser un programa que se mete en el Explorador. No hay nada que deshacer.",
+  "en": "For when they stop responding: restarts Windows Explorer (the taskbar disappears for a second). If it freezes again, it is usually a program that hooks into Explorer. There is nothing to undo."
  },
  {
   "c": "s",
-  "es": "Para cuando no se puede escribir en la búsqueda o no aparece nada: la cierra y reinicia el servicio Windows Search. Vuelve a arrancar sola la próxima vez que busques.",
-  "en": "For when you can't type in search or nothing shows up: it closes search and restarts the Windows Search service. It starts again by itself the next time you search."
+  "es": "Destrabar la búsqueda de Windows (probar)",
+  "en": "Unfreeze Windows search (try)"
+ },
+ {
+  "c": "s",
+  "es": "Para cuando no deja escribir o no muestra nada: la cierra y reinicia el servicio Windows Search. Si abre pero no encuentra tus archivos, reconstruí el índice. No hay nada que deshacer.",
+  "en": "For when you can't type or nothing shows up: closes it and restarts the Windows Search service. If it opens but can't find your files, rebuild the index. There is nothing to undo."
  },
  {
   "c": "s",
@@ -7576,28 +7781,33 @@
  },
  {
   "c": "s",
-  "es": "Arreglar el sonido",
-  "en": "Fix the sound"
+  "es": "Arreglar el sonido (probar)",
+  "en": "Fix the sound (try)"
  },
  {
   "c": "s",
-  "es": "Reinicia los servicios de audio de Windows (y los vuelve a activar si alguien los desactivó). Arregla el \"no se escucha nada\" más común sin reiniciar la PC.",
-  "en": "Restarts the Windows audio services (and turns them back on if someone disabled them). Fixes the most common \"no sound at all\" without restarting the PC."
+  "es": "Para servicios de audio trabados o desactivados: los reinicia. Si sigue mudo, la causa es otra: la salida elegida, el cable o el driver. Si alguno estaba desactivado, se deshace en 1 clic desde Historial.",
+  "en": "For stuck or disabled audio services: restarts them. If there is still no sound, the cause is something else: the selected output, the cable or the driver. If any was disabled, undo it in 1 click from History."
  },
  {
   "c": "s",
-  "es": "Arreglar las miniaturas de fotos y videos",
-  "en": "Fix photo and video thumbnails"
+  "es": "Arreglar las miniaturas de fotos y videos (probar)",
+  "en": "Fix photo and video thumbnails (try)"
  },
  {
   "c": "s",
-  "es": "Cuando las fotos y videos se ven con un ícono genérico en vez de la miniatura: borra la caché de miniaturas y Windows la vuelve a crear.",
-  "en": "When photos and videos show a generic icon instead of a thumbnail: it deletes the thumbnail cache and Windows creates it again."
+  "es": "Para una caché de miniaturas dañada: la borra y Windows la vuelve a crear. Si un tipo de archivo sigue sin miniatura, le falta el códec o el programa que lo abre. No toca tus archivos: no hay nada que deshacer.",
+  "en": "For a damaged thumbnail cache: deletes it and Windows builds it again. If a file type still has no thumbnail, its codec or the program that opens it is missing. It doesn't touch your files: nothing to undo."
  },
  {
   "c": "s",
-  "es": "Arregla iconos en blanco o equivocados reconstruyendo la caché. El Explorador se reinicia un momento.",
-  "en": "Fixes blank or wrong icons by rebuilding the cache. File Explorer restarts for a moment."
+  "es": "Reconstruir caché de iconos (probar)",
+  "en": "Rebuild icon cache (try)"
+ },
+ {
+  "c": "s",
+  "es": "Para íconos en blanco o equivocados: borra la caché y reinicia el Explorador. Si uno sigue mal, el problema es ese acceso directo o su programa. No cambia ajustes: no hay nada que deshacer.",
+  "en": "For blank or wrong icons: deletes the cache and restarts Explorer. If one is still wrong, the problem is that shortcut or its program. It changes no settings: there is nothing to undo."
  },
  {
   "c": "s",
@@ -7631,13 +7841,13 @@
  },
  {
   "c": "s",
-  "es": "Restablecer la caché de la Store",
-  "en": "Reset the Store cache"
+  "es": "Restablecer la caché de la Store (probar)",
+  "en": "Reset the Store cache (try)"
  },
  {
   "c": "s",
-  "es": "Soluciona una Microsoft Store que no abre, no descarga o se queda cargando.",
-  "en": "Fixes a Microsoft Store that does not open, does not download or keeps loading."
+  "es": "Para una Microsoft Store que no abre o se queda cargando. Si sigue igual, revisá la fecha y la hora, el proxy (en Salud) o tu cuenta. No borra tus apps: no hay nada que deshacer.",
+  "en": "For a Microsoft Store that won't open or keeps loading. If nothing changes, check the date and time, the proxy (in Health) or your account. It doesn't delete your apps: there is nothing to undo."
  },
  {
   "c": "s",
@@ -7791,13 +8001,13 @@
  },
  {
   "c": "s",
-  "es": "Revisar el disco (chkdsk)",
-  "en": "Check the disk (chkdsk)"
+  "es": "Revisar el disco con chkdsk (probar)",
+  "en": "Check the disk with chkdsk (try)"
  },
  {
   "c": "s",
-  "es": "Busca errores en el sistema de archivos del disco de Windows sin reiniciar (chkdsk /scan). Si encuentra algo que no puede arreglar con Windows abierto, te dice cómo repararlo.",
-  "en": "Looks for file system errors on the Windows drive without restarting (chkdsk /scan). If it finds something it can't fix while Windows is running, it tells you how to repair it."
+  "es": "Para errores del sistema de archivos: revisa el disco de Windows sin reiniciar y te dice cómo repararlo. Si el disco está fallando, esto no lo salva: mirá su estado en Salud y copiá tus archivos.",
+  "en": "For file system errors: checks the Windows disk without restarting and tells you how to repair it. If the disk is failing, this won't save it: look at its status in Health and copy your files."
  },
  {
   "c": "s",
@@ -7811,23 +8021,23 @@
  },
  {
   "c": "s",
-  "es": "Sincronizar la hora ahora",
-  "en": "Sync the time now"
+  "es": "Sincronizar la hora ahora (probar)",
+  "en": "Sync the time now (try)"
  },
  {
   "c": "s",
-  "es": "Pone en hora el reloj de Windows con el servidor de hora de Windows. Sirve cuando la hora quedó corrida (pasa con la pila de la placa madre gastada o con arranque dual) y algunos sitios o juegos dan error de certificado.",
-  "en": "Sets the Windows clock using the Windows time server. Useful when the time is off (it happens with a worn-out motherboard battery or dual boot) and some sites or games show certificate errors."
+  "es": "Para un reloj corrido (da errores de certificado en sitios y juegos): lo pone en hora. Si se corre otra vez, suele ser la pila de la placa madre o el arranque dual. No hay nada que deshacer.",
+  "en": "For a clock that is off (it causes certificate errors on sites and games): sets it to the right time. If it drifts again, it is usually the motherboard battery or dual boot. There is nothing to undo."
  },
  {
   "c": "s",
-  "es": "Reconstruir el índice de búsqueda",
-  "en": "Rebuild the search index"
+  "es": "Reconstruir el índice de búsqueda (probar)",
+  "en": "Rebuild the search index (try)"
  },
  {
   "c": "s",
-  "es": "Para cuando la búsqueda del menú Inicio no encuentra archivos o apps que sí están. Windows vuelve a indexar todo en segundo plano.",
-  "en": "For when Start menu search can't find files or apps that are there. Windows re-indexes everything in the background."
+  "es": "Para cuando no encuentra archivos o apps que sí están: Windows vuelve a indexar todo de fondo. Si siguen sin aparecer, esa carpeta no está entre las indexadas. No hay nada que deshacer.",
+  "en": "For when it can't find files or apps that are there: Windows re-indexes everything in the background. If they still don't show up, that folder is not one of the indexed ones. There is nothing to undo."
  },
  {
   "c": "s",
@@ -7851,13 +8061,13 @@
  },
  {
   "c": "s",
-  "es": "Vaciar la cola de impresión",
-  "en": "Clear the print queue"
+  "es": "Vaciar la cola de impresión (probar)",
+  "en": "Clear the print queue (try)"
  },
  {
   "c": "s",
-  "es": "Destraba la impresora cuando un trabajo quedó colgado y no imprime nada más: detiene la cola, borra los trabajos trabados y la vuelve a iniciar.",
-  "en": "Unblocks the printer when a job got stuck and nothing else prints: it stops the queue, deletes the stuck jobs and starts it again."
+  "es": "Para un trabajo colgado: borra los pendientes y reinicia la cola. Si sigue sin imprimir, la causa es otra: la conexión, el driver o la impresora. Los trabajos borrados hay que mandarlos de nuevo.",
+  "en": "For a stuck job: deletes the pending ones and restarts the queue. If it still won't print, the cause is something else: the connection, the driver or the printer. Deleted jobs have to be sent again."
  },
  {
   "c": "s",
@@ -7906,13 +8116,13 @@
  },
  {
   "c": "s",
-  "es": "Restablecer temporizadores de Windows (bcdedit)",
-  "en": "Reset Windows timers (bcdedit)"
+  "es": "Restablecer temporizadores de Windows (probar)",
+  "en": "Reset Windows timers (try)"
  },
  {
   "c": "s",
-  "es": "Deshace los cambios de HPET y temporizadores (useplatformclock, disabledynamictick, etc.) que aplican muchos \"optimizadores\" de internet. Las pruebas no muestran mejoras y algunos empeoran el rendimiento. Pide reiniciar.",
-  "en": "Undoes the HPET and timer changes (useplatformclock, disabledynamictick, etc.) that many internet \"optimizers\" apply. Tests show no gains and some make performance worse. Asks to restart."
+  "es": "Para tirones por temporizadores tocados con bcdedit (HPET, useplatformclock): vuelve a los de fábrica y pide reiniciar. Si siguen, la causa es otra: se deshace en 1 clic desde Historial.",
+  "en": "For stutter from timers changed with bcdedit (HPET, useplatformclock): sets them back to factory values and asks for a restart. If it continues, the cause is something else: undo it in 1 click from History."
  },
  {
   "c": "s",
@@ -7946,6 +8156,11 @@
  },
  {
   "c": "s",
+  "es": "Detectado en tu PC: {0}",
+  "en": "Detected on your PC: {0}"
+ },
+ {
+  "c": "s",
   "es": "Se actualizaría el plan \"{0}\" con los valores de esta versión.",
   "en": "Would update the \"{0}\" plan with this version's values."
  },
@@ -7958,6 +8173,11 @@
   "c": "s",
   "es": "Plan \"{0}\" actualizado y activado.",
   "en": "Plan \"{0}\" updated and activated."
+ },
+ {
+  "c": "s",
+  "es": "No se pudo crear el plan de energía: {0}",
+  "en": "Could not create the power plan: {0}"
  },
  {
   "c": "s",
@@ -7976,8 +8196,13 @@
  },
  {
   "c": "s",
-  "es": "El plan base no está disponible en este Windows: se usa \"Alto rendimiento\".",
-  "en": "The base plan is not available on this Windows: \"High performance\" is used."
+  "es": "No se pudo duplicar un plan base de Windows.",
+  "en": "Could not duplicate a Windows base plan."
+ },
+ {
+  "c": "s",
+  "es": "Windows no deja crear planes de energía en este equipo: se ajusta \"Equilibrado\", que es el que admite.",
+  "en": "Windows does not allow creating power plans on this computer: \"Balanced\", the one it supports, is tuned instead."
  },
  {
   "c": "s",
@@ -7986,23 +8211,18 @@
  },
  {
   "c": "s",
-  "es": "No se pudo duplicar un plan base de Windows.",
-  "en": "Could not duplicate a Windows base plan."
- },
- {
-  "c": "s",
   "es": "Plan \"{0}\" creado y activado. Para volver al anterior, deshacé este ajuste.",
   "en": "Plan \"{0}\" created and activated. To go back to the previous one, undo this tweak."
  },
  {
   "c": "s",
-  "es": "No se pudo crear el plan de energía: {0}",
-  "en": "Could not create the power plan: {0}"
+  "es": "En este equipo no se crea otro plan: se ajustaría \"Equilibrado\", con cada valor de antes anotado:",
+  "en": "On this computer no other plan is created: \"Balanced\" would be tuned, with each previous value saved:"
  },
  {
   "c": "s",
-  "es": "Omitido a propósito en tu Ryzen X3D de dos CCD: {0}",
-  "en": "Skipped on purpose on your dual-CCD Ryzen X3D: {0}"
+  "es": "Se activó el plan \"Equilibrado\" de Windows.",
+  "en": "Windows' \"Balanced\" plan was activated."
  },
  {
   "c": "s",
@@ -8013,6 +8233,11 @@
   "c": "s",
   "es": "Plan de energía original restaurado y plan de Chauri Tune eliminado.",
   "en": "Original power plan restored and Chauri Tune plan deleted."
+ },
+ {
+  "c": "s",
+  "es": "Se borró el plan de energía \"{0}\", que había quedado suelto.",
+  "en": "The leftover power plan \"{0}\" was deleted."
  },
  {
   "c": "s",
@@ -8126,13 +8351,13 @@
  },
  {
   "c": "s",
-  "es": "Quitado: {0}",
-  "en": "Removed: {0}"
+  "es": "No se pudo quitar: {0}",
+  "en": "Could not remove: {0}"
  },
  {
   "c": "s",
-  "es": "No se pudo quitar: {0}",
-  "en": "Could not remove: {0}"
+  "es": "Quitado: {0}",
+  "en": "Removed: {0}"
  },
  {
   "c": "s",
@@ -8173,11 +8398,6 @@
   "c": "s",
   "es": "Prioridad Alta fija para {0} (se aplica la próxima vez que lo abras).",
   "en": "High priority set for {0} (it applies the next time you open it)."
- },
- {
-  "c": "s",
-  "es": "No se pudo fijar la prioridad: {0}",
-  "en": "Could not set the priority: {0}"
  },
  {
   "c": "s",
@@ -8328,6 +8548,11 @@
   "c": "s",
   "es": "Windows está en un disco mecánico (HDD): es el principal cuello de botella. Ver PASO 4 (almacenamiento).",
   "en": "Windows is on a mechanical drive (HDD): it is the main bottleneck. See STEP 4 (storage)."
+ },
+ {
+  "c": "s",
+  "es": "Plan de energía activo: \"{0}\". En tu procesador perjudica, porque despierta todos los núcleos: usá \"Equilibrado\" o el plan de Chauri Tune (PASO 4).",
+  "en": "Active power plan: \"{0}\". On your processor it hurts, because it wakes up every core: use \"Balanced\" or the Chauri Tune plan (STEP 4)."
  },
  {
   "c": "s",
@@ -8531,8 +8756,8 @@
  },
  {
   "c": "s",
-  "es": "  [ ] Respaldá tus drivers: pestaña Configuración > \"Respaldar drivers\".",
-  "en": "  [ ] Back up your drivers: Settings tab > \"Back up drivers\"."
+  "es": "  [ ] Respaldá tus drivers: pestaña Herramientas > \"Respaldar drivers\".",
+  "en": "  [ ] Back up your drivers: Tools tab > \"Back up drivers\"."
  },
  {
   "c": "s",
@@ -8821,28 +9046,28 @@
  },
  {
   "c": "s",
-  "es": "    Tu Ryzen X3D de dos CCD necesita el plan \"Equilibrado\" de Windows: es el que usa el driver de AMD para mandar los juegos a los núcleos con V-Cache, así que no se crea un plan propio. Elegí Configuración > Sistema > Energía > Modo de energía \"Mejor rendimiento\", mantené actualizada la Barra de juegos y el driver de chipset.",
-  "en": "    Your dual-CCD Ryzen X3D needs Windows' \"Balanced\" plan: it is the one the AMD driver uses to send games to the V-Cache cores, so no custom plan is created. Choose Settings > System > Power > Power mode \"Best performance\", and keep the Game Bar and the chipset driver up to date."
+  "es": "    Detectado en tu PC: {0}.",
+  "en": "    Detected on your PC: {0}."
  },
  {
   "c": "s",
-  "es": "    Notebook: no se crea un plan propio, porque en notebooks el calor puede bajar el rendimiento. Enchufada, elegí Configuración > Sistema > Energía > Modo de energía \"Mejor rendimiento\" y el modo Rendimiento / Turbo de la aplicación del fabricante.",
-  "en": "    Laptop: no custom plan is created, because on laptops heat can lower performance. While plugged in, choose Settings > System > Power > Power mode \"Best performance\" and the manufacturer app's Performance / Turbo mode."
+  "es": "    Tu Ryzen X3D de dos CCD necesita el plan \"Equilibrado\" de Windows, o uno que parta de él: es el que usa el driver de AMD para mandar los juegos a los núcleos con V-Cache. Mantené actualizada la Barra de juegos y el driver de chipset.",
+  "en": "    Your dual-CCD Ryzen X3D needs Windows' \"Balanced\" plan, or one based on it: it is the one the AMD driver uses to send games to the V-Cache cores. Keep the Game Bar and the chipset driver up to date."
  },
  {
   "c": "s",
-  "es": "    Para tu Ryzen X3D de dos CCD se crea el plan \"Chauri Tune Máximo (Ryzen X3D de dos CCD)\": parte de Equilibrado para que el driver de AMD siga mandando los juegos a la caché 3D, y ajusta todo lo demás al máximo.",
-  "en": "    For your dual-CCD Ryzen X3D the \"Chauri Tune Máximo (Ryzen X3D de dos CCD)\" plan is created: it starts from Balanced so the AMD driver keeps sending games to the 3D cache, and tunes everything else to the max."
+  "es": "    En tu equipo no se crea otro plan: se ajusta \"Equilibrado\", solo enchufada y cuidando la temperatura. Con batería queda el ahorro de siempre.",
+  "en": "    On your computer no other plan is created: \"Balanced\" is tuned, only while plugged in and keeping temperatures in check. On battery, power saving stays as usual."
  },
  {
   "c": "s",
-  "es": "    Para tu Ryzen se crea el plan \"Chauri Tune Máximo (AMD Ryzen)\": parte de \"Máximo rendimiento\", preferencia energética en rendimiento, Boost agresivo, respuesta inmediata y sin ahorros de energía en PCIe, USB, discos y Wi-Fi (solo enchufada).",
-  "en": "    For your Ryzen the \"Chauri Tune Maximum (AMD Ryzen)\" plan is created: it starts from \"Ultimate Performance\", with performance energy preference, aggressive Boost, instant response and no power saving on PCIe, USB, drives and Wi-Fi (only while plugged in)."
+  "es": "    También podés elegir Configuración > Sistema > Energía > Modo de energía \"Mejor rendimiento\": usá uno de los dos.",
+  "en": "    You can also choose Settings > System > Power > Power mode \"Best performance\": use one of the two."
  },
  {
   "c": "s",
-  "es": "    Para tu Intel se crea el plan \"Chauri Tune Máximo (Intel)\": parte de \"Máximo rendimiento\", preferencia energética en rendimiento, Boost agresivo, respuesta inmediata y sin ahorros de energía en PCIe, USB, discos y Wi-Fi (solo enchufada); con núcleos P y E, el juego va preferentemente a los P.",
-  "en": "    For your Intel the \"Chauri Tune Maximum (Intel)\" plan is created: it starts from \"Ultimate Performance\", with performance energy preference, aggressive Boost, instant response and no power saving on PCIe, USB, drives and Wi-Fi (only while plugged in); with P and E cores, the game goes preferably to the P cores."
+  "es": "    En la aplicación del fabricante elegí el modo Rendimiento / Turbo mientras jugás.",
+  "en": "    In the manufacturer's app, choose Performance / Turbo mode while gaming."
  },
  {
   "c": "s",
@@ -8851,8 +9076,23 @@
  },
  {
   "c": "s",
-  "es": "    Es un plan nuevo: tu plan anterior no se modifica, y al deshacer se borra el creado y se vuelve al anterior. La mejora frente a \"Equilibrado\" suele ser chica y se nota en la estabilidad de los FPS mínimos.",
-  "en": "    It is a new plan: your previous plan is not modified, and undoing it deletes the created one and goes back to the previous one. The gain over \"Balanced\" is usually small and shows in steadier minimum FPS."
+  "es": "    Se crea el plan \"{0}\" a partir de \"Equilibrado\": en tu procesador Windows elige a qué núcleos manda el juego, y eso no se toca. Ajusta la preferencia energética, el Boost y el ahorro de energía de PCI Express, USB y Wi-Fi (solo enchufada).",
+  "en": "    The \"{0}\" plan is created from \"Balanced\": on your processor Windows chooses which cores the game goes to, and that is not touched. It tunes the energy preference, Boost and power saving on PCI Express, USB and Wi-Fi (only while plugged in)."
+ },
+ {
+  "c": "s",
+  "es": "    Se crea el plan \"{0}\" a partir de \"Máximo rendimiento\": preferencia energética en rendimiento, Boost agresivo, todos los núcleos despiertos y sin ahorro de energía en PCI Express, USB ni Wi-Fi (solo enchufada).",
+  "en": "    The \"{0}\" plan is created from \"Ultimate Performance\": performance energy preference, aggressive Boost, every core awake and no power saving on PCI Express, USB or Wi-Fi (only while plugged in)."
+ },
+ {
+  "c": "s",
+  "es": "    Es un plan nuevo: tu plan anterior no se modifica, y al deshacer se borra el creado y se vuelve al anterior.",
+  "en": "    It is a new plan: your previous plan is not modified, and undoing it deletes the created one and goes back to the previous one."
+ },
+ {
+  "c": "s",
+  "es": "    La mejora frente a \"Equilibrado\" suele ser chica y se nota en la estabilidad de los FPS mínimos.",
+  "en": "    The gain over \"Balanced\" is usually small and shows in steadier minimum FPS."
  },
  {
   "c": "s",
@@ -8891,8 +9131,8 @@
  },
  {
   "c": "s",
-  "es": "    [ ] Pestaña Configuración > \"Optimizar unidades\": en un HDD desfragmenta. Hacelo cada tanto.",
-  "en": "    [ ] Settings tab > \"Optimize drives\": on an HDD it defragments. Do it every now and then."
+  "es": "    [ ] Pestaña Herramientas > \"Optimizar unidades\": en un HDD desfragmenta. Hacelo cada tanto.",
+  "en": "    [ ] Tools tab > \"Optimize drives\": on an HDD it defragments. Do it every now and then."
  },
  {
   "c": "s",
@@ -9346,8 +9586,8 @@
  },
  {
   "c": "s",
-  "es": "  - Punto de restauración: Configuración > \"Abrir Restaurar sistema\" y elegí el punto creado por Chauri Tune.",
-  "en": "  - Restore point: Settings > \"Open System Restore\" and choose the point created by Chauri Tune."
+  "es": "  - Punto de restauración: Herramientas > \"Abrir Restaurar sistema\" y elegí el punto creado por Chauri Tune.",
+  "en": "  - Restore point: Tools > \"Open System Restore\" and choose the point created by Chauri Tune."
  },
  {
   "c": "s",
@@ -9461,8 +9701,28 @@
  },
  {
   "c": "s",
+  "es": "Medición",
+  "en": "Run"
+ },
+ {
+  "c": "s",
   "es": "Fecha",
   "en": "Date"
+ },
+ {
+  "c": "s",
+  "es": "FPS prom.",
+  "en": "Avg. FPS"
+ },
+ {
+  "c": "s",
+  "es": "0,1 % low",
+  "en": "0.1 % low"
+ },
+ {
+  "c": "s",
+  "es": "Tirones",
+  "en": "Stutters"
  },
  {
   "c": "s",
@@ -9473,16 +9733,6 @@
   "c": "s",
   "es": "Etiqueta",
   "en": "Label"
- },
- {
-  "c": "s",
-  "es": "FPS prom.",
-  "en": "Avg. FPS"
- },
- {
-  "c": "s",
-  "es": "Tirones",
-  "en": "Stutters"
  },
  {
   "c": "s",
@@ -9521,8 +9771,13 @@
  },
  {
   "c": "s",
+  "es": "FPS promedio: {0:+0.0;-0.0;0.0} %",
+  "en": "Average FPS: {0:+0.0;-0.0;0.0} %"
+ },
+ {
+  "c": "s",
   "es": "Cómo leerlo: \"FPS prom.\" es el promedio; \"1 % low\" y \"0,1 % low\" son los FPS de los peores momentos (cuanto más cerca del promedio, más estable); \"Tirones\" cuenta los cuadros que tardaron más del doble de lo normal.",
-  "en": "How to read it: \"Avg FPS\" is the average; \"1 % low\" and \"0.1 % low\" are the FPS in the worst moments (the closer to the average, the steadier); \"Stutters\" counts the frames that took more than twice the normal time."
+  "en": "How to read it: \"Avg. FPS\" is the average; \"1 % low\" and \"0.1 % low\" are the FPS in the worst moments (the closer to the average, the steadier); \"Stutters\" counts the frames that took more than twice the normal time."
  },
  {
   "c": "s",
@@ -9596,13 +9851,18 @@
  },
  {
   "c": "s",
+  "es": "Restablecer temporizadores de Windows (bcdedit)",
+  "en": "Reset Windows timers (bcdedit)"
+ },
+ {
+  "c": "s",
   "es": "Los temporizadores ya están en los valores de fábrica de Windows: no hay nada que cambiar.",
   "en": "The timers are already at Windows factory values: there is nothing to change."
  },
  {
   "c": "s",
-  "es": "No se pudo restablecer {0} (código {1}).",
-  "en": "Could not reset {0} (code {1})."
+  "es": "Quitar \"{0} {1}\" (bcdedit)",
+  "en": "Remove \"{0} {1}\" (bcdedit)"
  },
  {
   "c": "s",
@@ -9611,8 +9871,8 @@
  },
  {
   "c": "s",
-  "es": "Hay temporizadores de Windows modificados con bcdedit ({0}), algo típico de \"optimizadores\" de internet. Las pruebas no muestran mejoras y algunos de estos cambios empeoran el rendimiento. En Configuración, \"Restablecer temporizadores de Windows\" los vuelve a los valores de fábrica.",
-  "en": "There are Windows timers modified with bcdedit ({0}), something typical of internet \"optimizers\". Tests show no gains and some of these changes make performance worse. In Settings, \"Reset Windows timers\" sets them back to factory values."
+  "es": "Hay temporizadores de Windows modificados con bcdedit ({0}), algo típico de \"optimizadores\" de internet. Las pruebas no muestran mejoras y algunos de estos cambios empeoran el rendimiento. En Herramientas, \"Restablecer temporizadores de Windows\" los vuelve a los valores de fábrica.",
+  "en": "There are Windows timers modified with bcdedit ({0}), something typical of internet \"optimizers\". Tests show no gains and some of these changes make performance worse. In Tools, \"Reset Windows timers\" sets them back to factory values."
  },
  {
   "c": "s",
@@ -9896,8 +10156,8 @@
  },
  {
   "c": "s",
-  "es": "no existe",
-  "en": "does not exist"
+  "es": "{0} no existe y debería ser \"{1}\"",
+  "en": "{0} does not exist and should be \"{1}\""
  },
  {
   "c": "s",
@@ -9923,6 +10183,11 @@
   "c": "s",
   "es": "el plan de energía activo es \"{0}\" y debería ser \"{1}\"",
   "en": "the active power plan is \"{0}\" and should be \"{1}\""
+ },
+ {
+  "c": "s",
+  "es": "el plan lo creó una versión anterior: volvé a aplicarlo para pasarlo al de esta",
+  "en": "the plan was created by an earlier version: apply it again to update it"
  },
  {
   "c": "s",
@@ -9968,6 +10233,16 @@
   "c": "s",
   "es": "el DNS actual es {0} y debería ser {1}",
   "en": "the current DNS is {0} and should be {1}"
+ },
+ {
+  "c": "s",
+  "es": "Quedó sin marcar 1 ajuste avanzado: si lo querés, marcalo a mano en Ajustes.",
+  "en": "1 advanced tweak was left unchecked: if you want it, check it by hand in Tweaks."
+ },
+ {
+  "c": "s",
+  "es": "Quedaron sin marcar {0} ajustes avanzados: si los querés, marcalos a mano en Ajustes.",
+  "en": "{0} advanced tweaks were left unchecked: if you want them, check them by hand in Tweaks."
  },
  {
   "c": "s",
@@ -10033,6 +10308,21 @@
   "c": "d",
   "es": "`n`nAtención: {0} optimizaciones que estaban en efecto dejaron de estarlo desde la última vez.",
   "en": "`n`nNote: {0} optimizations that were in effect are no longer in effect since last time."
+ },
+ {
+  "c": "s",
+  "es": "{0} de {1} recomendadas",
+  "en": "{0} of {1} recommended"
+ },
+ {
+  "c": "s",
+  "es": "{0} de {1} en total",
+  "en": "{0} of {1} in total"
+ },
+ {
+  "c": "s",
+  "es": "{0} en parte",
+  "en": "{0} partial"
  },
  {
   "c": "s",
@@ -10331,6 +10621,11 @@
  },
  {
   "c": "s",
+  "es": "No se pudieron copiar los favoritos de {0} ({1}): {2}",
+  "en": "Could not copy the bookmarks from {0} ({1}): {2}"
+ },
+ {
+  "c": "s",
   "es": "Firefox está abierto: cerralo para copiar su perfil completo.",
   "en": "Firefox is open: close it to copy its full profile."
  },
@@ -10348,6 +10643,36 @@
   "c": "s",
   "es": "Importante: las contraseñas de Chrome, Edge y Brave NO se recuperan copiando archivos (están cifradas con este Windows). Activá la sincronización del navegador o exportalas desde su administrador de contraseñas antes de formatear.",
   "en": "Important: Chrome, Edge and Brave passwords are NOT recovered by copying files (they are encrypted with this Windows). Turn on browser sync or export them from its password manager before formatting."
+ },
+ {
+  "c": "s",
+  "es": "NO formatees todavía: hubo 1 problema y la copia está incompleta. El detalle está en el registro. Carpeta: {1}",
+  "en": "Do NOT format yet: there was 1 problem and the copy is incomplete. The details are in the log. Folder: {1}"
+ },
+ {
+  "c": "s",
+  "es": "NO formatees todavía: hubo {0} problemas y la copia está incompleta. El detalle está en el registro. Carpeta: {1}",
+  "en": "Do NOT format yet: there were {0} problems and the copy is incomplete. The details are in the log. Folder: {1}"
+ },
+ {
+  "c": "s",
+  "es": " (enlace a {0})",
+  "en": " (link to {0})"
+ },
+ {
+  "c": "s",
+  "es": " y {0} más",
+  "en": " and {0} more"
+ },
+ {
+  "c": "s",
+  "es": "{0}: no se copió porque está en otro disco: {1}. Si también vas a formatear ese disco, copialo aparte.",
+  "en": "{0}: not copied because it is on another drive: {1}. If you are going to format that drive too, copy it separately."
+ },
+ {
+  "c": "s",
+  "es": "{0}: esto no quedó en la copia: {1}. Si es algo tuyo, copialo aparte antes de formatear.",
+  "en": "{0}: this did not end up in the copy: {1}. If it is something of yours, copy it separately before formatting."
  },
  {
   "c": "s",
@@ -10403,6 +10728,11 @@
   "c": "s",
   "es": "{0}: hubo errores al copiar (código {1}); revisá que no haya archivos abiertos.",
   "en": "{0}: there were errors copying (code {1}); check that no files are open."
+ },
+ {
+  "c": "s",
+  "es": "Revisando que no haya quedado nada afuera de la copia...",
+  "en": "Checking that nothing was left out of the copy..."
  },
  {
   "c": "s",
@@ -10473,6 +10803,11 @@
   "c": "s",
   "es": "Elegí el archivo perfil-optimizador.json",
   "en": "Choose the perfil-optimizador.json file"
+ },
+ {
+  "c": "s",
+  "es": "Ese archivo no es un perfil de Chauri Tune: elegí perfil-optimizador.json.",
+  "en": "That file is not a Chauri Tune profile: choose perfil-optimizador.json."
  },
  {
   "c": "s",
@@ -10711,6 +11046,11 @@
  },
  {
   "c": "s",
+  "es": "Si el problema sigue, la causa es otra: se deshace en 1 clic desde Historial.",
+  "en": "If the problem continues, the cause is something else: undo it in 1 click from History."
+ },
+ {
+  "c": "s",
   "es": "Sin proxy activo",
   "en": "No active proxy"
  },
@@ -10736,8 +11076,8 @@
  },
  {
   "c": "s",
-  "es": "Desactivar el proxy",
-  "en": "Turn off the proxy"
+  "es": "Desactivar el proxy (probar)",
+  "en": "Turn off the proxy (try)"
  },
  {
   "c": "s",
@@ -10826,8 +11166,8 @@
  },
  {
   "c": "s",
-  "es": "Desactivar las marcadas",
-  "en": "Disable the checked ones"
+  "es": "Desactivar las marcadas (probar)",
+  "en": "Disable the checked ones (try)"
  },
  {
   "c": "s",
@@ -10856,8 +11196,8 @@
  },
  {
   "c": "s",
-  "es": "Sacar las que no existen",
-  "en": "Remove the missing ones"
+  "es": "Sacar las que no existen (probar)",
+  "en": "Remove the missing ones (try)"
  },
  {
   "c": "s",
@@ -10893,6 +11233,221 @@
   "c": "s",
   "es": "Limpiar PATH",
   "en": "Clean up PATH"
+ },
+ {
+  "c": "s",
+  "es": "Windows no aceptó el formato (0x{0:X8})",
+  "en": "Windows did not accept the format (0x{0:X8})"
+ },
+ {
+  "c": "s",
+  "es": "la salida no abre con ese formato (0x{0:X8})",
+  "en": "the output does not open with that format (0x{0:X8})"
+ },
+ {
+  "c": "s",
+  "es": "{0} bits, {1} Hz",
+  "en": "{0} bits, {1} Hz"
+ },
+ {
+  "c": "s",
+  "es": "No hay ninguna salida de audio activa",
+  "en": "There is no active audio output"
+ },
+ {
+  "c": "s",
+  "es": "Conectá los parlantes o los auriculares y volvé a revisar. Si ya están conectados, fijate en las propiedades de Sonido que no estén desactivados.",
+  "en": "Connect your speakers or headphones and check again. If they are already connected, make sure they are not disabled in the Sound properties."
+ },
+ {
+  "c": "s",
+  "es": "Es el punto recomendado para jugar: casi todos los juegos mezclan a 48000 Hz y Windows no tiene que convertir nada. Bajar a 44100 Hz no suma FPS en una PC actual: obliga a Windows (audiodg.exe) a convertir el sonido del juego.",
+  "en": "It is the recommended value for gaming: almost every game mixes at 48000 Hz and Windows does not have to convert anything. Lowering it to 44100 Hz adds no FPS on a current PC: it forces Windows (audiodg.exe) to convert the game's sound."
+ },
+ {
+  "c": "s",
+  "es": "Es el modo llamada de los auriculares Bluetooth: algún programa está usando su micrófono y por eso suenan apagados y en mono. No es el formato: usá otro micrófono o el ajuste \"Auriculares Bluetooth siempre en calidad alta\".",
+  "en": "This is the call mode of Bluetooth headphones: some program is using their microphone, which is why they sound muffled and in mono. It is not the format: use another microphone or the \"Bluetooth headphones always in high quality\" tweak."
+ },
+ {
+  "c": "s",
+  "es": "Es más de lo que usan los juegos (48000 Hz): no se escucha mejor, y en algunos motores provoca chasquidos, cortes o más trabajo de mezcla.",
+  "en": "It is more than games use (48000 Hz): it doesn't sound better, and on some engines it causes crackling, dropouts or extra mixing work."
+ },
+ {
+  "c": "s",
+  "es": "Casi todos los juegos mezclan a 48000 Hz, así que Windows (audiodg.exe) convierte el sonido todo el tiempo. Eso no baja los FPS en una PC actual, pero en algunos juegos provoca chasquidos o cortes.",
+  "en": "Almost every game mixes at 48000 Hz, so Windows (audiodg.exe) converts the sound all the time. That does not lower FPS on a current PC, but in some games it causes crackling or dropouts."
+ },
+ {
+  "c": "s",
+  "es": " No se pudo confirmar que acepte 48000 Hz (tiene apagado el modo exclusivo): elegilo a mano en las propiedades de Sonido.",
+  "en": " It could not be confirmed that it accepts 48000 Hz (exclusive mode is off): choose it by hand in the Sound properties."
+ },
+ {
+  "c": "s",
+  "es": " Este dispositivo no acepta 48000 Hz: su formato viene fijo de fábrica, como en muchos auriculares y adaptadores USB. Se deja así: forzarlo lo puede dejar mudo.",
+  "en": " This device does not accept 48000 Hz: its format is fixed at the factory, as in many USB headsets and adapters. It is left as is: forcing it could leave it silent."
+ },
+ {
+  "c": "s",
+  "es": "No se pudieron abrir las propiedades de Sonido: {0}",
+  "en": "Could not open the Sound properties: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Pasar el sonido a 48000 Hz",
+  "en": "Switch the sound to 48000 Hz"
+ },
+ {
+  "c": "s",
+  "es": "Esa salida de audio ya no está conectada: no se cambió nada.",
+  "en": "That audio output is no longer connected: nothing was changed."
+ },
+ {
+  "c": "s",
+  "es": "\"{0}\" ya trabaja a 48000 Hz.",
+  "en": "\"{0}\" already works at 48000 Hz."
+ },
+ {
+  "c": "s",
+  "es": "\"{0}\" no confirmó que acepte 48000 Hz, o está en modo llamada: no se cambió nada.",
+  "en": "\"{0}\" did not confirm that it accepts 48000 Hz, or it is in call mode: nothing was changed."
+ },
+ {
+  "c": "s",
+  "es": "\"{0}\" pasaría de {1} a {2}. El formato que tiene ahora quedaría guardado para volver con un clic.",
+  "en": "\"{0}\" would go from {1} to {2}. Its current format would be saved so you can go back with one click."
+ },
+ {
+  "c": "s",
+  "es": "Windows no cambió la frecuencia",
+  "en": "Windows did not change the sample rate"
+ },
+ {
+  "c": "s",
+  "es": "\"{0}\" pasó de {1} a {2}. Si un juego abierto quedó mudo, reinicialo. Se vuelve atrás desde Salud o desde Historial.",
+  "en": "\"{0}\" went from {1} to {2}. If an open game went silent, restart it. You can go back from Health or from History."
+ },
+ {
+  "c": "s",
+  "es": "No se pudo pasar \"{0}\" a 48000 Hz ({1}) ni volver a {2} ({3}). Elegí el formato a mano en las propiedades de Sonido.",
+  "en": "Could not switch \"{0}\" to 48000 Hz ({1}) or go back to {2} ({3}). Choose the format by hand in the Sound properties."
+ },
+ {
+  "c": "s",
+  "es": "No se pudo pasar \"{0}\" a 48000 Hz ({1}): quedó como estaba, en {2}.",
+  "en": "Could not switch \"{0}\" to 48000 Hz ({1}): it stayed as it was, at {2}."
+ },
+ {
+  "c": "s",
+  "es": "esa salida no está conectada: conectala y volvé a intentar",
+  "en": "that output is not connected: connect it and try again"
+ },
+ {
+  "c": "s",
+  "es": "Sonido de \"{0}\": volvió a {1}.",
+  "en": "Sound of \"{0}\": back to {1}."
+ },
+ {
+  "c": "s",
+  "es": "No se pudo volver el sonido de \"{0}\" a {1}: {2}",
+  "en": "Could not set the sound of \"{0}\" back to {1}: {2}"
+ },
+ {
+  "c": "s",
+  "es": "Pasar a 48000 Hz (probar)",
+  "en": "Switch to 48000 Hz (try)"
+ },
+ {
+  "c": "s",
+  "es": "Ataca los chasquidos y cortes por el formato. Si siguen, la causa es otra (driver, USB o mejoras de audio): se deshace en 1 clic desde acá o desde Historial.",
+  "en": "Targets crackling and dropouts caused by the format. If they continue, the cause is something else (driver, USB or audio enhancements): undo it in 1 click from here or from History."
+ },
+ {
+  "c": "s",
+  "es": "Volver a {0}",
+  "en": "Go back to {0}"
+ },
+ {
+  "c": "s",
+  "es": "Lo cambió Chauri Tune. Si el problema sigue igual, volvé al formato que tenías: la causa es otra.",
+  "en": "Chauri Tune changed it. If the problem is still there, go back to the format you had: the cause is something else."
+ },
+ {
+  "c": "s",
+  "es": "Microcortes por mejoras de audio",
+  "en": "Short dropouts from audio enhancements"
+ },
+ {
+  "c": "s",
+  "es": "En Reproducción, doble clic en tu salida > Opciones avanzadas (o Mejoras) y apagá las mejoras de audio. Ahí también se elige a mano el formato de unos auriculares USB.",
+  "en": "In Playback, double-click your output > Advanced (or Enhancements) and turn off audio enhancements. You can also choose the format of a USB headset by hand there."
+ },
+ {
+  "c": "s",
+  "es": "Abrir Sonido (probar)",
+  "en": "Open Sound (try)"
+ },
+ {
+  "c": "s",
+  "es": "Ataca los filtros de Nahimic, Sonic Studio o MaxxAudio. También apaga ecualizadores (Equalizer APO) y el sonido espacial: si no era eso, volvé a activarlas ahí mismo.",
+  "en": "Targets the Nahimic, Sonic Studio or MaxxAudio filters. It also turns off equalizers (Equalizer APO) and spatial sound: if that wasn't it, turn them back on right there."
+ },
+ {
+  "c": "s",
+  "es": "Windows no baja el volumen del juego cuando hablás",
+  "en": "Windows does not lower the game volume when you talk"
+ },
+ {
+  "c": "s",
+  "es": "Está en \"No hacer nada\" cuando detecta una llamada: el juego y la música mantienen su volumen.",
+  "en": "It is set to \"Do nothing\" when it detects a call: the game and music keep their volume."
+ },
+ {
+  "c": "s",
+  "es": "Windows baja el volumen del juego cuando hablás",
+  "en": "Windows lowers the game volume when you talk"
+ },
+ {
+  "c": "s",
+  "es": "Cuando detecta una llamada (Discord, Teams), silencia todo lo demás.",
+  "en": "When it detects a call (Discord, Teams), it mutes everything else."
+ },
+ {
+  "c": "s",
+  "es": "Cuando detecta una llamada (Discord, Teams), baja todo lo demás un 50 %.",
+  "en": "When it detects a call (Discord, Teams), it lowers everything else by 50 %."
+ },
+ {
+  "c": "s",
+  "es": "Cuando detecta una llamada (Discord, Teams), baja todo lo demás un 80 %. Así viene de fábrica.",
+  "en": "When it detects a call (Discord, Teams), it lowers everything else by 80 %. That is the factory setting."
+ },
+ {
+  "c": "s",
+  "es": "Ver el ajuste",
+  "en": "See the tweak"
+ },
+ {
+  "c": "d",
+  "es": "\"\"{0}\"\" va a pasar de {1} a {2}. El dispositivo confirmó que lo acepta.`n`nEl sonido se corta un segundo; si un juego abierto queda mudo, reinicialo.`n`nSe puede deshacer desde acá o desde Historial. ¿Continuar?",
+  "en": "\"\"{0}\"\" will go from {1} to {2}. The device confirmed that it accepts it.`n`nThe sound cuts out for a second; if an open game goes silent, restart it.`n`nYou can undo it from here or from History. Continue?"
+ },
+ {
+  "c": "s",
+  "es": "Sonido de \"{0}\": volvería a {1}.",
+  "en": "Sound of \"{0}\": it would go back to {1}."
+ },
+ {
+  "c": "s",
+  "es": "Volver el sonido a como estaba",
+  "en": "Put the sound back as it was"
+ },
+ {
+  "c": "s",
+  "es": "Sonido para jugar",
+  "en": "Sound for gaming"
  },
  {
   "c": "s",
@@ -11046,6 +11601,11 @@
  },
  {
   "c": "s",
+  "es": "  {0} a {1} MT/s",
+  "en": "  {0} at {1} MT/s"
+ },
+ {
+  "c": "s",
   "es": " · tu procesador garantiza hasta {0} MT/s",
   "en": " · your processor guarantees up to {0} MT/s"
  },
@@ -11063,6 +11623,11 @@
   "c": "s",
   "es": "PROGRAMAS Y JUEGOS QUE SE CERRARON SOLOS (últimos 30 días)",
   "en": "PROGRAMS AND GAMES THAT CLOSED ON THEIR OWN (last 30 days)"
+ },
+ {
+  "c": "s",
+  "es": "No se pudo leer el registro de eventos de Windows (su servicio puede estar desactivado).",
+  "en": "The Windows event log could not be read (its service may be disabled)."
  },
  {
   "c": "s",
@@ -11171,8 +11736,8 @@
  },
  {
   "c": "s",
-  "es": "    [ ! ] Revisá drivers (sobre todo el de video), RAM y temperaturas. Configuración > \"Diagnóstico de memoria\" ayuda a descartar la RAM.",
-  "en": "    [ ! ] Check drivers (especially the graphics one), RAM and temperatures. Settings > \"Memory diagnostic\" helps rule out the RAM."
+  "es": "    [ ! ] Revisá drivers (sobre todo el de video), RAM y temperaturas. En Guías y drivers, \"Diagnóstico de memoria de Windows\" ayuda a descartar la RAM.",
+  "en": "    [ ! ] Check drivers (especially the graphics one), RAM and temperatures. In Guides and drivers, \"Windows Memory Diagnostic\" helps rule out the RAM."
  },
  {
   "c": "s",
@@ -11191,13 +11756,13 @@
  },
  {
   "c": "s",
-  "es": "hay archivos de actualización dañados (usá Configuración > Reiniciar Windows Update y después Reparar archivos del sistema)",
-  "en": "there are damaged update files (use Settings > Reset Windows Update and then Repair system files)"
+  "es": "hay archivos de actualización dañados (usá Herramientas > Reiniciar Windows Update y después Reparar archivos del sistema)",
+  "en": "there are damaged update files (use Tools > Restart Windows Update and then Repair system files)"
  },
  {
   "c": "s",
-  "es": "faltan archivos base de Windows (usá Configuración > Reparar archivos del sistema)",
-  "en": "core Windows files are missing (use Settings > Repair system files)"
+  "es": "faltan archivos base de Windows (usá Herramientas > Reparar archivos del sistema)",
+  "en": "core Windows files are missing (use Tools > Repair system files)"
  },
  {
   "c": "s",
@@ -11211,13 +11776,13 @@
  },
  {
   "c": "s",
-  "es": "el reloj de la PC está corrido (usá Configuración > Sincronizar la hora ahora)",
-  "en": "the PC clock is off (use Settings > Sync the time now)"
+  "es": "el reloj de la PC está corrido (usá Herramientas > Sincronizar la hora ahora)",
+  "en": "the PC clock is off (use Tools > Sync the time now)"
  },
  {
   "c": "s",
-  "es": "probá Configuración > Reiniciar Windows Update",
-  "en": "try Settings > Reset Windows Update"
+  "es": "probá Herramientas > Reiniciar Windows Update",
+  "en": "try Tools > Restart Windows Update"
  },
  {
   "c": "s",
@@ -11271,6 +11836,16 @@
  },
  {
   "c": "s",
+  "es": "Revisado el {0:dd/MM} a las {0:HH:mm}. Discos, dispositivos, memoria y estabilidad sin problemas.",
+  "en": "Checked on {0:dd/MM} at {0:HH:mm}. Disks, devices, memory and stability show no problems."
+ },
+ {
+  "c": "s",
+  "es": "Revisado el {0:dd/MM} a las {0:HH:mm}. Lo que está en amarillo explica qué conviene hacer.",
+  "en": "Checked on {0:dd/MM} at {0:HH:mm}. Items in yellow explain what to do."
+ },
+ {
+  "c": "s",
   "es": "Todo en orden",
   "en": "All good"
  },
@@ -11286,13 +11861,18 @@
  },
  {
   "c": "s",
-  "es": "Revisado el {0:dd/MM} a las {0:HH:mm}. Discos, dispositivos, memoria y estabilidad sin problemas.",
-  "en": "Checked on {0:dd/MM} at {0:HH:mm}. Disks, devices, memory and stability show no problems."
+  "es": "{0} bien",
+  "en": "{0} OK"
  },
  {
   "c": "s",
-  "es": "Revisado el {0:dd/MM} a las {0:HH:mm}. Lo que está en amarillo explica qué conviene hacer.",
-  "en": "Checked on {0:dd/MM} at {0:HH:mm}. Items in yellow explain what to do."
+  "es": "{0} para revisar",
+  "en": "{0} to check"
+ },
+ {
+  "c": "s",
+  "es": "{0} sin datos",
+  "en": "{0} without data"
  },
  {
   "c": "s",
@@ -11313,6 +11893,16 @@
   "c": "s",
   "es": "Ver como texto",
   "en": "View as text"
+ },
+ {
+  "c": "s",
+  "es": "Todavía no hiciste el chequeo",
+  "en": "You have not run the check yet"
+ },
+ {
+  "c": "s",
+  "es": "Tocá \"Hacer el chequeo\": tarda unos segundos, solo lee, y el resultado aparece acá ordenado por tema.",
+  "en": "Click \"Run the check\": it takes a few seconds, it only reads, and the result shows up here sorted by topic."
  },
  {
   "c": "s",
@@ -11553,6 +12143,11 @@
   "c": "s",
   "es": "No se pudo instalar el modo fijo: {0}",
   "en": "Could not install permanent mode: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Se volvió al modo de energía que había antes del modo juego fijo.",
+  "en": "Went back to the power mode you had before the permanent game mode."
  },
  {
   "c": "s",
@@ -11966,6 +12561,11 @@
  },
  {
   "c": "s",
+  "es": "no se pudo guardar la copia del registro, así que no se borró nada",
+  "en": "the registry backup could not be saved, so nothing was deleted"
+ },
+ {
+  "c": "s",
   "es": "Entrada de {0} eliminada. Copia del registro: {1} (doble clic en ese archivo la restaura).",
   "en": "Entry for {0} deleted. Registry copy: {1} (double-click that file to restore it)."
  },
@@ -12128,6 +12728,11 @@
   "c": "s",
   "es": "Elegí uno o más programas de la lista.",
   "en": "Choose one or more programs from the list."
+ },
+ {
+  "c": "s",
+  "es": "Estos se instalaron solo para tu cuenta. Si alguno de estos desinstaladores no te suena, cancelá:",
+  "en": "These were installed only for your account. If you do not recognize any of these uninstallers, cancel:"
  },
  {
   "c": "d",
@@ -12671,6 +13276,11 @@
  },
  {
   "c": "s",
+  "es": "No se encontró qué programa usa \"{0}\", pero no se pudo revisar todo lo que hay adentro: probá con el archivo puntual.",
+  "en": "No program using \"{0}\" was found, but not everything inside could be checked: try with the specific file."
+ },
+ {
+  "c": "s",
   "es": "Ningún programa de esta PC tiene abierto \"{0}\" en este momento.",
   "en": "No program on this PC has \"{0}\" open right now."
  },
@@ -12741,6 +13351,11 @@
  },
  {
   "c": "s",
+  "es": "Revisar el disco (chkdsk)",
+  "en": "Check the disk (chkdsk)"
+ },
+ {
+  "c": "s",
   "es": "Revisando el disco de Windows sin reiniciar (puede tardar varios minutos)...",
   "en": "Checking the Windows drive without restarting (may take several minutes)..."
  },
@@ -12796,6 +13411,11 @@
  },
  {
   "c": "s",
+  "es": "Reconstruir el índice de búsqueda",
+  "en": "Rebuild the search index"
+ },
+ {
+  "c": "s",
   "es": "La indexación está desactivada (Windows Search apagado): no hay índice para reconstruir.",
   "en": "Indexing is disabled (Windows Search off): there's no index to rebuild."
  },
@@ -12813,6 +13433,11 @@
   "c": "s",
   "es": "No se pudo reconstruir el índice: {0}",
   "en": "Couldn't rebuild the index: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Vaciar la cola de impresión",
+  "en": "Clear the print queue"
  },
  {
   "c": "s",
@@ -13246,16 +13871,6 @@
  },
  {
   "c": "s",
-  "es": "Temperatura del procesador",
-  "en": "Processor temperature"
- },
- {
-  "c": "s",
-  "es": "Temperatura del disco",
-  "en": "Disk temperature"
- },
- {
-  "c": "s",
   "es": "Placa de video (",
   "en": "Graphics card ("
  },
@@ -13263,11 +13878,6 @@
   "c": "s",
   "es": "Placa de video",
   "en": "Graphics card"
- },
- {
-  "c": "s",
-  "es": "Temperatura de la placa",
-  "en": "Graphics card temperature"
  },
  {
   "c": "s",
@@ -13296,8 +13906,8 @@
  },
  {
   "c": "s",
-  "es": "Arrastrá los bordes para agrandarla. Se cierra con la X; cerrada no consume nada. Los datos de la placa de video están disponibles para placas NVIDIA.",
-  "en": "Drag the edges to resize it. Close it with the X; when closed it uses nothing. Graphics card data is available for NVIDIA cards."
+  "es": "Los datos de la placa de video están disponibles para placas NVIDIA.",
+  "en": "Graphics card data is available for NVIDIA cards."
  },
  {
   "c": "s",
@@ -13393,6 +14003,11 @@
   "c": "s",
   "es": "{0} de {1} ({2:N0} %)",
   "en": "{0} of {1} ({2:N0} %)"
+ },
+ {
+  "c": "s",
+  "es": "Disco: {0:N0} °C",
+  "en": "Disk: {0:N0} °C"
  },
  {
   "c": "s",
@@ -13636,6 +14251,11 @@
  },
  {
   "c": "s",
+  "es": "Destrabar la barra de tareas y el menú Inicio",
+  "en": "Unfreeze the taskbar and Start menu"
+ },
+ {
+  "c": "s",
   "es": "Se reiniciaría el Explorador (la barra de tareas y el escritorio desaparecen un segundo y vuelven).",
   "en": "Explorer would restart (the taskbar and desktop disappear for a second and come back)."
  },
@@ -13643,6 +14263,11 @@
   "c": "s",
   "es": "Explorador reiniciado: la barra de tareas y el menú Inicio deberían responder de nuevo. Las carpetas que tenías abiertas se vuelven a abrir.",
   "en": "Explorer restarted: the taskbar and Start menu should respond again. Folders you had open are reopened."
+ },
+ {
+  "c": "s",
+  "es": "Destrabar la búsqueda de Windows",
+  "en": "Unfreeze Windows search"
  },
  {
   "c": "s",
@@ -13661,6 +14286,11 @@
  },
  {
   "c": "s",
+  "es": "Arreglar el sonido",
+  "en": "Fix the sound"
+ },
+ {
+  "c": "s",
   "es": "Se reiniciarían los servicios de audio de Windows (el sonido se corta un segundo).",
   "en": "The Windows audio services would restart (sound cuts out for a second)."
  },
@@ -13671,13 +14301,18 @@
  },
  {
   "c": "s",
-  "es": "Servicios de audio reiniciados. Si sigue sin sonar, revisá en el panel de Sonido qué salida está elegida (auriculares, parlantes o el monitor por HDMI).",
-  "en": "Audio services restarted. If there is still no sound, check in the Sound panel which output is selected (headphones, speakers or the monitor over HDMI)."
+  "es": "Servicios de audio reiniciados. Si sigue sin sonar, revisá en el panel de Sonido qué salida está elegida (auriculares, parlantes o el monitor por HDMI). Si suena con chasquidos o cortes, mirá Salud > Sonido para jugar.",
+  "en": "Audio services restarted. If there is still no sound, check in the Sound panel which output is selected (headphones, speakers or the monitor over HDMI). If it crackles or cuts out, see Health > Sound for gaming."
  },
  {
   "c": "s",
   "es": "No se pudieron reiniciar los servicios de audio: {0}",
   "en": "The audio services could not be restarted: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Arreglar las miniaturas de fotos y videos",
+  "en": "Fix photo and video thumbnails"
  },
  {
   "c": "s",
@@ -13691,53 +14326,63 @@
  },
  {
   "c": "s",
-  "es": "La barra de tareas o el menú Inicio no responden",
-  "en": "The taskbar or Start menu is not responding"
+  "es": "La barra o el menú Inicio no responden (probar)",
+  "en": "The taskbar or Start is not responding (try)"
  },
  {
   "c": "s",
-  "es": "La barra de tareas y el escritorio desaparecen un segundo y vuelven.",
-  "en": "The taskbar and desktop disappear for a second and come back."
+  "es": "Reinicia el Explorador de Windows: la barra y el escritorio desaparecen un segundo y vuelven. Si se traba de nuevo, suele ser un programa que se mete en el Explorador.",
+  "en": "Restarts Windows Explorer: the taskbar and desktop disappear for a second and come back. If it freezes again, it is usually a program that hooks into Explorer."
  },
  {
   "c": "s",
-  "es": "La búsqueda de Windows no funciona",
-  "en": "Windows search is not working"
+  "es": "La búsqueda de Windows no funciona (probar)",
+  "en": "Windows search is not working (try)"
  },
  {
   "c": "s",
-  "es": "Hay internet pero las páginas no cargan",
-  "en": "There is internet but pages won't load"
+  "es": "Cierra la búsqueda y reinicia el servicio Windows Search. Si abre pero no encuentra tus archivos, reconstruí el índice en Herramientas.",
+  "en": "Closes search and restarts the Windows Search service. If it opens but can't find your files, rebuild the index in Tools."
  },
  {
   "c": "s",
-  "es": "Restablece la red de Windows (DNS, Winsock y TCP/IP). Después hay que reiniciar la PC.",
-  "en": "Resets the Windows network (DNS, Winsock and TCP/IP). You need to restart the PC afterwards."
+  "es": "Hay internet pero no cargan páginas (probar)",
+  "en": "There is internet but pages won't load (try)"
  },
  {
   "c": "s",
-  "es": "No se escucha el sonido",
-  "en": "There is no sound"
+  "es": "Restablece la red de Windows (DNS, Winsock y TCP/IP). Después hay que reiniciar la PC. Si sigue igual, mirá el router o tu proveedor.",
+  "en": "Resets the Windows network (DNS, Winsock and TCP/IP). You need to restart the PC afterwards. If nothing changes, check the router or your provider."
  },
  {
   "c": "s",
-  "es": "El sonido se corta un segundo.",
-  "en": "Sound cuts out for a second."
+  "es": "No se escucha el sonido (probar)",
+  "en": "There is no sound (try)"
  },
  {
   "c": "s",
-  "es": "La impresora no imprime (trabajo trabado)",
-  "en": "The printer won't print (stuck job)"
+  "es": "Reinicia los servicios de audio: el sonido se corta un segundo. Si sigue mudo, revisá qué salida está elegida, el cable o el driver.",
+  "en": "Restarts the audio services: the sound cuts out for a second. If it is still silent, check which output is selected, the cable or the driver."
  },
  {
   "c": "s",
-  "es": "Se borran los trabajos que estaban esperando para imprimir.",
-  "en": "Jobs waiting to be printed are deleted."
+  "es": "La impresora no imprime (probar)",
+  "en": "The printer won't print (try)"
  },
  {
   "c": "s",
-  "es": "Las fotos y videos se ven sin miniatura",
-  "en": "Photos and videos show no thumbnail"
+  "es": "Borra los trabajos que estaban esperando para imprimir. Si sigue sin imprimir, la causa es otra: la conexión, el driver o la impresora.",
+  "en": "Deletes the jobs waiting to be printed. If it still won't print, the cause is something else: the connection, the driver or the printer."
+ },
+ {
+  "c": "s",
+  "es": "Fotos y videos sin miniatura (probar)",
+  "en": "Photos and videos without thumbnails (try)"
+ },
+ {
+  "c": "s",
+  "es": "Borra la caché de miniaturas y reinicia el Explorador (la barra desaparece un segundo y vuelve). Windows las vuelve a crear solo.",
+  "en": "Deletes the thumbnail cache and restarts Explorer (the taskbar disappears for a second and comes back). Windows builds them again on its own."
  },
  {
   "c": "d",
@@ -13936,6 +14581,11 @@
  },
  {
   "c": "s",
+  "es": "No había ningún apagado ni reinicio programado.",
+  "en": "There was no scheduled shutdown or restart."
+ },
+ {
+  "c": "s",
   "es": "Se canceló el apagado o reinicio programado.",
   "en": "The scheduled shutdown or restart was canceled."
  },
@@ -13968,6 +14618,11 @@
   "c": "s",
   "es": "Chauri Tune: la PC se apaga a las {0:HH:mm}. Para cancelar, abrí el panel rápido.",
   "en": "Chauri Tune: the PC will shut down at {0:HH:mm}. To cancel, open the quick panel."
+ },
+ {
+  "c": "s",
+  "es": "shutdown.exe devolvió el código {0}",
+  "en": "shutdown.exe returned code {0}"
  },
  {
   "c": "s",
@@ -14031,8 +14686,8 @@
  },
  {
   "c": "s",
-  "es": "Windows y navegadores",
-  "en": "Windows and browsers"
+  "es": "y caché de la web",
+  "en": "and web cache"
  },
  {
   "c": "s",
@@ -14048,11 +14703,6 @@
   "c": "s",
   "es": "se borraron {0}",
   "en": "{0} deleted"
- },
- {
-  "c": "s",
-  "es": "partida en curso",
-  "en": "match in progress"
  },
  {
   "c": "s",
@@ -14181,6 +14831,16 @@
  },
  {
   "c": "s",
+  "es": "Activado: al desenchufar el cargador la pantalla baja a 60 Hz y al enchufarlo vuelve a como estaba.",
+  "en": "On: when you unplug the charger the display drops to 60 Hz, and when you plug it in it goes back to how it was."
+ },
+ {
+  "c": "s",
+  "es": "Desactivado: la pantalla ya no cambia al desenchufar el cargador.",
+  "en": "Off: the display no longer changes when you unplug the charger."
+ },
+ {
+  "c": "s",
   "es": "Energía",
   "en": "Power"
  },
@@ -14286,8 +14946,13 @@
  },
  {
   "c": "s",
-  "es": "Volumen por app",
-  "en": "Volume per app"
+  "es": "Volumen",
+  "en": "Volume"
+ },
+ {
+  "c": "s",
+  "es": "por programa",
+  "en": "per app"
  },
  {
   "c": "s",
@@ -14361,6 +15026,11 @@
  },
  {
   "c": "s",
+  "es": "Volumen por app",
+  "en": "Volume per app"
+ },
+ {
+  "c": "s",
   "es": "Solucionar un problema",
   "en": "Fix a problem"
  },
@@ -14428,6 +15098,11 @@
   "c": "s",
   "es": "Arrastrá para cambiar el orden",
   "en": "Drag to change the order"
+ },
+ {
+  "c": "s",
+  "es": "partida en curso",
+  "en": "match in progress"
  },
  {
   "c": "s",
@@ -14541,6 +15216,16 @@
  },
  {
   "c": "s",
+  "es": "Muy alta",
+  "en": "Very high"
+ },
+ {
+  "c": "s",
+  "es": "Alta",
+  "en": "High"
+ },
+ {
+  "c": "s",
   "es": "No se pudo iniciar el monitor de recursos: {0}",
   "en": "Could not start the resource monitor: {0}"
  },
@@ -14553,6 +15238,16 @@
   "c": "s",
   "es": "{0} de {1} en uso",
   "en": "{0} of {1} in use"
+ },
+ {
+  "c": "s",
+  "es": "Windows no informa la temperatura de este procesador. Para verla, instalá Libre Hardware Monitor desde la pestaña Instalar, abrilo y dejalo abierto.",
+  "en": "Windows does not report the temperature of this processor. To see it, install Libre Hardware Monitor from the Install tab, open it and leave it open."
+ },
+ {
+  "c": "s",
+  "es": "Este dato está disponible para placas NVIDIA.",
+  "en": "This data is available for NVIDIA cards."
  },
  {
   "c": "s",
@@ -14591,8 +15286,8 @@
  },
  {
   "c": "s",
-  "es": "↑ {0} · en megabits: {1:N1} / {2:N1} Mb/s",
-  "en": "↑ {0} · in megabits: {1:N1} / {2:N1} Mb/s"
+  "es": "↑ {0} · en megabits: {1}",
+  "en": "↑ {0} · in megabits: {1}"
  },
  {
   "c": "s",
@@ -14631,12 +15326,12 @@
  },
  {
   "c": "s",
-  "es": "Con. TCP",
-  "en": "TCP conn."
+  "es": "Conexiones TCP",
+  "en": "TCP connections"
  },
  {
   "c": "s",
-  "es": "Ptos UDP",
+  "es": "Puertos UDP",
   "en": "UDP ports"
  },
  {
@@ -14811,6 +15506,11 @@
  },
  {
   "c": "s",
+  "es": "Se quitaría la tarea de Windows que vacía la memoria en espera con Chauri Tune cerrado (modo simulación: no se quita).",
+  "en": "The Windows task that empties the standby memory while Chauri Tune is closed would be removed (simulation mode: not removed)."
+ },
+ {
+  "c": "s",
   "es": "Se quitó la tarea de limpieza de memoria: vuelve a funcionar solo con Chauri Tune abierto.",
   "en": "The memory cleanup task was removed: it works again only with Chauri Tune open."
  },
@@ -14866,13 +15566,28 @@
  },
  {
   "c": "s",
+  "es": "Se quitaría la tarea de Windows que avisa la batería baja con Chauri Tune cerrado (modo simulación: no se quita).",
+  "en": "The Windows task that warns about low battery while Chauri Tune is closed would be removed (simulation mode: not removed)."
+ },
+ {
+  "c": "s",
   "es": "Se quitó la tarea del aviso de batería: vuelve a avisar solo con Chauri Tune abierto.",
   "en": "The battery alert task was removed: it alerts again only with Chauri Tune open."
  },
  {
   "c": "s",
-  "es": "Partida: se activaría el plan de energía de alto rendimiento (o \"Mejor rendimiento\" en equipos con espera moderna).",
-  "en": "Match: the high performance power plan would be turned on (or \"Best performance\" on computers with Modern Standby)."
+  "es": "Partida: la energía no se tocaría (tu Ryzen X3D de dos CCD necesita Equilibrado).",
+  "en": "Match: power would not be touched (your dual-CCD Ryzen X3D needs Balanced)."
+ },
+ {
+  "c": "s",
+  "es": "Partida: se activaría el plan de Chauri Tune, si lo creaste, o el modo de energía \"Mejor rendimiento\" de Windows.",
+  "en": "Match: the Chauri Tune plan would be turned on, if you created it, or Windows' \"Best performance\" power mode."
+ },
+ {
+  "c": "s",
+  "es": "Partida: se activaría el plan de energía de alto rendimiento.",
+  "en": "Match: the high performance power plan would be turned on."
  },
  {
   "c": "s",
@@ -15241,8 +15956,8 @@
  },
  {
   "c": "h",
-  "es": "Para que puedas confiar en lo que ejecutás, esto es lo que hace y lo que no hace:\r\n\r\nQué hace\r\n- Lee información de tu equipo (procesador, placa de video, RAM, discos, BIOS) con las consultas normales de Windows. No la envía a ningún lado.\r\n- Cambia ajustes de Windows: claves del registro, servicios, tareas programadas, planes de energía, DNS y apps preinstaladas. Cada ajuste está descrito en la pestaña Ajustes antes de aplicarlo.\r\n- Instala o desinstala programas únicamente con winget (el instalador oficial de Microsoft) y solo cuando vos lo pedís.\r\n- Guarda un registro y el respaldo de los valores originales en C:\\ProgramData\\ChauriTune, y ahí mismo una copia ya compilada de su parte en C# (nativo-....dll) para abrir más rápido: se arma en tu PC a partir del código que está dentro del script.\r\n- Esa carpeta queda escribible solo por administradores, y antes de leerla aparta cualquier archivo que no haya creado un administrador (así nadie puede colarle valores falsos para \"deshacer\").\r\n\r\nQué NO hace\r\n- No tiene telemetría ni envía datos tuyos a ningún servidor. Solo usa internet cuando vos lo pedís: winget al instalar, Windows Update y la prueba de red (Cloudflare, Google y Amazon).\r\n- No descarga ni ejecuta código de internet por su cuenta: el script es un único archivo de texto que podés leer completo.\r\n- No está ofuscado ni cifrado.\r\n- No desactiva Windows Defender, el firewall ni Windows Update.\r\n- No toca tus archivos personales (salvo vaciar la papelera si marcás la limpieza profunda).\r\n\r\nCómo verificarlo\r\n- Pestaña Configuración > \"Verificar la integridad de este script (SHA-256)\": muestra la huella del archivo. Si la copia que recibiste no coincide con la que publica su autor, no la ejecutes.\r\n- Abrí ChauriTune.ps1 con el Bloc de notas: está todo en texto plano.\r\n- Algunos antivirus pueden mostrar una advertencia con scripts que modifican el sistema, piden permisos de administrador y ocultan la ventana de consola. Es una falsa alarma típica de las herramientas de optimización, pero si dudás, revisá el código o probalo primero en una máquina virtual.",
-  "en": "So you can trust what you run, this is what it does and what it does not do:\n\nWhat it does\n- Reads information about your PC (processor, graphics card, RAM, drives, BIOS) with Windows' normal queries. It does not send it anywhere.\n- Changes Windows settings: registry keys, services, scheduled tasks, power plans, DNS and preinstalled apps. Each tweak is described in the Tweaks tab before applying it.\n- Installs or uninstalls programs only with winget (Microsoft's official installer) and only when you ask.\n- Saves a log and the backup of original values in C:\\ProgramData\\ChauriTune, and in the same folder a precompiled copy of its C# part (nativo-....dll) so it opens faster: it is built on your PC from the code inside the script.\n- That folder can only be written by administrators, and before reading it, it sets aside any file not created by an administrator (so nobody can slip in fake values to \"undo\").\n\nWhat it does NOT do\n- It has no telemetry and does not send your data to any server. It only uses the internet when you ask: winget when installing, Windows Update and the network test (Cloudflare, Google and Amazon).\n- It does not download or run code from the internet on its own: the script is a single text file you can read in full.\n- It is not obfuscated or encrypted.\n- It does not disable Windows Defender, the firewall or Windows Update.\n- It does not touch your personal files (except emptying the recycle bin if you check the deep clean).\n\nHow to verify it\n- Settings tab > \"Verify the integrity of this script (SHA-256)\": shows the file's hash. If the copy you received does not match the one its author publishes, do not run it.\n- Open ChauriTune.ps1 with Notepad: everything is in plain text.\n- Some antivirus programs may show a warning with scripts that modify the system, ask for administrator rights and hide the console window. It is a typical false alarm with optimization tools, but if in doubt, review the code or try it first in a virtual machine."
+  "es": "Para que puedas confiar en lo que ejecutás, esto es lo que hace y lo que no hace:\r\n\r\nQué hace\r\n- Lee información de tu equipo (procesador, placa de video, RAM, discos, BIOS) con las consultas normales de Windows. No la envía a ningún lado.\r\n- Cambia ajustes de Windows: claves del registro, servicios, tareas programadas, planes de energía, DNS y apps preinstaladas. Cada ajuste está descrito en la pestaña Ajustes antes de aplicarlo.\r\n- Instala o desinstala programas únicamente con winget (el instalador oficial de Microsoft) y solo cuando vos lo pedís.\r\n- Guarda un registro y el respaldo de los valores originales en C:\\ProgramData\\ChauriTune, y ahí mismo una copia ya compilada de su parte en C# (nativo-....dll) para abrir más rápido: se arma en tu PC a partir del código que está dentro del script.\r\n- Esa carpeta queda escribible solo por administradores, y antes de leerla aparta cualquier archivo que no haya creado un administrador (así nadie puede colarle valores falsos para \"deshacer\").\r\n\r\nQué NO hace\r\n- No tiene telemetría ni envía datos tuyos a ningún servidor. Solo usa internet cuando vos lo pedís: winget al instalar, Windows Update y la prueba de red (Cloudflare, Google y Amazon).\r\n- No descarga ni ejecuta código de internet por su cuenta: el script es un único archivo de texto que podés leer completo.\r\n- No está ofuscado ni cifrado.\r\n- No desactiva Windows Defender, el firewall ni Windows Update.\r\n- No toca tus archivos personales (salvo vaciar la papelera si marcás la limpieza profunda).\r\n\r\nCómo verificarlo\r\n- Pestaña Herramientas > \"Verificar la integridad de este script (SHA-256)\": muestra la huella del archivo. Si la copia que recibiste no coincide con la que publica su autor, no la ejecutes.\r\n- Abrí ChauriTune.ps1 con el Bloc de notas: está todo en texto plano.\r\n- Algunos antivirus pueden mostrar una advertencia con scripts que modifican el sistema, piden permisos de administrador y ocultan la ventana de consola. Es una falsa alarma típica de las herramientas de optimización, pero si dudás, revisá el código o probalo primero en una máquina virtual.",
+  "en": "So you can trust what you run, this is what it does and what it does not do:\n\nWhat it does\n- Reads information about your PC (processor, graphics card, RAM, drives, BIOS) with Windows' normal queries. It does not send it anywhere.\n- Changes Windows settings: registry keys, services, scheduled tasks, power plans, DNS and preinstalled apps. Each tweak is described in the Tweaks tab before applying it.\n- Installs or uninstalls programs only with winget (Microsoft's official installer) and only when you ask.\n- Saves a log and the backup of original values in C:\\ProgramData\\ChauriTune, and in the same folder a precompiled copy of its C# part (nativo-....dll) so it opens faster: it is built on your PC from the code inside the script.\n- That folder can only be written by administrators, and before reading it, it sets aside any file not created by an administrator (so nobody can slip in fake values to \"undo\").\n\nWhat it does NOT do\n- It has no telemetry and does not send your data to any server. It only uses the internet when you ask: winget when installing, Windows Update and the network test (Cloudflare, Google and Amazon).\n- It does not download or run code from the internet on its own: the script is a single text file you can read in full.\n- It is not obfuscated or encrypted.\n- It does not disable Windows Defender, the firewall or Windows Update.\n- It does not touch your personal files (except emptying the recycle bin if you check the deep clean).\n\nHow to verify it\n- Tools tab > \"Verify the integrity of this script (SHA-256)\": shows the file's hash. If the copy you received does not match the one its author publishes, do not run it.\n- Open ChauriTune.ps1 with Notepad: everything is in plain text.\n- Some antivirus programs may show a warning with scripts that modify the system, ask for administrator rights and hide the console window. It is a typical false alarm with optimization tools, but if in doubt, review the code or try it first in a virtual machine."
  },
  {
   "c": "s",
@@ -15261,8 +15976,8 @@
  },
  {
   "c": "h",
-  "es": "Qué conviene según tu disco:\r\n\r\n- HDD (mecánico): es lo más lento. Windows tarda mucho en arrancar y los juegos en cargar. Lo ideal es pasar Windows y los juegos a un SSD. Si no se puede: no desactives SysMain (Superfetch) ni el Inicio rápido, apagá la indexación, desmarcá programas de la pestaña Arranque y desfragmentá de vez en cuando (Configuración > Optimizar unidades).\r\n- SSD SATA: una mejora enorme frente al HDD. Dejá 15 a 20 % libre, verificá que el TRIM esté activo y no lo desfragmentes. Ideal para Windows y juegos.\r\n- SSD NVMe (M.2): el más rápido. Dejá 15 a 20 % libre y verificá el TRIM. Instalá ahí los juegos más exigentes; DirectStorage rinde mejor en NVMe. Mirá que el SSD tenga buena temperatura (un disipador ayuda).\r\n- Mezcla de discos: Windows y los juegos que más cargan en el más rápido; videos, fotos y copias de seguridad en el HDD.\r\n- Archivo de paginación: dejalo administrado por el sistema, preferentemente en el SSD.\r\n\r\nEl perfil que elijas en la pestaña Ajustes detecta el tipo de disco de Windows y marca solo los ajustes que le corresponden.",
-  "en": "What is best depending on your drive:\n\n- HDD (mechanical): the slowest. Windows takes a long time to start and games to load. Ideally, move Windows and games to an SSD. If you cannot: do not disable SysMain (Superfetch) or Fast Startup, turn off indexing, uncheck programs in the Startup tab and defragment every now and then (Settings > Optimize drives).\n- SATA SSD: a huge improvement over an HDD. Leave 15 to 20 % free, check that TRIM is on and do not defragment it. Ideal for Windows and games.\n- NVMe SSD (M.2): the fastest. Leave 15 to 20 % free and check TRIM. Install the most demanding games there; DirectStorage performs better on NVMe. Make sure the SSD stays at a good temperature (a heatsink helps).\n- Mix of drives: Windows and the games that load the most on the fastest one; videos, photos and backups on the HDD.\n- Page file: leave it managed by the system, preferably on the SSD.\n\nThe profile you choose in the Tweaks tab detects the Windows drive type and checks only the tweaks that match it."
+  "es": "Qué conviene según tu disco:\r\n\r\n- HDD (mecánico): es lo más lento. Windows tarda mucho en arrancar y los juegos en cargar. Lo ideal es pasar Windows y los juegos a un SSD. Si no se puede: no desactives SysMain (Superfetch) ni el Inicio rápido, apagá la indexación, desmarcá programas de la pestaña Arranque y desfragmentá de vez en cuando (Herramientas > Optimizar unidades).\r\n- SSD SATA: una mejora enorme frente al HDD. Dejá 15 a 20 % libre, verificá que el TRIM esté activo y no lo desfragmentes. Ideal para Windows y juegos.\r\n- SSD NVMe (M.2): el más rápido. Dejá 15 a 20 % libre y verificá el TRIM. Instalá ahí los juegos más exigentes; DirectStorage rinde mejor en NVMe. Mirá que el SSD tenga buena temperatura (un disipador ayuda).\r\n- Mezcla de discos: Windows y los juegos que más cargan en el más rápido; videos, fotos y copias de seguridad en el HDD.\r\n- Archivo de paginación: dejalo administrado por el sistema, preferentemente en el SSD.\r\n\r\nEl perfil que elijas en la pestaña Ajustes detecta el tipo de disco de Windows y marca solo los ajustes que le corresponden.",
+  "en": "What is best depending on your drive:\n\n- HDD (mechanical): the slowest. Windows takes a long time to start and games to load. Ideally, move Windows and games to an SSD. If you cannot: do not disable SysMain (Superfetch) or Fast Startup, turn off indexing, uncheck programs in the Startup tab and defragment every now and then (Tools > Optimize drives).\n- SATA SSD: a huge improvement over an HDD. Leave 15 to 20 % free, check that TRIM is on and do not defragment it. Ideal for Windows and games.\n- NVMe SSD (M.2): the fastest. Leave 15 to 20 % free and check TRIM. Install the most demanding games there; DirectStorage performs better on NVMe. Make sure the SSD stays at a good temperature (a heatsink helps).\n- Mix of drives: Windows and the games that load the most on the fastest one; videos, photos and backups on the HDD.\n- Page file: leave it managed by the system, preferably on the SSD.\n\nThe profile you choose in the Tweaks tab detects the Windows drive type and checks only the tweaks that match it."
  },
  {
   "c": "s",
@@ -15291,8 +16006,8 @@
  },
  {
   "c": "h",
-  "es": "- Jugá siempre enchufada y elegí el modo Rendimiento / Turbo en la aplicación del fabricante (Armoury Crate, Legion Space, OMEN Gaming Hub, MSI Center, Predator Sense, Alienware Command Center).\r\n- Si tu modelo tiene interruptor de gráficos (MUX / Ultimate), ponelo en GPU discreta: evita el rodeo por los gráficos integrados y da más FPS.\r\n- En Configuración > Sistema > Pantalla > Gráficos, asigná \"Alto rendimiento\" a cada juego (la pestaña Juegos de esta herramienta lo hace por vos).\r\n- Temperaturas: usá una base que deje respirar las salidas de aire y limpiá el polvo. Un notebook caliente baja la frecuencia (throttling) y pierde FPS.\r\n- Los planes de energía de Chauri Tune cambian solo el modo enchufado; con batería, tu equipo se comporta como siempre.\r\n- Undervolt y overclock: muchos modelos los bloquean. Si tu modelo los permite, probá estabilidad con cuidado.",
-  "en": "- Always game plugged in and choose the Performance / Turbo mode in the manufacturer's app (Armoury Crate, Legion Space, OMEN Gaming Hub, MSI Center, Predator Sense, Alienware Command Center).\n- If your model has a graphics switch (MUX / Ultimate), set it to discrete GPU: it avoids the detour through integrated graphics and gives more FPS.\n- In Settings > System > Display > Graphics, set each game to \"High performance\" (this tool's Games tab does it for you).\n- Temperatures: use a stand that lets the vents breathe and clean the dust. A hot laptop lowers its clock (throttling) and loses FPS.\n- Chauri Tune power plans only change the plugged-in mode; on battery your PC behaves as usual.\n- Undervolting and overclocking: many models block them. If yours allows it, test stability carefully."
+  "es": "- Jugá siempre enchufada y elegí el modo Rendimiento / Turbo en la aplicación del fabricante (Armoury Crate, Legion Space, OMEN Gaming Hub, MSI Center, Predator Sense, Alienware Command Center).\r\n- Si tu modelo tiene interruptor de gráficos (MUX / Ultimate), ponelo en GPU discreta: evita el rodeo por los gráficos integrados y da más FPS.\r\n- En Configuración > Sistema > Pantalla > Gráficos, asigná \"Alto rendimiento\" a cada juego (la pestaña Juegos de esta herramienta lo hace por vos).\r\n- Temperaturas: usá una base que deje respirar las salidas de aire y limpiá el polvo. Un notebook caliente baja la frecuencia (throttling) y pierde FPS.\r\n- En notebooks Chauri Tune no crea otro plan de energía: ajusta \"Equilibrado\", solo enchufada. Con batería, tu equipo se comporta como siempre.\r\n- Undervolt y overclock: muchos modelos los bloquean. Si tu modelo los permite, probá estabilidad con cuidado.",
+  "en": "- Always game plugged in and choose the Performance / Turbo mode in the manufacturer's app (Armoury Crate, Legion Space, OMEN Gaming Hub, MSI Center, Predator Sense, Alienware Command Center).\n- If your model has a graphics switch (MUX / Ultimate), set it to discrete GPU: it avoids the detour through integrated graphics and gives more FPS.\n- In Settings > System > Display > Graphics, set each game to \"High performance\" (this tool's Games tab does it for you).\n- Temperatures: use a stand that lets the vents breathe and clean the dust. A hot laptop lowers its clock (throttling) and loses FPS.\n- On laptops Chauri Tune does not create another power plan: it tunes \"Balanced\", only while plugged in. On battery your PC behaves as usual.\n- Undervolting and overclocking: many models block them. If yours allows it, test stability carefully."
  },
  {
   "c": "s",
@@ -15321,8 +16036,8 @@
  },
  {
   "c": "h",
-  "es": "Lo que circula en videos y foros, contrastado con pruebas publicadas:\r\n\r\nSIRVEN (con matices)\r\n- XMP / EXPO, Resizable BAR, Windows y drivers al día, monitor en sus Hz: ver la guía anterior.\r\n- Desactivar VBS / Integridad de memoria: entre 0 y ~10 % según el juego, a cambio de seguridad. En esta herramienta es un ajuste AVANZADO que nunca se marca solo.\r\n- Apagar Game DVR / grabación en segundo plano: solo importa si estaba grabando sin que lo sepas.\r\n- Límite de FPS con G-SYNC / FreeSync: es lo que más mejora la sensación de fluidez (ver la guía de G-SYNC).\r\n\r\nDEPENDE (medí en tu PC)\r\n- Modo Juego: XDA midió +3 %; MakeUseOf encontró juegos que andan mejor sin él. Viene activado y los Ryzen X3D de dos CCD lo necesitan.\r\n- HAGS (programación de GPU por hardware): Tom's Hardware y Gamers Nexus no vieron cambios fuera del margen de error. Es obligatorio para la generación de fotogramas DLSS.\r\n- Planes \"Alto rendimiento\" y \"Máximo rendimiento\": XDA midió +7 % en Fortnite y nada en Cyberpunk 2077. En Ryzen X3D de dos CCD perjudican; en notebooks pueden empeorar por temperatura.\r\n- Desactivar las optimizaciones de pantalla completa: solo como solución para juegos puntuales con problemas (pestaña Juegos).\r\n\r\nNO SIRVEN O EMPEORAN\r\n- Tocar HPET y temporizadores con bcdedit (useplatformclock, disabledynamictick, tscsyncpolicy): en las pruebas de foros especializados no hay mejoras consistentes y useplatformclock suele bajar el rendimiento. Si alguna vez los tocaste, Configuración > \"Restablecer temporizadores de Windows\".\r\n- NetworkThrottlingIndex, SystemResponsiveness y Win32PrioritySeparation: muy difundidos, sin pruebas serias que muestren mejoras en juegos actuales.\r\n- TcpNoDelay / Nagle para \"bajar el ping\": la mayoría de los juegos online usan UDP, donde esto no aplica.\r\n- Limpiadores de RAM, \"boosters\" y limpiadores de registro: no suben los FPS y pueden causar tirones.\r\n- Windows \"aligerados\" (AtlasOS, Tiny11, etc.): Neowin no encontró una diferencia palpable de FPS frente a Windows normal; cuando aparecen mejoras, suele ser porque además apagan Defender o VBS. Además pierden actualizaciones y compatibilidad.\r\n- Desactivar el archivo de paginación, Defender o las mitigaciones de seguridad del procesador: ganancia mínima, riesgo real.\r\n\r\nFuentes: Tom's Hardware, Gamers Nexus, PCWorld, TechPowerUp, TechSpot / Hardware Unboxed, KitGuru, ComputerBase, Club386, XDA, MakeUseOf, Neowin y Blur Busters.",
-  "en": "What circulates in videos and forums, checked against published tests:\n\nTHEY WORK (with nuances)\n- XMP / EXPO, Resizable BAR, up-to-date Windows and drivers, monitor at its Hz: see the previous guide.\n- Disabling VBS / Memory integrity: 0 to ~10 % depending on the game, at the cost of security. In this tool it is an ADVANCED tweak that is never checked automatically.\n- Turning off Game DVR / background recording: it only matters if it was recording without you knowing.\n- FPS cap with G-SYNC / FreeSync: it is what improves the feeling of smoothness the most (see the G-SYNC guide).\n\nIT DEPENDS (measure on your PC)\n- Game Mode: XDA measured +3 %; MakeUseOf found games that run better without it. It comes on by default and dual-CCD Ryzen X3D chips need it.\n- HAGS (hardware GPU scheduling): Tom's Hardware and Gamers Nexus saw no changes outside the margin of error. It is required for DLSS frame generation.\n- \"High performance\" and \"Ultimate Performance\" plans: XDA measured +7 % in Fortnite and nothing in Cyberpunk 2077. On dual-CCD Ryzen X3D they hurt; on laptops they can be worse because of heat.\n- Disabling fullscreen optimizations: only as a fix for specific games with problems (Games tab).\n\nTHEY DO NOT WORK OR MAKE THINGS WORSE\n- Messing with HPET and timers via bcdedit (useplatformclock, disabledynamictick, tscsyncpolicy): tests in specialized forums show no consistent gains and useplatformclock usually lowers performance. If you ever changed them, Settings > \"Reset Windows timers\".\n- NetworkThrottlingIndex, SystemResponsiveness and Win32PrioritySeparation: very widespread, with no serious tests showing gains in current games.\n- TcpNoDelay / Nagle to \"lower ping\": most online games use UDP, where this does not apply.\n- RAM cleaners, \"boosters\" and registry cleaners: they do not raise FPS and can cause stutter.\n- \"Stripped-down\" Windows builds (AtlasOS, Tiny11, etc.): Neowin found no noticeable FPS difference against normal Windows; when gains appear, it is usually because they also turn off Defender or VBS. They also lose updates and compatibility.\n- Disabling the page file, Defender or the processor's security mitigations: minimal gain, real risk.\n\nSources: Tom's Hardware, Gamers Nexus, PCWorld, TechPowerUp, TechSpot / Hardware Unboxed, KitGuru, ComputerBase, Club386, XDA, MakeUseOf, Neowin and Blur Busters."
+  "es": "Lo que circula en videos y foros, contrastado con pruebas publicadas:\r\n\r\nSIRVEN (con matices)\r\n- XMP / EXPO, Resizable BAR, Windows y drivers al día, monitor en sus Hz: ver la guía anterior.\r\n- Desactivar VBS / Integridad de memoria: entre 0 y ~10 % según el juego, a cambio de seguridad. En esta herramienta es un ajuste AVANZADO que nunca se marca solo.\r\n- Apagar Game DVR / grabación en segundo plano: solo importa si estaba grabando sin que lo sepas.\r\n- Límite de FPS con G-SYNC / FreeSync: es lo que más mejora la sensación de fluidez (ver la guía de G-SYNC).\r\n\r\nDEPENDE (medí en tu PC)\r\n- Modo Juego: XDA midió +3 %; MakeUseOf encontró juegos que andan mejor sin él. Viene activado y los Ryzen X3D de dos CCD lo necesitan.\r\n- HAGS (programación de GPU por hardware): Tom's Hardware y Gamers Nexus no vieron cambios fuera del margen de error. Es obligatorio para la generación de fotogramas DLSS.\r\n- Planes \"Alto rendimiento\" y \"Máximo rendimiento\": XDA midió +7 % en Fortnite y nada en Cyberpunk 2077. En Ryzen X3D de dos CCD perjudican; en notebooks pueden empeorar por temperatura.\r\n- Desactivar las optimizaciones de pantalla completa: solo como solución para juegos puntuales con problemas (pestaña Juegos).\r\n\r\nNO SIRVEN O EMPEORAN\r\n- Tocar HPET y temporizadores con bcdedit (useplatformclock, disabledynamictick, tscsyncpolicy): en las pruebas de foros especializados no hay mejoras consistentes y useplatformclock suele bajar el rendimiento. Si alguna vez los tocaste, Herramientas > \"Restablecer temporizadores de Windows\".\r\n- NetworkThrottlingIndex, SystemResponsiveness y Win32PrioritySeparation: muy difundidos, sin pruebas serias que muestren mejoras en juegos actuales.\r\n- TcpNoDelay / Nagle para \"bajar el ping\": la mayoría de los juegos online usan UDP, donde esto no aplica.\r\n- Limpiadores de RAM, \"boosters\" y limpiadores de registro: no suben los FPS y pueden causar tirones.\r\n- Windows \"aligerados\" (AtlasOS, Tiny11, etc.): Neowin no encontró una diferencia palpable de FPS frente a Windows normal; cuando aparecen mejoras, suele ser porque además apagan Defender o VBS. Además pierden actualizaciones y compatibilidad.\r\n- Desactivar el archivo de paginación, Defender o las mitigaciones de seguridad del procesador: ganancia mínima, riesgo real.\r\n- Bajar el sonido a 44100 Hz para ganar FPS: no suma nada en una PC actual. Casi todos los juegos mezclan a 48000 Hz y Windows tiene que convertirlo. Lo recomendado es 48000 Hz; con 96000 Hz o más algunos juegos dan chasquidos (Salud > \"Sonido para jugar\").\r\n\r\nFuentes: Tom's Hardware, Gamers Nexus, PCWorld, TechPowerUp, TechSpot / Hardware Unboxed, KitGuru, ComputerBase, Club386, XDA, MakeUseOf, Neowin y Blur Busters.",
+  "en": "What circulates in videos and forums, checked against published tests:\n\nTHEY WORK (with nuances)\n- XMP / EXPO, Resizable BAR, up-to-date Windows and drivers, monitor at its Hz: see the previous guide.\n- Disabling VBS / Memory integrity: 0 to ~10 % depending on the game, at the cost of security. In this tool it is an ADVANCED tweak that is never checked automatically.\n- Turning off Game DVR / background recording: it only matters if it was recording without you knowing.\n- FPS cap with G-SYNC / FreeSync: it is what improves the feeling of smoothness the most (see the G-SYNC guide).\n\nIT DEPENDS (measure on your PC)\n- Game Mode: XDA measured +3 %; MakeUseOf found games that run better without it. It comes on by default and dual-CCD Ryzen X3D chips need it.\n- HAGS (hardware GPU scheduling): Tom's Hardware and Gamers Nexus saw no changes outside the margin of error. It is required for DLSS frame generation.\n- \"High performance\" and \"Ultimate Performance\" plans: XDA measured +7 % in Fortnite and nothing in Cyberpunk 2077. On dual-CCD Ryzen X3D they hurt; on laptops they can be worse because of heat.\n- Disabling fullscreen optimizations: only as a fix for specific games with problems (Games tab).\n\nTHEY DO NOT WORK OR MAKE THINGS WORSE\n- Messing with HPET and timers via bcdedit (useplatformclock, disabledynamictick, tscsyncpolicy): tests in specialized forums show no consistent gains and useplatformclock usually lowers performance. If you ever changed them, Tools > \"Reset Windows timers\".\n- NetworkThrottlingIndex, SystemResponsiveness and Win32PrioritySeparation: very widespread, with no serious tests showing gains in current games.\n- TcpNoDelay / Nagle to \"lower ping\": most online games use UDP, where this does not apply.\n- RAM cleaners, \"boosters\" and registry cleaners: they do not raise FPS and can cause stutter.\n- \"Stripped-down\" Windows builds (AtlasOS, Tiny11, etc.): Neowin found no noticeable FPS difference against normal Windows; when gains appear, it is usually because they also turn off Defender or VBS. They also lose updates and compatibility.\n- Disabling the page file, Defender or the processor's security mitigations: minimal gain, real risk.\r\n- Lowering the sound to 44100 Hz to gain FPS: it adds nothing on a current PC. Almost every game mixes at 48000 Hz and Windows has to convert it. The recommended value is 48000 Hz; at 96000 Hz or more some games crackle (Health > \"Sound for gaming\").\n\nSources: Tom's Hardware, Gamers Nexus, PCWorld, TechPowerUp, TechSpot / Hardware Unboxed, KitGuru, ComputerBase, Club386, XDA, MakeUseOf, Neowin and Blur Busters."
  },
  {
   "c": "s",
@@ -15351,8 +16066,8 @@
  },
  {
   "c": "h",
-  "es": "Si tenés tirones, audio que se entrecorta o el mouse que \"salta\" con FPS altos, la causa suele ser un driver que tarda en responder. Antes de desactivar cosas a ciegas, medilo:\r\n\r\n1. Instalá LatencyMon (pestaña Instalar > Diagnóstico de hardware) y abrilo.\r\n2. Tocá el botón verde de \"Play\" y usá la PC normalmente 10 minutos: jugá, mirá un video, usá Discord.\r\n3. Leé el resultado:\r\n   - Texto en VERDE (\"Your system appears to be suitable...\"): tu PC no tiene un problema de latencia. No hace falta tocar nada más.\r\n   - Texto en ROJO: andá a la pestaña \"Drivers\" y ordená por \"Highest execution\". El de arriba es el culpable.\r\n\r\nCulpables más comunes y qué hacer:\r\n- nvlddmkm.sys (NVIDIA) o amdkmdag.sys (AMD): reinstalá el driver de video limpio (DDU, en la pestaña Instalar).\r\n- ndis.sys, o el driver de tu placa de red o Wi-Fi: actualizá el driver de red desde la página de la placa madre; aplicá \"Placa de red por cable sin ahorro de energía\".\r\n- storport.sys / stornvme.sys: actualizá el firmware del SSD y el driver del chipset.\r\n- ACPI.sys o Wdf01000.sys: actualizá la BIOS y el driver del chipset; aplicá \"Que Windows no apague los puertos USB\".\r\n- dxgkrnl.sys: suele acompañar al driver de video; actualizalo.\r\n- Audio (RTKVHD64.sys, nahimic): actualizá el driver de sonido o desinstalá Nahimic / Sonic Studio.\r\n\r\nImportante: medí con la PC como la usás siempre. LatencyMon con la PC en reposo y el plan Equilibrado puede marcar rojo por el ahorro de energía del procesador sin que eso sea un problema real al jugar.\r\n\r\nQué NO hace falta: desactivar dispositivos del Administrador de dispositivos (HPET, enumeradores), cambiar temporizadores con bcdedit o desactivar las mitigaciones de seguridad. No hay pruebas serias de que mejoren la latencia y sí rompen cosas.",
-  "en": "If you have stutter, crackling audio or a mouse that \"jumps\" at high FPS, the cause is usually a driver that is slow to respond. Before disabling things blindly, measure it:\n\n1. Install LatencyMon (Install tab > Hardware diagnostics) and open it.\n2. Click the green \"Play\" button and use the PC normally for 10 minutes: play, watch a video, use Discord.\n3. Read the result:\n   - GREEN text (\"Your system appears to be suitable...\"): your PC does not have a latency problem. There is nothing else to change.\n   - RED text: go to the \"Drivers\" tab and sort by \"Highest execution\". The one at the top is the culprit.\n\nMost common culprits and what to do:\n- nvlddmkm.sys (NVIDIA) or amdkmdag.sys (AMD): reinstall the graphics driver cleanly (DDU, in the Install tab).\n- ndis.sys, or your network card or Wi-Fi driver: update the network driver from the motherboard's website; apply \"Wired network card without power saving\".\n- storport.sys / stornvme.sys: update the SSD firmware and the chipset driver.\n- ACPI.sys or Wdf01000.sys: update the BIOS and the chipset driver; apply \"Stop Windows from turning off USB ports\".\n- dxgkrnl.sys: it usually goes along with the graphics driver; update it.\n- Audio (RTKVHD64.sys, nahimic): update the sound driver or uninstall Nahimic / Sonic Studio.\n\nImportant: measure with the PC as you always use it. LatencyMon with the PC idle and the Balanced plan can show red because of processor power saving without that being a real problem when gaming.\n\nWhat is NOT needed: disabling devices in Device Manager (HPET, enumerators), changing timers with bcdedit or disabling security mitigations. There are no serious tests showing they improve latency, and they do break things."
+  "es": "Si tenés tirones, audio que se entrecorta o el mouse que \"salta\" con FPS altos, la causa suele ser un driver que tarda en responder. Antes de desactivar cosas a ciegas, medilo:\r\n\r\n1. Instalá LatencyMon (pestaña Instalar > Diagnóstico de hardware) y abrilo.\r\n2. Tocá el botón verde de \"Play\" y usá la PC normalmente 10 minutos: jugá, mirá un video, usá Discord.\r\n3. Leé el resultado:\r\n   - Texto en VERDE (\"Your system appears to be suitable...\"): tu PC no tiene un problema de latencia. No hace falta tocar nada más.\r\n   - Texto en ROJO: andá a la pestaña \"Drivers\" y ordená por \"Highest execution\". El de arriba es el culpable.\r\n\r\nCulpables más comunes y qué hacer:\r\n- nvlddmkm.sys (NVIDIA) o amdkmdag.sys (AMD): reinstalá el driver de video limpio (DDU, en la pestaña Instalar).\r\n- ndis.sys, o el driver de tu placa de red o Wi-Fi: actualizá el driver de red desde la página de la placa madre; aplicá \"Placa de red por cable sin ahorro de energía\".\r\n- storport.sys / stornvme.sys: actualizá el firmware del SSD y el driver del chipset.\r\n- ACPI.sys o Wdf01000.sys: actualizá la BIOS y el driver del chipset; aplicá \"Que Windows no apague los puertos USB\".\r\n- dxgkrnl.sys: suele acompañar al driver de video; actualizalo.\r\n- Audio (RTKVHD64.sys, nahimic): actualizá el driver de sonido o desinstalá Nahimic / Sonic Studio. Mirá también Salud > \"Sonido para jugar\".\r\n\r\nImportante: medí con la PC como la usás siempre. LatencyMon con la PC en reposo y el plan Equilibrado puede marcar rojo por el ahorro de energía del procesador sin que eso sea un problema real al jugar.\r\n\r\nQué NO hace falta: desactivar dispositivos del Administrador de dispositivos (HPET, enumeradores), cambiar temporizadores con bcdedit o desactivar las mitigaciones de seguridad. No hay pruebas serias de que mejoren la latencia y sí rompen cosas.",
+  "en": "If you have stutter, crackling audio or a mouse that \"jumps\" at high FPS, the cause is usually a driver that is slow to respond. Before disabling things blindly, measure it:\n\n1. Install LatencyMon (Install tab > Hardware diagnostics) and open it.\n2. Click the green \"Play\" button and use the PC normally for 10 minutes: play, watch a video, use Discord.\n3. Read the result:\n   - GREEN text (\"Your system appears to be suitable...\"): your PC does not have a latency problem. There is nothing else to change.\n   - RED text: go to the \"Drivers\" tab and sort by \"Highest execution\". The one at the top is the culprit.\n\nMost common culprits and what to do:\n- nvlddmkm.sys (NVIDIA) or amdkmdag.sys (AMD): reinstall the graphics driver cleanly (DDU, in the Install tab).\n- ndis.sys, or your network card or Wi-Fi driver: update the network driver from the motherboard's website; apply \"Wired network card without power saving\".\n- storport.sys / stornvme.sys: update the SSD firmware and the chipset driver.\n- ACPI.sys or Wdf01000.sys: update the BIOS and the chipset driver; apply \"Stop Windows from turning off USB ports\".\n- dxgkrnl.sys: it usually goes along with the graphics driver; update it.\n- Audio (RTKVHD64.sys, nahimic): update the sound driver or uninstall Nahimic / Sonic Studio. See also Health > \"Sound for gaming\".\n\nImportant: measure with the PC as you always use it. LatencyMon with the PC idle and the Balanced plan can show red because of processor power saving without that being a real problem when gaming.\n\nWhat is NOT needed: disabling devices in Device Manager (HPET, enumerators), changing timers with bcdedit or disabling security mitigations. There are no serious tests showing they improve latency, and they do break things."
  },
  {
   "c": "s",
@@ -15521,6 +16236,21 @@
  },
  {
   "c": "s",
+  "es": "No se pudo leer el respaldo: {0}",
+  "en": "Could not read the backup: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Cerrá Chauri Tune (también junto al reloj) y volvé a ejecutar Rescate-ChauriTune.bat.",
+  "en": "Close Chauri Tune (also next to the clock) and run Rescate-ChauriTune.bat again."
+ },
+ {
+  "c": "s",
+  "es": "Sin ese archivo no se sabe cómo estaba cada cosa. Podés volver atrás con Restaurar sistema (rstrui.exe) o, desde Chauri Tune, llevar cada ajuste a los valores de fábrica de Windows.",
+  "en": "Without that file there is no way to know how each thing was. You can go back with System Restore (rstrui.exe) or, from Chauri Tune, set each tweak to Windows factory values."
+ },
+ {
+  "c": "s",
   "es": "No hay cambios registrados para deshacer.",
   "en": "There are no recorded changes to undo."
  },
@@ -15536,6 +16266,21 @@
  },
  {
   "c": "s",
+  "es": "Quedó 1 cambio sin deshacer: sigue anotado y se puede reintentar.",
+  "en": "1 change was not undone: it is still recorded and can be retried."
+ },
+ {
+  "c": "s",
+  "es": "Quedaron {0} cambios sin deshacer: siguen anotados y se pueden reintentar.",
+  "en": "{0} changes were not undone: they are still recorded and can be retried."
+ },
+ {
+  "c": "s",
+  "es": "Quedan cambios de otra cuenta de Windows: entrá con esa cuenta y ejecutá ahí Rescate-ChauriTune.bat.",
+  "en": "There are still changes from another Windows account: sign in with that account and run Rescate-ChauriTune.bat there."
+ },
+ {
+  "c": "s",
   "es": "Modo partida: quedó una partida sin terminar y se volvió todo a como estaba.",
   "en": "Match mode: a match was left unfinished and everything was put back the way it was."
  },
@@ -15543,6 +16288,21 @@
   "c": "s",
   "es": "Modo presentación apagado: volvieron los íconos del escritorio y las notificaciones.",
   "en": "Presentation mode off: desktop icons and notifications are back."
+ },
+ {
+  "c": "s",
+  "es": "El Programador de tareas de Windows está detenido (pasa en Modo seguro): las tareas de Windows y las de Chauri Tune no se pudieron tocar.",
+  "en": "Windows Task Scheduler is stopped (this happens in Safe Mode): the Windows tasks and the Chauri Tune ones could not be changed."
+ },
+ {
+  "c": "s",
+  "es": "No se pudo quitar la tarea automática {0}: {1}",
+  "en": "Could not remove the automatic task {0}: {1}"
+ },
+ {
+  "c": "s",
+  "es": "Reiniciá la PC en modo normal y volvé a ejecutar Rescate-ChauriTune.bat para terminar lo que quedó.",
+  "en": "Restart the PC in normal mode and run Rescate-ChauriTune.bat again to finish what is left."
  },
  {
   "c": "s",
@@ -15581,6 +16341,11 @@
  },
  {
   "c": "s",
+  "es": " y ",
+  "en": " and "
+ },
+ {
+  "c": "s",
   "es": "Chauri Tune: revisión del mes",
   "en": "Chauri Tune: monthly review"
  },
@@ -15603,11 +16368,6 @@
   "c": "x",
   "es": "Chauri Tune",
   "en": "Chauri Tune"
- },
- {
-  "c": "x",
-  "es": "&#xE721;",
-  "en": "&#xE721;"
  },
  {
   "c": "x",
@@ -15731,6 +16491,16 @@
  },
  {
   "c": "x",
+  "es": "Activa tres avisos automáticos que no borran ni cambian nada solos: si Windows deshizo optimizaciones, una revisión mensual de espacio y programas nuevos al inicio, y si al disco le queda poco espacio. Se apagan en Herramientas > Tareas automáticas.",
+  "en": "Turns on three automatic notices that never delete or change anything on their own: if Windows undid optimizations, a monthly check of space and new startup programs, and if the drive is running low on space. Turn them off in Tools > Automatic tasks."
+ },
+ {
+  "c": "x",
+  "es": "Activar el cuidado automático",
+  "en": "Turn on automatic care"
+ },
+ {
+  "c": "x",
   "es": "&#xE945;",
   "en": "&#xE945;"
  },
@@ -15771,16 +16541,6 @@
  },
  {
   "c": "x",
-  "es": "Activa tres avisos automáticos que no borran ni cambian nada solos: si Windows deshizo optimizaciones, una revisión mensual de espacio y programas nuevos al inicio, y si al disco le queda poco espacio. Se apagan en Herramientas > Tareas automáticas.",
-  "en": "Turns on three automatic notices that never delete or change anything on their own: if Windows undid optimizations, a monthly check of space and new startup programs, and if the drive is running low on space. Turn them off in Tools > Automatic tasks."
- },
- {
-  "c": "x",
-  "es": "Activar el cuidado automático",
-  "en": "Turn on automatic care"
- },
- {
-  "c": "x",
   "es": "Deshacer la última optimización",
   "en": "Undo the last optimization"
  },
@@ -15806,8 +16566,8 @@
  },
  {
   "c": "x",
-  "es": "Medir ahora como antes",
-  "en": "Measure now as before"
+  "es": "Crear imagen para compartir",
+  "en": "Create an image to share"
  },
  {
   "c": "x",
@@ -15816,8 +16576,8 @@
  },
  {
   "c": "x",
-  "es": "Crear imagen para compartir",
-  "en": "Create an image to share"
+  "es": "Medir ahora como antes",
+  "en": "Measure now as before"
  },
  {
   "c": "x",
@@ -16891,13 +17651,13 @@
  },
  {
   "c": "x",
-  "es": "Desactivar las optimizaciones de pantalla completa (solo si da problemas)",
-  "en": "Disable fullscreen optimizations (only if it causes problems)"
+  "es": "Desactivar las optimizaciones de pantalla completa (probar)",
+  "en": "Disable fullscreen optimizations (try)"
  },
  {
   "c": "x",
-  "es": "Soluciona tirones, parpadeos o fallos de pantalla completa en algunos juegos viejos o puntuales. En la mayoría de los juegos modernos conviene dejarlas activadas.",
-  "en": "Fixes stutter, flickering or fullscreen glitches in some old or specific games. In most modern games it is better to leave them enabled."
+  "es": "Solo si el juego da problemas: ataca tirones, parpadeos o fallos de pantalla completa de algunos juegos viejos. En los modernos conviene dejarlas activadas. Si el problema sigue, la causa es otra: \"Quitar ajustes de este juego\" lo deshace.",
+  "en": "Only if the game has problems: targets stutter, flickering or fullscreen glitches in some old games. In modern ones it is better to leave them enabled. If the problem continues, the cause is something else: \"Remove this game's tweaks\" undoes it."
  },
  {
   "c": "x",
@@ -17006,6 +17766,16 @@
  },
  {
   "c": "x",
+  "es": "Cómo leerlo: \"FPS prom.\" es el promedio; \"1 % low\" y \"0,1 % low\" son los FPS de los peores momentos (cuanto más cerca del promedio, más estable); \"Tirones\" cuenta los cuadros que tardaron más del doble de lo normal.",
+  "en": "How to read it: \"Avg. FPS\" is the average; \"1 % low\" and \"0.1 % low\" are the FPS in the worst moments (the closer to the average, the steadier); \"Stutters\" counts the frames that took more than twice the normal time."
+ },
+ {
+  "c": "x",
+  "es": "Muestra las mediciones como texto, para seleccionarlas y copiarlas",
+  "en": "Shows the measurements as text, so you can select and copy them"
+ },
+ {
+  "c": "x",
   "es": "Salud",
   "en": "Health"
  },
@@ -17066,6 +17836,16 @@
  },
  {
   "c": "x",
+  "es": "Sonido para jugar: calidad y cortes (probar)",
+  "en": "Sound for gaming: quality and dropouts (try)"
+ },
+ {
+  "c": "x",
+  "es": "Para chasquidos, microcortes o un juego que baja de volumen cuando hablás: muestra a qué formato trabaja tu salida de audio y qué conviene para jugar. Revisar solo lee. Si cambiás el formato, antes se guarda el que había y se vuelve con un clic.",
+  "en": "For crackling, short dropouts or a game whose volume drops when you talk: shows what format your audio output works at and what is best for gaming. Checking only reads. If you change the format, the previous one is saved first and you can go back with one click."
+ },
+ {
+  "c": "x",
   "es": "Iniciar monitor",
   "en": "Start monitor"
  },
@@ -17106,6 +17886,11 @@
  },
  {
   "c": "x",
+  "es": "Pausar",
+  "en": "Pause"
+ },
+ {
+  "c": "x",
   "es": "Monitor de recursos en vivo",
   "en": "Live resource monitor"
  },
@@ -17141,6 +17926,11 @@
  },
  {
   "c": "x",
+  "es": "Temperaturas",
+  "en": "Temperatures"
+ },
+ {
+  "c": "x",
   "es": "Limpieza rápida",
   "en": "Quick cleanup"
  },
@@ -17168,11 +17958,6 @@
   "c": "x",
   "es": "Borrar temporales",
   "en": "Delete temp files"
- },
- {
-  "c": "x",
-  "es": "Pausar",
-  "en": "Pause"
  },
  {
   "c": "x",
@@ -17346,6 +18131,11 @@
  },
  {
   "c": "x",
+  "es": "Juntando los datos de los programas abiertos...",
+  "en": "Gathering data from the open programs..."
+ },
+ {
+  "c": "x",
   "es": "Red por programa",
   "en": "Network per program"
  },
@@ -17353,6 +18143,11 @@
   "c": "x",
   "es": "Qué programas están usando internet ahora y cuánto bajan y suben. Sirve para encontrar la descarga o la actualización que te sube el ping. Windows solo da esta cuenta para las conexiones TCP (descargas, navegador, launchers); el tráfico UDP (el de las partidas y el chat de voz, y parte de YouTube) no tiene contador por programa, así que de esos solo se muestra cuántos puertos UDP tienen abiertos.",
   "en": "Which programs are using the internet right now and how much they download and upload. Useful to find the download or update that raises your ping. Windows only gives this count for TCP connections (downloads, browser, launchers); UDP traffic (matches and voice chat, and part of YouTube) has no per-program counter, so for those only the number of open UDP ports is shown."
+ },
+ {
+  "c": "x",
+  "es": "Ningún programa está usando internet en este momento.",
+  "en": "No program is using the internet right now."
  },
  {
   "c": "x",
@@ -17508,6 +18303,16 @@
   "c": "x",
   "es": "Actualizar la lista",
   "en": "Refresh the list"
+ },
+ {
+  "c": "x",
+  "es": "Abre Salud: a cuántos Hz trabaja tu salida, cortes por mejoras de audio y volumen del juego al hablar",
+  "en": "Opens Health: the sample rate of your output, dropouts from audio enhancements and game volume when you talk"
+ },
+ {
+  "c": "x",
+  "es": "Revisar calidad y cortes (probar)",
+  "en": "Check quality and dropouts (try)"
  },
  {
   "c": "x",
@@ -17836,6 +18641,11 @@
  },
  {
   "c": "x",
+  "es": "Las que dicen \"(probar)\" atacan una sola causa. El mismo problema también puede venir de un driver, del hardware o de tu proveedor: si no era eso, no insistas con la misma.",
+  "en": "The ones marked \"(try)\" target a single cause. The same problem can also come from a driver, the hardware or your provider: if that wasn't it, don't keep repeating the same one."
+ },
+ {
+  "c": "x",
   "es": "Características opcionales de Windows",
   "en": "Windows optional features"
  },
@@ -17861,8 +18671,8 @@
  },
  {
   "c": "x",
-  "es": "Tocá una guía para desplegarla. Las marcadas con una estrella son las que corresponden al hardware detectado en tu PC.",
-  "en": "Click a guide to expand it. The ones marked with a star match the hardware detected in your PC."
+  "es": "Tocá una guía para desplegarla. Las que dicen \"para tu PC\" corresponden al hardware detectado en tu equipo.",
+  "en": "Click a guide to expand it. The ones that say \"for your PC\" match the hardware detected in your computer."
  },
  {
   "c": "x",
@@ -18096,23 +18906,33 @@
  },
  {
   "c": "s",
-  "es": "Energía    crea y activa el plan \"{0}\" con:",
-  "en": "Power      creates and activates the \"{0}\" plan with:"
+  "es": "Detectado  {0}",
+  "en": "Detected   {0}"
  },
  {
   "c": "s",
-  "es": "   (tu procesador tiene núcleos P y E)",
-  "en": "   (your processor has P and E cores)"
+  "es": "Energía    no crea otro plan: ajusta \"Equilibrado\", con cada valor de antes anotado:",
+  "en": "Power      does not create another plan: tunes \"Balanced\", with each previous value saved:"
  },
  {
   "c": "s",
-  "es": "   (solo Intel con núcleos P y E: en tu PC se omite)",
-  "en": "   (only Intel with P and E cores: skipped on your PC)"
+  "es": "Energía    crea y activa el plan \"{0}\" a partir de \"{1}\", con:",
+  "en": "Power      creates and activates the \"{0}\" plan from \"{1}\", with:"
  },
  {
   "c": "s",
-  "es": "   (se omite en tu Ryzen X3D de dos CCD)",
-  "en": "   (skipped on your dual-CCD Ryzen X3D)"
+  "es": "Máximo rendimiento",
+  "en": "Ultimate Performance"
+ },
+ {
+  "c": "s",
+  "es": "Batería    queda el ahorro de Windows, o el tuyo si es mayor",
+  "en": "Battery    keeps Windows' power saving, or yours if it saves more"
+ },
+ {
+  "c": "s",
+  "es": "No toca    {0}",
+  "en": "Untouched  {0}"
  },
  {
   "c": "s",
@@ -18211,6 +19031,36 @@
  },
  {
   "c": "s",
+  "es": "Servicios de audio que estaban desactivados (Herramientas)",
+  "en": "Audio services that were disabled (Tools)"
+ },
+ {
+  "c": "s",
+  "es": "Temporizadores de Windows vueltos a fábrica (Herramientas)",
+  "en": "Windows timers set back to factory values (Tools)"
+ },
+ {
+  "c": "s",
+  "es": "Sonido a 48000 Hz: {0} (Salud)",
+  "en": "Sound at 48000 Hz: {0} (Health)"
+ },
+ {
+  "c": "s",
+  "es": "Sonido a 48000 Hz (Salud)",
+  "en": "Sound at 48000 Hz (Health)"
+ },
+ {
+  "c": "s",
+  "es": "Valores de fábrica de Windows: {0}",
+  "en": "Windows factory values: {0}"
+ },
+ {
+  "c": "s",
+  "es": "Prioridad Alta fija para {0}",
+  "en": "Fixed High priority for {0}"
+ },
+ {
+  "c": "s",
   "es": "GPU de alto rendimiento para {0}",
   "en": "High-performance GPU for {0}"
  },
@@ -18241,6 +19091,11 @@
  },
  {
   "c": "s",
+  "es": "Formato de sonido: antes {0}",
+  "en": "Sound format: previously {0}"
+ },
+ {
+  "c": "s",
   "es": "Ajuste del plan de energía",
   "en": "Power plan setting"
  },
@@ -18258,6 +19113,11 @@
   "c": "s",
   "es": "Plan de energía propio",
   "en": "Custom power plan"
+ },
+ {
+  "c": "s",
+  "es": "Plan de energía: se activó \"Equilibrado\"",
+  "en": "Power plan: \"Balanced\" was activated"
  },
  {
   "c": "s",
@@ -18341,8 +19201,8 @@
  },
  {
   "c": "s",
-  "es": "disco smart batería temperatura estado del equipo",
-  "en": "disk smart battery temperature health"
+  "es": "disco smart batería temperatura estado del equipo sonido audio 48000 hz chasquidos cortes proxy hosts path",
+  "en": "disk smart battery temperature health sound audio 48000 hz crackling dropouts proxy hosts path"
  },
  {
   "c": "s",
@@ -18431,13 +19291,13 @@
  },
  {
   "c": "s",
-  "es": "Aplicado el ",
-  "en": "Applied on "
+  "es": "Sin fecha (aplicado con una versión anterior)",
+  "en": "No date (applied with an earlier version)"
  },
  {
   "c": "s",
-  "es": "Sin fecha (aplicado con una versión anterior)",
-  "en": "No date (applied with an earlier version)"
+  "es": "Aplicado el ",
+  "en": "Applied on "
  },
  {
   "c": "s",
@@ -18473,6 +19333,21 @@
   "c": "d",
   "es": "Lo último que se deshizo:`n",
   "en": "Last undone:`n"
+ },
+ {
+  "c": "s",
+  "es": "No se pudo deshacer {0}: {1}",
+  "en": "Could not undo {0}: {1}"
+ },
+ {
+  "c": "s",
+  "es": "Quedó 1 ajuste sin deshacer del todo: sigue guardado para reintentar (por ejemplo después de reiniciar).",
+  "en": "1 tweak was not completely undone: it is kept to retry (for example after restarting)."
+ },
+ {
+  "c": "s",
+  "es": "Quedaron {0} ajustes sin deshacer del todo: siguen guardados para reintentar (por ejemplo después de reiniciar).",
+  "en": "{0} tweaks were not completely undone: they are kept to retry (for example after restarting)."
  },
  {
   "c": "s",
@@ -18711,11 +19586,6 @@
  },
  {
   "c": "s",
-  "es": " y {0} más",
-  "en": " and {0} more"
- },
- {
-  "c": "s",
   "es": "·  apps a quitar: ninguna (las de la lista ya no están instaladas)",
   "en": "·  apps to remove: none (the ones in the list are no longer installed)"
  },
@@ -18861,8 +19731,8 @@
  },
  {
   "c": "s",
-  "es": "Tenés aplicado el plan de energía \"Optimizador Competitivo\" de una versión anterior. Se retiró porque apaga los estados de reposo del procesador y en algunas PC hace que los juegos se cierren solos. Aplicá el plan \"Máximo\" de tu procesador (reemplaza al Competitivo automáticamente) o deshacelo en Historial o en Configuración > \"Quitar el plan Competitivo\".",
-  "en": "You have the \"Optimizador Competitivo\" power plan from an earlier version applied. It was retired because it turns off the processor idle states and on some PCs it makes games close on their own. Apply your processor's \"Máximo\" plan (it replaces Competitivo automatically) or undo it in History or in Settings > \"Remove the Competitivo plan\"."
+  "es": "Tenés aplicado el plan de energía \"Optimizador Competitivo\" de una versión anterior. Se retiró porque apaga los estados de reposo del procesador y en algunas PC hace que los juegos se cierren solos. Aplicá el plan \"Máximo\" de tu procesador (reemplaza al Competitivo automáticamente) o deshacelo en Historial o en Herramientas > \"Quitar el plan Competitivo\".",
+  "en": "You have the \"Optimizador Competitivo\" power plan from an earlier version applied. It was retired because it turns off the processor idle states and on some PCs it makes games close on their own. Apply your processor's \"Máximo\" plan (it replaces Competitivo automatically) or undo it in History or in Tools > \"Remove the Competitive plan\"."
  },
  {
   "c": "s",
@@ -19356,11 +20226,6 @@
  },
  {
   "c": "s",
-  "es": "No se pudo dibujar el ícono del acceso directo junto al reloj (se usa el común): {0}",
-  "en": "Could not draw the next-to-the-clock shortcut icon (using the regular one): {0}"
- },
- {
-  "c": "s",
   "es": "No se pudo poner la identidad de la barra de tareas al acceso directo: {0}",
   "en": "Could not set the taskbar identity on the shortcut: {0}"
  },
@@ -19556,8 +20421,8 @@
  },
  {
   "c": "s",
-  "es": "Listo: quedó el acceso directo \"Chauri Tune (junto al reloj)\" en tu Escritorio, con un relojito en el ícono. Abre Chauri Tune solo junto al reloj; si ya está abierto, muestra el panel rápido. Lo podés anclar a la barra de tareas o al menú Inicio.",
-  "en": "Done: the \"Chauri Tune (next to the clock)\" shortcut is on your Desktop, with a little clock on its icon. It opens Chauri Tune only next to the clock; if it is already open, it shows the quick panel. You can pin it to the taskbar or the Start menu."
+  "es": "Listo: quedó el acceso directo \"Chauri Tune (junto al reloj)\" en tu Escritorio, con cuatro mosaicos en el ícono para distinguirlo. Abre Chauri Tune solo junto al reloj; si ya está abierto, muestra el panel rápido. Lo podés anclar a la barra de tareas o al menú Inicio.",
+  "en": "Done: the \"Chauri Tune (next to the clock)\" shortcut is on your Desktop, with four tiles on its icon to tell it apart. It opens Chauri Tune only next to the clock; if it is already open, it shows the quick panel. You can pin it to the taskbar or the Start menu."
  },
  {
   "c": "d",
@@ -19616,6 +20481,16 @@
  },
  {
   "c": "s",
+  "es": "antes: {0}",
+  "en": "before: {0}"
+ },
+ {
+  "c": "s",
+  "es": "falta el después",
+  "en": "after not measured yet"
+ },
+ {
+  "c": "s",
   "es": "Todavía no hay mediciones. Se toma una sola automáticamente la primera vez que aplicás ajustes de verdad, o tocá \"Medir ahora como antes\".",
   "en": "There are no measurements yet. One is taken automatically the first time you really apply tweaks, or click \"Measure now as before\"."
  },
@@ -19631,8 +20506,8 @@
  },
  {
   "c": "s",
-  "es": "Cambio",
-  "en": "Change"
+  "es": "{0} de {1} mejoraron",
+  "en": "{0} of {1} improved"
  },
  {
   "c": "s",
@@ -19641,13 +20516,8 @@
  },
  {
   "c": "s",
-  "es": "Inicio: antes y después",
-  "en": "Home: before and after"
- },
- {
-  "c": "s",
-  "es": "Gratis y de código abierto  ·  {0}",
-  "en": "Free and open source  ·  {0}"
+  "es": "Hecho con Chauri Tune: gratis y de código abierto",
+  "en": "Made with Chauri Tune: free and open source"
  },
  {
   "c": "s",
@@ -19658,6 +20528,11 @@
   "c": "s",
   "es": "Tarjeta guardada en {0} y copiada al portapapeles: pegala con Ctrl + V en WhatsApp, Discord o donde quieras.",
   "en": "Card saved to {0} and copied to the clipboard: paste it with Ctrl + V in WhatsApp, Discord or wherever you want."
+ },
+ {
+  "c": "s",
+  "es": "Tarjeta guardada en {0}. No se pudo copiar al portapapeles (otro programa lo está usando): mandala desde esa carpeta.",
+  "en": "Card saved to {0}. It could not be copied to the clipboard (another program is using it): send it from that folder."
  },
  {
   "c": "s",
@@ -19733,6 +20608,21 @@
   "c": "s",
   "es": "[ERROR] {0} ({1} ms) · {2} (línea {3})",
   "en": "[ERROR] {0} ({1} ms) · {2} (line {3})"
+ },
+ {
+  "c": "s",
+  "es": "Armar lo que falta de cada pestaña",
+  "en": "Build what is left of each tab"
+ },
+ {
+  "c": "s",
+  "es": "Quedaron pestañas sin armar.",
+  "en": "Some tabs were left unbuilt."
+ },
+ {
+  "c": "s",
+  "es": "{0} pestañas y {1} guías",
+  "en": "{0} tabs and {1} guides"
  },
  {
   "c": "s",
@@ -20096,6 +20986,61 @@
  },
  {
   "c": "s",
+  "es": "Sonido: formato de la salida y paso a 48000 Hz en simulación",
+  "en": "Sound: output format and switch to 48000 Hz in simulation"
+ },
+ {
+  "c": "s",
+  "es": "la tarjeta de sonido no se armó",
+  "en": "the sound section was not built"
+ },
+ {
+  "c": "s",
+  "es": "cambió el formato estando en simulación",
+  "en": "the format changed while in simulation"
+ },
+ {
+  "c": "s",
+  "es": "sin salidas de audio",
+  "en": "no audio outputs"
+ },
+ {
+  "c": "s",
+  "es": "Íconos de Chauri Tune en todos los tamaños",
+  "en": "Chauri Tune icons in every size"
+ },
+ {
+  "c": "s",
+  "es": "al ícono {0} le falta un tamaño",
+  "en": "icon {0} is missing a size"
+ },
+ {
+  "c": "s",
+  "es": "el logo no quedó congelado",
+  "en": "the logo was not frozen"
+ },
+ {
+  "c": "s",
+  "es": "4 íconos con {0} tamaños cada uno ({1:N0} KB)",
+  "en": "4 icons with {0} sizes each ({1:N0} KB)"
+ },
+ {
+  "c": "s",
+  "es": "Soluciones con la etiqueta (probar)",
+  "en": "Fixes with the (try) label"
+ },
+ {
+  "c": "s",
+  "es": "hay una solución sin la etiqueta",
+  "en": "there is a fix without the label"
+ },
+ {
+  "c": "s",
+  "es": "{0} reparaciones, {1} arreglos rápidos y {2} ajustes",
+  "en": "{0} repairs, {1} quick fixes and {2} tweaks"
+ },
+ {
+  "c": "s",
   "es": "Driver de la placa de video",
   "en": "Graphics card driver"
  },
@@ -20173,6 +21118,36 @@
   "c": "s",
   "es": "{0} programas para elegir",
   "en": "{0} programs to choose from"
+ },
+ {
+  "c": "s",
+  "es": "Energía: plan según el equipo",
+  "en": "Power: plan for this PC"
+ },
+ {
+  "c": "s",
+  "es": "sin un plan para este procesador",
+  "en": "no plan for this processor"
+ },
+ {
+  "c": "s",
+  "es": "el plan quedó casi vacío",
+  "en": "the plan ended up almost empty"
+ },
+ {
+  "c": "s",
+  "es": "{0} · {1} valores · {2}",
+  "en": "{0} · {1} values · {2}"
+ },
+ {
+  "c": "s",
+  "es": "ajusta Equilibrado",
+  "en": "tunes Balanced"
+ },
+ {
+  "c": "s",
+  "es": "crea un solo plan",
+  "en": "creates a single plan"
  },
  {
   "c": "s",
@@ -20331,8 +21306,8 @@
  },
  {
   "c": "s",
-  "es": "salida de audio|audio output",
-  "en": "salida de audio|audio output"
+  "es": "salida de audio|audio output|^sonido para jugar|^sound for gaming",
+  "en": "salida de audio|audio output|^sonido para jugar|^sound for gaming"
  },
  {
   "c": "s",
@@ -20376,8 +21351,18 @@
  },
  {
   "c": "s",
-  "es": "procesador|ryzen|microcódigo|xmp|\\bram\\b|processor|microcode",
-  "en": "procesador|ryzen|microcódigo|xmp|\\bram\\b|processor|microcode"
+  "es": "memoria en detalle|^memory in detail|xmp|\\bram\\b",
+  "en": "memoria en detalle|^memory in detail|xmp|\\bram\\b"
+ },
+ {
+  "c": "s",
+  "es": "procesador|ryzen|microcódigo|processor|microcode",
+  "en": "procesador|ryzen|microcódigo|processor|microcode"
+ },
+ {
+  "c": "s",
+  "es": "nvidia|radeon|placa de video|graphics card",
+  "en": "nvidia|radeon|placa de video|graphics card"
  },
  {
   "c": "s",
@@ -20406,7 +21391,7 @@
  },
  {
   "c": "s",
-  "es": "notebook|batería",
+  "es": "notebook|batería|laptop|battery",
   "en": "notebook|batería|laptop|battery"
  },
  {
@@ -20431,8 +21416,8 @@
  },
  {
   "c": "s",
-  "es": "perfil|tu configuración|configuración de optimizador|profile|your settings",
-  "en": "perfil|tu configuración|configuración de optimizador|profile|your settings"
+  "es": "perfil|tu configuración|configuración de optimizador|profile|your settings|your chauri tune settings",
+  "en": "perfil|tu configuración|configuración de optimizador|profile|your settings|your chauri tune settings"
  },
  {
   "c": "s",
@@ -20456,8 +21441,33 @@
  },
  {
   "c": "s",
+  "es": "^hacer el chequeo|^run the check",
+  "en": "^hacer el chequeo|^run the check"
+ },
+ {
+  "c": "s",
+  "es": "^preparar todo|^prepare everything",
+  "en": "^preparar todo|^prepare everything"
+ },
+ {
+  "c": "s",
+  "es": "cuidado automático|automatic care",
+  "en": "cuidado automático|automatic care"
+ },
+ {
+  "c": "s",
+  "es": "^liberar ram|^free up ram|^free ram|memoria en espera|standby memory|memoria modificada|modified memory|conjuntos de trabajo|working sets",
+  "en": "^liberar ram|^free up ram|^free ram|memoria en espera|standby memory|memoria modificada|modified memory|conjuntos de trabajo|working sets"
+ },
+ {
+  "c": "s",
   "es": "^aplicar|^activar|^desactivar los marcados|^optimizar|^apply|^turn on|^disable the checked|^optimize",
   "en": "^aplicar|^activar|^desactivar los marcados|^optimizar|^apply|^turn on|^disable the checked|^optimize"
+ },
+ {
+  "c": "s",
+  "es": "^marcar|^todos|^todas$|^check|^select |^all$",
+  "en": "^marcar|^todos|^todas$|^check|^select |^all$"
  },
  {
   "c": "s",
@@ -20466,8 +21476,8 @@
  },
  {
   "c": "s",
-  "es": "^ver |^see ",
-  "en": "^ver |^see "
+  "es": "^ver |^see |^view |^show password",
+  "en": "^ver |^see |^view |^show password"
  },
  {
   "c": "s",
@@ -20501,13 +21511,23 @@
  },
  {
   "c": "s",
-  "es": "^hacer el chequeo|^run the check",
-  "en": "^hacer el chequeo|^run the check"
+  "es": "^probar con|^try with",
+  "en": "^probar con|^try with"
  },
  {
   "c": "s",
-  "es": "^probar con|^try with",
-  "en": "^probar con|^try with"
+  "es": "Ocultar detalle",
+  "en": "Hide details"
+ },
+ {
+  "c": "s",
+  "es": "Ver detalle",
+  "en": "Show details"
+ },
+ {
+  "c": "s",
+  "es": "Lo recomendado para tu PC que ya está en efecto. El resto del catálogo es opcional o depende de cómo la uses.",
+  "en": "What is recommended for your PC and already active. The rest of the catalog is optional or depends on how you use it."
  },
  {
   "c": "s",
@@ -20591,8 +21611,13 @@
  },
  {
   "c": "s",
-  "es": "Optimizá Windows 10 y 11 al máximo y tené a mano las herramientas de todos los días: rendimiento, juegos, privacidad, placa de video (NVIDIA, AMD e Intel), limpieza, monitor de recursos, reparaciones y más. Todo está explicado y casi todo se puede deshacer.",
-  "en": "Optimize Windows 10 and 11 to the max and keep your everyday tools at hand: performance, gaming, privacy, graphics card (NVIDIA, AMD and Intel), cleanup, resource monitor, repairs and more. Everything is explained and almost everything can be undone."
+  "es": "Rendimiento, juegos, privacidad, limpieza y las herramientas de todos los días. Todo está explicado y casi todo se puede deshacer.",
+  "en": "Performance, gaming, privacy, cleanup and your everyday tools. Everything is explained and almost everything can be undone."
+ },
+ {
+  "c": "s",
+  "es": "No se pudo mostrar el equipo detectado: {0}",
+  "en": "Could not show the detected PC: {0}"
  },
  {
   "c": "s",
@@ -20686,13 +21711,43 @@
  },
  {
   "c": "s",
-  "es": "Buscar en todo",
-  "en": "Search everything"
+  "es": "Aplicar seleccionados",
+  "en": "Apply selected"
+ },
+ {
+  "c": "s",
+  "es": "Marcar los que están en efecto",
+  "en": "Check the active ones"
+ },
+ {
+  "c": "s",
+  "es": "En efecto",
+  "en": "Active"
+ },
+ {
+  "c": "s",
+  "es": "Marcar los que están en parte",
+  "en": "Check the partial ones"
+ },
+ {
+  "c": "s",
+  "es": "En parte",
+  "en": "Partial"
  },
  {
   "c": "s",
   "es": "Buscar en todo Chauri Tune: ajustes, programas, herramientas...",
   "en": "Search all of Chauri Tune: tweaks, apps, tools..."
+ },
+ {
+  "c": "s",
+  "es": "Buscar",
+  "en": "Search"
+ },
+ {
+  "c": "s",
+  "es": "Buscar en todo",
+  "en": "Search everything"
  },
  {
   "c": "s",
@@ -20766,8 +21821,8 @@
  },
  {
   "c": "s",
-  "es": "Respondés unas preguntas y se optimiza con un botón. En Ajustes ves solo los recomendados para tu equipo, sin detalles técnicos, y nada de lo avanzado.",
-  "en": "You answer a few questions and it optimizes with one button. In Tweaks you see only the recommended ones for your PC, without technical details, and none of the advanced ones."
+  "es": "Respondés unas preguntas y se optimiza con un botón. Ves solo lo de todos los días, sin detalles técnicos ni nada de lo avanzado.",
+  "en": "You answer a few questions and it optimizes with one button. You see only everyday things, without technical details or anything advanced."
  },
  {
   "c": "s",
@@ -20803,11 +21858,6 @@
   "c": "s",
   "es": "Deshacer la última optimización ({0:dd/MM HH:mm})",
   "en": "Undo the last optimization ({0:dd/MM HH:mm})"
- },
- {
-  "c": "s",
-  "es": "No se pudo deshacer {0}: {1}",
-  "en": "Could not undo {0}: {1}"
  },
  {
   "c": "s",
@@ -21186,11 +22236,6 @@
  },
  {
   "c": "s",
-  "es": "en parte",
-  "en": "partial"
- },
- {
-  "c": "s",
   "es": "Perfil desconocido: {0}. Usá recomendados, basico, gaming, produccion, trabajo o minimo.",
   "en": "Unknown profile: {0}. Use recomendados, basico, gaming, produccion, trabajo or minimo."
  },
@@ -21246,13 +22291,18 @@
  },
  {
   "c": "s",
+  "es": "Más datos del equipo ({0})",
+  "en": "More computer details ({0})"
+ },
+ {
+  "c": "s",
   "es": "Qué conviene revisar",
   "en": "What is worth checking"
  },
  {
   "c": "s",
-  "es": "  No se detectaron puntos de atención. Igual repasá las guías de la pestaña \"Guías y drivers\".",
-  "en": "  No points of attention were detected. Still, go over the guides in the \"Guides and drivers\" tab."
+  "es": "No se detectaron puntos de atención. Igual repasá las guías de la pestaña \"Guías y drivers\".",
+  "en": "No points of attention were detected. Still, go over the guides in the \"Guides and drivers\" tab."
  },
  {
   "c": "s",
@@ -21261,13 +22311,23 @@
  },
  {
   "c": "s",
+  "es": "1 ajuste",
+  "en": "1 tweak"
+ },
+ {
+  "c": "s",
+  "es": " · 1 recomendado",
+  "en": " · 1 recommended"
+ },
+ {
+  "c": "s",
   "es": " · {0} recomendados",
   "en": " · {0} recommended"
  },
  {
   "c": "s",
-  "es": " detectada en tu PC",
-  "en": " detected on your PC"
+  "es": "detectada en tu PC",
+  "en": "detected on your PC"
  },
  {
   "c": "s",
@@ -21281,8 +22341,8 @@
  },
  {
   "c": "s",
-  "es": " para tu PC",
-  "en": " for your PC"
+  "es": "para tu PC",
+  "en": "for your PC"
  },
  {
   "c": "s",
@@ -21311,13 +22371,13 @@
  },
  {
   "c": "s",
-  "es": " No se puede deshacer desde la herramienta",
-  "en": " Cannot be undone from the tool"
+  "es": "No se puede deshacer desde la herramienta",
+  "en": "Cannot be undone from the tool"
  },
  {
   "c": "s",
-  "es": " Reversible desde acá",
-  "en": " Reversible from here"
+  "es": "Reversible desde acá",
+  "en": "Reversible from here"
  },
  {
   "c": "s",
@@ -21343,6 +22403,11 @@
   "c": "s",
   "es": "Pensado para PC de escritorio",
   "en": "Designed for desktop PCs"
+ },
+ {
+  "c": "s",
+  "es": "Detectado: {0}",
+  "en": "Detected: {0}"
  },
  {
   "c": "d",
@@ -21493,6 +22558,11 @@
   "c": "s",
   "es": "Medir FPS",
   "en": "Measure FPS"
+ },
+ {
+  "c": "s",
+  "es": "Ver como tabla",
+  "en": "View as table"
  },
  {
   "c": "s",
@@ -21716,8 +22786,18 @@
  },
  {
   "c": "s",
-  "es": "Hay una tarea en curso. Esperá a que termine para cerrar la ventana.",
-  "en": "A task is in progress. Wait for it to finish before closing the window."
+  "es": "Hay una tarea en curso: lo mejor es esperar a que termine. Si quedó trabada, podés cerrar igual: los cambios ya hechos quedan en Historial para deshacerlos y lo que falta no se hace.",
+  "en": "A task is in progress: it is best to wait for it to finish. If it got stuck, you can close anyway: the changes already made stay in History so you can undo them, and the rest is not done."
+ },
+ {
+  "c": "s",
+  "es": "Esperar",
+  "en": "Wait"
+ },
+ {
+  "c": "s",
+  "es": "Cerrar igual",
+  "en": "Close anyway"
  },
  {
   "c": "d",
@@ -21796,8 +22876,23 @@
  },
  {
   "c": "s",
+  "es": "Leyendo la lista de programas...",
+  "en": "Reading the list of programs..."
+ },
+ {
+  "c": "s",
+  "es": "Leyendo la lista de servicios...",
+  "en": "Reading the list of services..."
+ },
+ {
+  "c": "s",
   "es": "Preparando la ventana...",
   "en": "Preparing the window..."
+ },
+ {
+  "c": "s",
+  "es": "No se pudieron armar las guías: {0}",
+  "en": "Could not build the guides: {0}"
  },
  {
   "c": "s",
@@ -21831,8 +22926,13 @@
  },
  {
   "c": "s",
-  "es": "El modo presentación sigue activo (escritorio sin íconos y sin notificaciones). Para apagarlo: panel rápido (clic en el ícono junto al reloj) > Salir de presentación, o Configuración > Modo presentación.",
-  "en": "Presentation mode is still on (desktop without icons and without notifications). To turn it off: quick panel (click the icon next to the clock) > Exit presentation, or Settings > Presentation mode."
+  "es": "Error inesperado (Chauri Tune sigue abierto): {0}",
+  "en": "Unexpected error (Chauri Tune is still open): {0}"
+ },
+ {
+  "c": "s",
+  "es": "El modo presentación sigue activo (escritorio sin íconos y sin notificaciones). Para apagarlo: panel rápido (clic en el ícono junto al reloj) > Salir de presentación, o Herramientas > Modo presentación.",
+  "en": "Presentation mode is still on (desktop without icons and without notifications). To turn it off: quick panel (click the icon next to the clock) > Exit presentation, or Tools > Presentation mode."
  },
  {
   "c": "s",
@@ -21883,10 +22983,5 @@
   "c": "s",
   "es": "hasta aca",
   "en": "hasta aca"
- },
- {
-  "c": "s",
-  "es": "Error inesperado (Chauri Tune sigue abierto): {0}",
-  "en": "Unexpected error (Chauri Tune is still open): {0}"
  }
 ]

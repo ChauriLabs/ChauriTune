@@ -93,7 +93,7 @@ else {
         $k = [string]$te[$i].Kind; if ($k -ne 'StringLiteral' -and $k -ne 'StringExpandable') { continue }
         $v = [string]$te[$i].Value
         if ($v.Length -lt 3 -or $v.Length -gt 300 -or $v -cne [string]$tk[$i].Value -or $adrede.Contains($v)) { continue }
-        if ($v.Contains('|') -or $v.StartsWith('^') -or $v.StartsWith('[void]') -or $v.StartsWith('-NoProfile') -or $v.Contains('$(')) { continue }   # patrones y código
+        if ($v.Contains('|') -or $v.StartsWith('^') -or $v.StartsWith('[void]') -or $v.StartsWith('-NoProfile') -or $v.StartsWith('function ') -or $v.Contains('$(')) { continue }   # patrones y código
         $solo = $false
         foreach ($m in $PAL.Matches($v)) { $w = $m.Value.ToLower(); if ($enEsp.Contains($w) -and -not $enIng.Contains($w)) { $solo = $true; break } }
         if (-not $solo) { continue }

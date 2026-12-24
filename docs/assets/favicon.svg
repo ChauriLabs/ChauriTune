@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Chauri Tune">
+<defs><linearGradient id="b" gradientUnits="userSpaceOnUse" x1="100.52" y1="249.78" x2="155.48" y2="6.22"><stop offset="0" stop-color="#10243E"/><stop offset="1" stop-color="#1B3B64"/></linearGradient><linearGradient id="c" gradientUnits="userSpaceOnUse" x1="100.52" y1="249.78" x2="155.48" y2="6.22"><stop offset="0" stop-color="#1E88E5"/><stop offset="0.68" stop-color="#00E5FF"/><stop offset="1" stop-color="#7CF6FF"/></linearGradient><linearGradient id="a" gradientUnits="userSpaceOnUse" x1="128" y1="128" x2="207.49" y2="48.51"><stop offset="0" stop-color="#96F8FF"/><stop offset="1" stop-color="#BEFAFF"/></linearGradient></defs>
+<path d="M236.43,72.56 A121.78,121.78 0 0 1 229.94,194.62 L193.28,157.95 A71.82,71.82 0 0 0 197.82,111.17Z" fill="#6388AF" fill-opacity=".46" stroke="#8CBAD2" stroke-opacity=".62" stroke-width="6.25" stroke-linejoin="round"/>
+<path d="M174.66,26.88 A111.37,111.37 0 1 0 201.74,211.46 L173.69,183.41 A71.82,71.82 0 1 1 143.63,57.9Z" fill="none" stroke="url(#b)" stroke-width="27.06" stroke-linejoin="round"/>
+<path d="M174.66,26.88 A111.37,111.37 0 1 0 201.74,211.46 L173.69,183.41 A71.82,71.82 0 1 1 143.63,57.9Z" fill="url(#c)" stroke="url(#c)" stroke-width="6.25" stroke-linejoin="round"/>
+<path d="M114.68,110.67 L196.53,47.8 A8.33,8.33 0 0 1 208.2,59.47 L145.33,141.32 A21.86,21.86 0 1 1 114.68,110.67Z" fill="none" stroke="#10243E" stroke-width="20.82" stroke-linejoin="round"/>
+<path d="M114.68,110.67 L196.53,47.8 A8.33,8.33 0 0 1 208.2,59.47 L145.33,141.32 A21.86,21.86 0 1 1 114.68,110.67Z" fill="url(#a)"/>
+</svg>

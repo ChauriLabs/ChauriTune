@@ -1,4 +1,4 @@
-# Lista todos los textos (strings) del script con su posición exacta, usando el analizador de PowerShell.
+﻿# Lista todos los textos (strings) del script con su posición exacta, usando el analizador de PowerShell.
 # Lo usa idiomas/textos.py; no hace falta ejecutarlo a mano.
 param([string]$Script, [string]$Salida)
 $tok = $null; $err = $null

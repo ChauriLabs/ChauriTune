@@ -23,13 +23,15 @@ The other files in the folder:
 
 - **Taskbar:** 15 options in one group: icons on the left, ungrouped buttons with labels, small icons, "End task" on right-click, seconds in the clock, each monitor with its own windows, no Widgets, no Chat, no counters and more. They are Windows' own settings, nothing keeps running, the ones that are a matter of taste are never checked automatically, and undoing them brings back exactly what you had.
 - **Quick panel** (click the icon next to the clock, or Ctrl + Alt + C): free RAM, delete temporary files, keep awake, keep a window always on top (also Ctrl + Alt + T), Windows light or dark theme, brightness (if your screen allows it), refresh rate, power plan, audio output, microphone, volume per app and one-click fixes.
+- **Power plans built for your hardware:** they are set up from what Chauri Tune detects (processor, drives, graphics card and whether it is a laptop), with separate values for plugged in and battery. On Intel without E-cores and regular Ryzen they start from "Ultimate Performance". On Intel with P and E-cores, Ryzen X3D and dual-CCD Ryzen 9 they start from "Balanced", which is what Windows and the AMD driver need to send each game to the right cores. The card says what was detected and "See what changes" shows every value. There is only one Chauri Tune plan, so they do not pile up, and undoing it brings yours back. On laptops no plan is created: the "Balanced" one you already use is adjusted.
+- **Sound for gaming** (Health): shows the bits and Hz your audio output works at. 48000 Hz is the recommended value, because almost every game mixes at that rate; going down to 44100 Hz does not add FPS. If the device confirms it accepts 48000 Hz, you switch with one click and go back to the exact previous format with another.
 - **Games:** on the card of each installed game, **High-perf GPU** (Windows always uses the most powerful graphics card) and **No FSO** (turns off fullscreen optimizations) with one click, showing whether they are already on. Automatic game mode, anti-cheat aware.
 - **Which program is using a file?** (Tools): for when Windows does not let you delete or move a file. It asks Windows (Restart Manager) and does not close anything.
 - **Forgotten files** (Tools): downloads and temporary files larger than 500 MB, error dumps, previous Windows installations and caches. It only shows them, and the search can be canceled.
 - **Windows network and environment** (Health): finds a proxy that was left on, sites blocked or redirected in the hosts file and PATH folders that no longer exist. Checking only reads, and anything you fix can be undone.
 - **Deep cleanup** (Tools): measures and deletes what Windows and drivers leave behind (crash reports, driver installer leftovers, old logs, old driver versions, old restore points, Windows.old). **Largest files** shows the 30 biggest files on the drive.
 - **Automatic tasks:** weekly temp cleanup, monthly deep cleanup, weekly health check and restore point, monthly review, low disk space alert, automatic light/dark theme, and an alert if a Windows update undid your optimizations.
-- **Repairs:** DISM/SFC, network reset, Windows Update reset, icon cache, Store cache, chkdsk scan, time sync, search index rebuild, print queue, Compact OS.
+- **Repairs:** DISM/SFC, network reset, Windows Update reset, icon cache, Store cache, chkdsk scan, time sync, search index rebuild, print queue, Compact OS. The ones tagged **(try)** target one specific cause and say which: the same problem can also come from a driver, the hardware or your internet provider.
 
 ## Requirements
 
@@ -61,7 +63,7 @@ In PowerShell: `Get-FileHash .\ChauriTune.ps1 -Algorithm SHA256`. If it does not
 
 ## About the English version
 
-The English version is built automatically from the same code as the Spanish one, with the texts from `idiomas/en.json`, so both always have the same features and fixes. File names (`Iniciar-ChauriTune.bat`, etc.), command-line parameters (`-Perfil`, `-Aplicar`, `-Listar`) and the names of the power plans it creates in Windows ("Optimizador Máximo", etc.) stay in Spanish.
+The English version is built automatically from the same code as the Spanish one, with the texts from `idiomas/en.json`, so both always have the same features and fixes. File names (`Iniciar-ChauriTune.bat`, etc.), command-line parameters (`-Perfil`, `-Aplicar`, `-Listar`) and the names of the power plans it creates in Windows ("Chauri Tune Máximo", etc.) stay in Spanish.
 
 Command line (PowerShell as administrator, without opening the window):
 

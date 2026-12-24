@@ -2,7 +2,7 @@
 # Uso:  powershell -NoProfile -ExecutionPolicy Bypass -File tests\Verificar.ps1
 param([string]$Script = (Join-Path $PSScriptRoot '..\ChauriTune.ps1'))
 $ErrorActionPreference = 'Stop'
-$Script = (Resolve-Path $Script).Path
+$Script = (Resolve-Path -LiteralPath $Script).Path
 $raiz = Split-Path $Script
 $fallas = New-Object System.Collections.ArrayList
 function Falla([string]$m) { [void]$fallas.Add($m); Write-Host "  FALLA: $m" -ForegroundColor Red }
@@ -17,6 +17,8 @@ if ($lf -eq 0) { Ok 'fines de línea CRLF' } else { Falla "$lf líneas con LF so
 foreach ($bat in Get-ChildItem -LiteralPath $raiz -Filter *.bat) {
     $tb = [IO.File]::ReadAllText($bat.FullName)
     if (([regex]::Matches($tb, '(?<!\r)\n')).Count) { Falla "$($bat.Name) tiene fines de línea LF" } else { Ok "$($bat.Name) en CRLF" }
+    $bb = [IO.File]::ReadAllBytes($bat.FullName)
+    if ($bb.Length -ge 3 -and $bb[0] -eq 0xEF -and $bb[1] -eq 0xBB -and $bb[2] -eq 0xBF) { Falla "$($bat.Name) tiene BOM: cmd.exe no reconoce la primera línea (@echo off)" }
 }
 
 Write-Host '2. Sintaxis'
@@ -105,7 +107,7 @@ $l = $txt -split "`r`n"
 $ini = [array]::FindIndex($l, [Predicate[string]]{ $args[0] -like 'function AccReg*' })
 $fin = [array]::FindIndex($l, [Predicate[string]]{ $args[0] -like 'function Recom-Ajuste*' })
 foreach ($f in $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
-    if ($f.Name -in 'Coincide-Hw', 'Recom-Ajuste', 'Perfil-Incluye', 'Seleccion-Asistente', 'Resolver-Excluyentes', 'Es-S0') { . ([scriptblock]::Create($f.Extent.Text)) }
+    if ($f.Name -in 'Coincide-Hw', 'Cpu-Estaciona', 'Recom-Ajuste', 'Perfil-Incluye', 'Seleccion-Asistente', 'Resolver-Excluyentes', 'Es-S0') { . ([scriptblock]::Create($f.Extent.Text)) }
 }
 $Script:S0 = $false   # sin espera moderna (Modern Standby); más abajo se prueba con ella
 foreach ($v in 'SystemRoot', 'LOCALAPPDATA', 'APPDATA', 'ProgramFiles', 'ProgramFiles(x86)', 'ProgramData', 'windir', 'USERPROFILE') { if (-not [Environment]::GetEnvironmentVariable($v)) { [Environment]::SetEnvironmentVariable($v, [IO.Path]::GetTempPath()) } }
@@ -149,7 +151,9 @@ $equipos = @(
     @{ N = 'escritorio Intel + NVIDIA'; Hw = @{ Gpus = @('nvidia'); CpuVendor = 'intel'; Almacenamiento = 'nvme'; EsPortatil = $false; CpuX3DDual = $false; EnDominio = $false; Disp = @{ Bluetooth = @(); Biometric = @(); Sensor = @() } } },
     @{ N = 'notebook AMD con HDD en dominio'; Hw = @{ Gpus = @('amd'); CpuVendor = 'amd'; Almacenamiento = 'hdd'; EsPortatil = $true; CpuX3DDual = $false; EnDominio = $true; Disp = @{ Bluetooth = @('x') } } },
     @{ N = 'notebook con OpenVPN'; Hw = @{ Gpus = @('intel'); CpuVendor = 'intel'; Almacenamiento = 'ssd'; EsPortatil = $true; CpuX3DDual = $false; EnDominio = $false; Vpn = @('TAP-Windows Adapter V9'); Disp = @{} }; SinRed = $true },
-    @{ N = 'Ryzen X3D de dos CCD'; Hw = @{ Gpus = @('nvidia'); CpuVendor = 'amd'; Almacenamiento = 'ssd'; EsPortatil = $false; CpuX3DDual = $true; EnDominio = $false; Disp = @{} } },
+    @{ N = 'Ryzen X3D de dos CCD'; Hw = @{ Gpus = @('nvidia'); CpuVendor = 'amd'; Almacenamiento = 'ssd'; EsPortatil = $false; CpuX3DDual = $true; EnDominio = $false; Disp = @{} }; Estaciona = $true },
+    @{ N = 'Ryzen X3D de un CCD con disco mecánico'; Hw = @{ Gpus = @('nvidia'); CpuVendor = 'amd'; Almacenamiento = 'nvme'; HayNvme = $true; HayHdd = $true; GpuDedicada = $true; EsPortatil = $false; CpuX3D = $true; CpuX3DDual = $false; EnDominio = $false; Disp = @{} }; Estaciona = $true },
+    @{ N = 'escritorio Intel con núcleos P y E'; Hw = @{ Gpus = @('nvidia'); CpuVendor = 'intel'; Almacenamiento = 'nvme'; HayNvme = $true; GpuDedicada = $true; EsPortatil = $false; CpuHibrido = $true; CpuX3DDual = $false; EnDominio = $false; Disp = @{} }; Estaciona = $true },
     @{ N = 'notebook Intel con espera moderna (Modern Standby)'; Hw = @{ Gpus = @('intel'); CpuVendor = 'intel'; Almacenamiento = 'nvme'; EsPortatil = $true; CpuX3DDual = $false; EnDominio = $false; Disp = @{} }; S0 = $true }
 )
 foreach ($eq in $equipos) {
@@ -179,6 +183,17 @@ foreach ($eq in $equipos) {
         $mo = $Script:Ajustes | Where-Object { $_.Id -eq 'cpu-modo-energia' }
         if ($mo -and (Recom-Ajuste $mo).N -ne 'si') { Falla "$($eq.N): cpu-modo-energia debería figurar como recomendado" }
     }
+    if ($eq.Estaciona) {
+        # Windows elige a qué núcleos manda el juego: nada que los despierte a todos se recomienda ni entra en un perfil
+        foreach ($i in 'rend-energia', 'cpu-nucleos', 'cpu-minimo') {
+            $aj = $Script:Ajustes | Where-Object { $_.Id -eq $i }
+            if ($i -ne 'cpu-minimo' -and (Recom-Ajuste $aj).N -ne 'no') { Falla "$($eq.N): $i debería figurar como no recomendado" }
+            foreach ($p in 'basico', 'gaming', 'produccion', 'trabajo') { if (Perfil-Incluye $aj $p) { Falla "$($eq.N): el perfil $p incluye $i" } }
+        }
+    }
+    # Apagar discos por inactividad solo tiene sentido si alguno gira
+    $aj = $Script:Ajustes | Where-Object { $_.Id -eq 'disco-nunca' }; $gira = ($eq.Hw.HayHdd -or $eq.Hw.Almacenamiento -eq 'hdd')
+    if (-not $gira -and ((Recom-Ajuste $aj).N -ne 'na' -or @('gaming', 'produccion' | Where-Object { Perfil-Incluye $aj $_ }).Count)) { Falla "$($eq.N): disco-nunca no corresponde sin un disco mecánico" }
     if ($eq.SinRed) {
         foreach ($i in 'red-dns-cloudflare', 'red-dns-google', 'red-doh', 'seg-llmnr') { $aj = $Script:Ajustes | Where-Object { $_.Id -eq $i }; if ((Recom-Ajuste $aj).N -ne 'no') { Falla "$($eq.N): $i debería figurar como no recomendado" } }
     }

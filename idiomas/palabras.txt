@@ -10,9 +10,9 @@ Cerrar	Dialogo .*'Cerrar'
 Guardar	\.Content = 'Guardar'
 Deshacer	\.Content = 'Deshacer'
 Siguiente	'Siguiente'
-Mostrar	Poner-TextoBoton \$c\.BtnPlegarLog 'Mostrar'
-Ocultar	Poner-TextoBoton \$c\.BtnPlegarLog 'Ocultar'
-Empezar	Poner-TextoBoton \$c\.BtnAsistente 'Empezar'
+Mostrar	Poner-TextoBoton \$c(\.|\[')BtnPlegarLog('\])? 'Mostrar'
+Ocultar	Poner-TextoBoton \$c(\.|\[')BtnPlegarLog('\])? 'Ocultar'
+Empezar	Poner-TextoBoton \$c(\.|\[')BtnAsistente('\])? 'Empezar'
 Listo	\$st\.Paso\.Text = 'Listo'
 Salir	\$menu\.Items\.Add\('Salir'\)
 Sistema	E = 'Sistema'|= 0xE770
@@ -245,7 +245,7 @@ Borrar temporales	.
 Modo partida	.
 Mantener despierta	.
 Pantalla	Mosaico-Panel 0xE7F4 'Pantalla'
-Liberar memoria	ShowBalloonTip\(4000|T = 'Liberar memoria'
+Liberar memoria	Avisar-App 'Liberar memoria'|T = 'Liberar memoria'
 liberar memoria ram	.
 modo presentacion stream grabar compartir pantalla notificaciones iconos escritorio	.
 tema claro oscuro modo noche windows dark light	.
@@ -445,3 +445,54 @@ informes {0}, instaladores {1}, registros {2}	.
 Atajo Ctrl + Alt + C	.
 Anti-cheats: no tocar juegos protegidos	.
 GPU {0}, disco {1}, red {2}, {3} procesos	.
+Esperar	@\('Esperar', 'Cerrar igual'\)
+{0} · {1} hilos	.
+ (enlace a {0})	.
+# Rediseño visual: rótulos nuevos del Monitor, el panel rápido, Salud y la barra de Ajustes
+Sistema	'Sistema' = 0xF104|\$fichas = @|foreach \(\$n in 'Procesador'
+Equipo	\$fichas = @|foreach \(\$n in 'Procesador'
+Procesador	'Procesador' = 0xF101|\$fichas = @|foreach \(\$n in 'Procesador'|Bloque-MiniMon|Poner-TablaMon
+Pantalla	\$fichas = @|foreach \(\$n in 'Procesador'
+Programa	Poner-TablaMon
+Memoria	Poner-TablaMon
+Bajada	Poner-TablaMon
+Subida	Poner-TablaMon
+Conexiones TCP	Poner-TablaMon
+Puertos UDP	Poner-TablaMon
+Revisar	Nueva-Pastilla 'Revisar'
+Bien	Nueva-Pastilla 'Bien'
+Alta	T = 'Alta'
+Aplicar	BtnAplicar, 'Aplicar seleccionados'
+Deshacer	BtnDeshacer, 'Deshacer seleccionados'
+Buscar	\$tx\.Text = 
+Volumen	Mosaico-Panel 0xE767 'Volumen'
+Brillo	Fila-Volumen 'Brillo'
+Ocultar detalle	\{ 'Ocultar detalle' \}
+aplicado	Pastilla
+{0} bien	'\{0\} bien'
+Disco: {0:N0} °C	TempDisco
+Procesador	Poner-MedidorTemp
+Disco	Poner-MedidorTemp
+Fecha	Poner-TablaMon
+Tirones	Poner-TablaMon
+0,1 % low	Poner-TablaMon|\$fmt -f 'Fecha'
+FPS promedio: {0:+0.0;-0.0;0.0} %	.
+# Frases sin ninguna palabra que el extractor reconozca como español
+{0} x {1} a {2} Hz	E = 'Pantalla'
+  {0} a {1} MT/s	\$ram\.Conf
+ y 	\$y = 
+espera moderna	.
+AMD: desactivar ULPS (probar)	.
+Reiniciar Windows Update (probar)	.
+Quitar "{0} {1}" (bcdedit)	.
+Pasar a 48000 Hz (probar)	.
+Volver a {0}	.
+Detectado  {0}	.
+No toca    {0}	.
+Sonido a 48000 Hz: {0} (Salud)	.
+Sonido a 48000 Hz (Salud)	.
+{0} · {1} valores · {2}	.
+ajusta Equilibrado	.
+Detectado: {0}	.
+{0} bits, {1} Hz	.
+1 ajuste	.

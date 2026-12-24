@@ -5,15 +5,9 @@
 # MED_DISPARO = 'ctrlk' (por defecto) o 'asistente': qué completa las tarjetas a mitad de camino.
 $Script:MedDir = $env:MED_DIR
 $Script:MedRes = [ordered]@{}
-$Script:MedEfectos = Join-Path $Script:MedDir 'efectos.log'
 $Autoprueba = $true
 $Script:Simulacion = $true
-function Med-Bloqueado { param([string]$N) try { Add-Content -LiteralPath $Script:MedEfectos -Value ('{0:HH:mm:ss.fff} BLOQUEADO {1}' -f (Get-Date), $N) } catch { } }
-foreach ($n in 'Register-ScheduledTask', 'Set-ScheduledTask', 'Unregister-ScheduledTask', 'Start-ScheduledTask', 'Stop-ScheduledTask', 'Enable-ScheduledTask', 'Disable-ScheduledTask',
-    'Set-Service', 'Start-Service', 'Stop-Service', 'Restart-Service', 'Set-ItemProperty', 'New-ItemProperty', 'Remove-ItemProperty', 'Checkpoint-Computer',
-    'Set-NetAdapterAdvancedProperty', 'Disable-NetAdapterPowerManagement', 'Set-DnsClientServerAddress', 'Remove-AppxPackage', 'Set-MpPreference', 'Add-MpPreference', 'Set-Acl') {
-    Set-Item -Path ('function:script:{0}' -f $n) -Value ([scriptblock]::Create("Med-Bloqueado '$n'"))
-}
+# Lo que cambiaría Windows ya está bloqueado y se anota con Med-Bloqueado: barrera.ps1, que Comun-Suite.ps1 pone al principio de la copia
 function Migrar-Tareas55 { Med-Bloqueado 'Migrar-Tareas55' }
 function Corregir-RutasViejas { Med-Bloqueado 'Corregir-RutasViejas' }
 function Copiar-ScriptSeguro { Med-Bloqueado 'Copiar-ScriptSeguro'; return (Join-Path $Script:Dir 'Optimizador.ps1') }

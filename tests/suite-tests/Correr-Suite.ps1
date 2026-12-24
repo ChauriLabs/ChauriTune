@@ -6,10 +6,16 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File suite-tests\Correr-Suite.ps1               todo, en español e inglés
 #   powershell -NoProfile -ExecutionPolicy Bypass -File suite-tests\Correr-Suite.ps1 -SoloEspanol  las copias de la app solo en español
 #   powershell -NoProfile -ExecutionPolicy Bypass -File suite-tests\Correr-Suite.ps1 -Paralelo 1   de a una (en una PC modesta)
+# Hay que correrla desde un PowerShell abierto como administrador.
 # Devuelve 0 si todo da bien y 1 si algo falla. El resumen también queda en suite-tests\ultimo-resultado.txt.
 param([switch]$SoloEspanol, [int]$Paralelo = 0)
 $ErrorActionPreference = 'Continue'
 $aqui = $PSScriptRoot
+# Chauri Tune solo abre como administrador: sin esos permisos, cada copia se quedaría esperando sin mostrar nada
+if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    Write-Host 'Faltan permisos: abrí PowerShell con "Ejecutar como administrador" y volvé a correr la batería.' -ForegroundColor Red
+    exit 1
+}
 . (Join-Path $aqui 'Comun-Suite.ps1')
 $raiz = Raiz-Proyecto
 $es = Join-Path $raiz 'ChauriTune.ps1'
@@ -18,6 +24,12 @@ if ($Paralelo -lt 1) { $Paralelo = [math]::Max(1, [math]::Min(4, [math]::Floor([
 $tmp = Join-Path $env:TEMP ('ChauriTune-suite-salida-{0}' -f $PID)
 [void](New-Item -ItemType Directory -Force $tmp)
 $total = [Diagnostics.Stopwatch]::StartNew()
+# Todo lo que abra esta corrida lleva su marca al final del nombre de la carpeta: así se reconoce al limpiar, aunque se corte a mitad
+$inicio = Get-Date
+$tareasAntes = Foto-Tareas
+$energiaAntes = Foto-EnergiaAudio
+$marca = '-s{0}' -f $PID
+$env:CHAURI_SUITE = $marca
 # El script en inglés: el que está al lado o, si no está (como en el repositorio), uno armado en una carpeta temporal
 $en = Script-Ingles -Raiz $raiz -Carpeta $tmp
 if (-not $en) { Write-Host 'No está ChauriTune-en.ps1 y no se pudo armar (hace falta Python): se prueba solo el español.' -ForegroundColor Yellow }
@@ -34,6 +46,11 @@ foreach ($p in $idiomas) {
     Sumar-Paso 'Test-SeguridadTarjetas' $p[0] (Join-Path $aqui 'Test-SeguridadTarjetas.ps1') @('-Script', $p[1])
     Sumar-Paso 'Test-Paridad' $p[0] (Join-Path $aqui 'Test-Paridad.ps1') @('-Script', $p[1])
 }
+# Casos hostiles: abre además sus propios procesos, así que arranca cuando terminó alguna de las anteriores. Prueba los dos idiomas a la vez.
+$argRt = @('-Script', $es)
+if ($en -and -not $SoloEspanol) { $argRt += '-Ingles', $en }
+if ($Paralelo -eq 1) { $argRt += '-DeAUna' }
+Sumar-Paso 'Test-RedTeam' $(if ($argRt -contains '-Ingles') { 'ES y EN' } else { 'ES' }) (Join-Path $aqui 'Test-RedTeam.ps1') $argRt
 foreach ($p in $idiomas) {
     Sumar-Paso 'Test-Reversion' $p[0] (Join-Path $aqui 'Test-Reversion.ps1') @('-Script', $p[1])
     Sumar-Paso 'Verificar.ps1' $p[0] (Join-Path $raiz 'tests\Verificar.ps1') @('-Script', $p[1])
@@ -90,13 +107,36 @@ try {
         if ($corren.Count) { Start-Sleep -Milliseconds 150 }
     }
 } finally {
+    # También si se corta con Ctrl + C: se cierra lo que esta corrida haya abierto y siga vivo (las copias de la app, por la marca de su
+    # carpeta; las pruebas que abren otras pruebas, por quién las abrió) y se borran sus carpetas temporales
     foreach ($p in $corren) { if (-not $p.Proc.HasExited) { try { Stop-Process -Id $p.Proc.Id -Force -ErrorAction Stop } catch { } } }
+    $todos = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CreationDate -ge $inicio })
+    $mios = @{}; foreach ($x in $pids) { $mios[[int]$x] = $true }
+    do {
+        $n = $mios.Count
+        foreach ($q in $todos) { if ($mios[[int]$q.ParentProcessId] -or ([string]$q.CommandLine).Contains($marca + '\')) { $mios[[int]$q.ProcessId] = $true } }
+    } while ($mios.Count -ne $n)
+    $quedan = @($todos | Where-Object { $mios[[int]$_.ProcessId] -and (Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue) })
+    foreach ($q in $quedan) { try { Stop-Process -Id $q.ProcessId -Force -ErrorAction Stop; Wait-Process -Id $q.ProcessId -Timeout 10 -ErrorAction SilentlyContinue } catch { } }
+    foreach ($p in $corren) { try { [void]$p.Proc.WaitForExit(10000) } catch { } }
+    $resto = @(if ($cola.Count -or $corren.Count) { $tmp })
+    $resto += @(foreach ($d in (Join-Path $env:TEMP 'ChauriTune-suite'), $env:TEMP) { Get-ChildItem -LiteralPath $d -Filter ('*{0}*' -f $marca) -ErrorAction SilentlyContinue | Where-Object { $_.Name -match ('^(chauri-redteam-|.+-\d{8}-\d{6}-\d+)[^\\]*' + $marca + '(\.txt)?$') } | ForEach-Object { $_.FullName } })
+    # Windows tarda un instante en soltar los archivos de un proceso que se acaba de cerrar
+    for ($i = 0; $i -lt 10 -and $resto.Count; $i++) {
+        if ($i) { Start-Sleep -Milliseconds 200 }
+        $resto = @(foreach ($x in $resto) { try { Remove-Item -LiteralPath $x -Recurse -Force -ErrorAction Stop } catch { if (Test-Path -LiteralPath $x) { $x } } })
+    }
+    Remove-Item Env:\CHAURI_SUITE -ErrorAction SilentlyContinue
 }
-# Ninguna copia abierta por esta corrida tiene que quedar viva (la carpeta de cada copia termina con el número de su prueba)
-$quedan = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue | Where-Object { [string]$_.CommandLine -match 'ChauriTune-suite\\[^\\"]+-(\d+)\\' -and $pids -contains [int]$Matches[1] })
-foreach ($q in $quedan) { try { Stop-Process -Id $q.ProcessId -Force -ErrorAction Stop } catch { } }
 
 $malos = @($pasos | Where-Object { $_.Res -notlike 'bien*' })
+# Ninguna prueba puede tocar las tareas de verdad. Si algo se escapó, queda su definición para volver a crearlas igual.
+$tareasDespues = Foto-Tareas
+$tocadas = @($tareasAntes.Keys + @($tareasDespues.Keys) | Select-Object -Unique | Where-Object { $tareasAntes[$_] -ne $tareasDespues[$_] })
+foreach ($n in $tocadas) { if ($tareasAntes[$n]) { try { [IO.File]::WriteAllText((Join-Path $aqui ('tarea-perdida-{0}.xml' -f ($n -replace '[^\w ]', ''))), $tareasAntes[$n], [Text.Encoding]::Unicode) } catch { } } }
+# Tampoco los planes de energía ni el formato del audio
+$energiaDespues = Foto-EnergiaAudio
+$tocadasE = @(@($energiaAntes.Keys) + @($energiaDespues.Keys) | Select-Object -Unique | Where-Object { $energiaAntes[$_] -ne $energiaDespues[$_] })
 $lineas = [System.Collections.ArrayList]::new()
 [void]$lineas.Add(('Batería de pruebas de Chauri Tune · {0:yyyy-MM-dd HH:mm} · {1} s en total' -f (Get-Date), [math]::Round($total.Elapsed.TotalSeconds)))
 [void]$lineas.Add(('ChauriTune.ps1 {0}' -f (Get-FileHash -LiteralPath $es -Algorithm SHA256).Hash.ToLower()))
@@ -104,6 +144,9 @@ if ($en) { [void]$lineas.Add(('ChauriTune.ps1 en inglés {0}' -f (Get-FileHash -
 [void]$lineas.Add('')
 foreach ($r in @($pasos | Sort-Object { $_.N }, { $_.I })) { [void]$lineas.Add(('{0,-24} {1,-8} {2,-6} {3,4:0} s' -f $r.N, $r.I, $r.Res, $r.Seg)) }
 if (@($pasos | Where-Object { $_.Nota }).Count) { [void]$lineas.Add('* Falló una vez y dio bien al repetirla: el estado real de la PC cambió durante la primera corrida.') }
+if ($tocadas.Count) { [void]$lineas.Add(('FALLA: cambiaron tareas de Windows de esta PC durante la corrida: {0} (la definición de antes quedó en suite-tests)' -f ($tocadas -join ', '))) }
+if ($tocadasE.Count) { [void]$lineas.Add(('FALLA: cambió la energía o el audio de esta PC durante la corrida: {0}' -f (@($tocadasE | Select-Object -First 6 | ForEach-Object { '{0} ("{1}" y ahora "{2}")' -f $_, $energiaAntes[$_], $energiaDespues[$_] }) -join '; '))) }
+else { [void]$lineas.Add(('Esta PC quedó igual: {0} tareas y {1} valores de energía y audio, leídos antes y después.' -f $tareasAntes.Count, $energiaAntes.Count)) }
 if ($quedan.Count) { [void]$lineas.Add(('Copias de prueba que quedaron abiertas (se cerraron): {0}' -f $quedan.Count)) }
 [void]$lineas.Add('')
 [void]$lineas.Add($(if ($malos.Count) { ('{0} de {1} pruebas fallaron.' -f $malos.Count, $pasos.Count) } else { ('Las {0} pruebas dieron bien.' -f $pasos.Count) }))
@@ -112,5 +155,5 @@ Write-Host '=== Resumen' -ForegroundColor Cyan
 foreach ($l in $lineas) { Write-Host $l -ForegroundColor $(if ($l -match 'FALLA|fallaron') { 'Red' } elseif ($l -match 'dieron bien') { 'Green' } else { 'Gray' }) }
 try { [IO.File]::WriteAllLines((Join-Path $aqui 'ultimo-resultado.txt'), [string[]]$lineas, [Text.UTF8Encoding]::new($true)) } catch { }
 try { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction Stop } catch { }
-if ($malos.Count -or $quedan.Count) { exit 1 }
+if ($malos.Count -or $quedan.Count -or $tocadas.Count -or $tocadasE.Count) { exit 1 }
 exit 0

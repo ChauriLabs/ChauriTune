@@ -4,6 +4,8 @@
 #  - siempre en modo simulación, con una carpeta de datos temporal (copia de solo lectura de C:\ProgramData\ChauriTune);
 #  - con nombres propios de ventana única para cada corrida: nunca ve ni le pide nada al Chauri Tune real ni a otra copia;
 #  - sin pantalla de carga y con la ventana fuera de la pantalla (-32000), sin activarse ni botón en la barra de tareas;
+#  - con los comandos que cambian Windows (tareas, servicios, registro, red, planes de energía, formato de audio...) bloqueados por modulos\barrera.ps1;
+#  - sin las funciones que ponen al día los accesos directos del Escritorio (corren al abrir, también en simulación);
 #  - el módulo de prueba se carga dentro de la copia, deja resultado.json y la copia se cierra siempre al terminar.
 
 # Ajustes que tiene el catálogo completo (el mismo número que dicen LEEME.md, README.en.md y la página web)
@@ -56,6 +58,78 @@ function Script-Ingles([string]$Raiz, [string]$Carpeta) {
     return $null
 }
 
+# Registro FALSO en memoria, para probar aplicar y deshacer sin tocar nunca el de esta PC (Test-Reversion y Test-RedTeam)
+function Cargar-RegistroFalso {
+    if ('PruebaReg.Clave' -as [type]) { return }
+    Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+namespace PruebaReg {
+    public class Nodo {
+        public Dictionary<string, Nodo> Hijos = new Dictionary<string, Nodo>(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, object> Valores = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, string> Tipos = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    }
+    // Imita lo que el script usa de Microsoft.Win32.RegistryKey, sobre un árbol en memoria.
+    public class Clave {
+        Nodo n; string nombre;
+        public Clave(Nodo nodo, string nom) { n = nodo; nombre = nom; }
+        public string Name { get { return nombre; } }
+        public int ValueCount { get { return n.Valores.Count; } }
+        public int SubKeyCount { get { return n.Hijos.Count; } }
+        Nodo Buscar(string sub, bool crear) {
+            Nodo x = n;
+            if (string.IsNullOrEmpty(sub)) return x;
+            foreach (string p in sub.Split('\\')) {
+                Nodo h;
+                if (!x.Hijos.TryGetValue(p, out h)) { if (!crear) return null; h = new Nodo(); x.Hijos[p] = h; }
+                x = h;
+            }
+            return x;
+        }
+        public Clave OpenSubKey(string sub) { Nodo x = Buscar(sub, false); return x == null ? null : new Clave(x, nombre + "\\" + sub); }
+        public Clave OpenSubKey(string sub, bool escribir) { return OpenSubKey(sub); }
+        public Clave CreateSubKey(string sub) { return new Clave(Buscar(sub, true), nombre + "\\" + sub); }
+        public void DeleteSubKey(string sub, bool tirar) {
+            int i = sub.LastIndexOf('\\');
+            Nodo padre = i < 0 ? n : Buscar(sub.Substring(0, i), false);
+            string hoja = i < 0 ? sub : sub.Substring(i + 1);
+            Nodo h;
+            if (padre == null || !padre.Hijos.TryGetValue(hoja, out h)) { if (tirar) throw new ArgumentException("no existe"); return; }
+            if (h.Hijos.Count > 0) throw new InvalidOperationException("tiene subclaves");
+            padre.Hijos.Remove(hoja);
+        }
+        public string[] GetValueNames() { return new List<string>(n.Valores.Keys).ToArray(); }
+        // Igual que el de verdad: un REG_EXPAND_SZ se lee con sus %variables% ya cambiadas, salvo que se pida lo contrario
+        public object GetValue(string v) { return GetValue(v, null, "None"); }
+        public object GetValue(string v, object def) { return GetValue(v, def, "None"); }
+        public object GetValue(string v, object def, object opciones) {
+            object o;
+            if (!n.Valores.TryGetValue(v, out o)) return def;
+            if (n.Tipos[v] == "ExpandString" && Convert.ToString(opciones) != "DoNotExpandEnvironmentNames") return Environment.ExpandEnvironmentVariables(Convert.ToString(o));
+            return o;
+        }
+        public object GetValueKind(string v) { return (Microsoft.Win32.RegistryValueKind)Enum.Parse(typeof(Microsoft.Win32.RegistryValueKind), n.Tipos[v]); }
+        // Se llama justo antes de cada cambio, con la clave y el valor: sirve para mirar qué hay en el disco en ese instante
+        public static Action<string, string> AntesDeCambiar;
+        public void SetValue(string v, object valor, object tipo) { if (AntesDeCambiar != null) AntesDeCambiar(nombre, v); n.Valores[v] = valor; n.Tipos[v] = tipo.ToString(); }
+        public void DeleteValue(string v, bool tirar) { if (AntesDeCambiar != null) AntesDeCambiar(nombre, v); n.Valores.Remove(v); n.Tipos.Remove(v); }
+        public void Close() { }
+        // El árbol completo en texto (con el tipo de cada valor), para comparar antes y después
+        public static void Volcar(Nodo x, string ruta, List<string> l) {
+            foreach (KeyValuePair<string, object> v in x.Valores) {
+                Array a = v.Value as Array; string s = Convert.ToString(v.Value);
+                if (a != null) { s = ""; foreach (object o in a) s += o + ","; }
+                l.Add(ruta + " | " + v.Key + " | " + x.Tipos[v.Key] + " | " + s);
+            }
+            if (x.Valores.Count == 0 && x.Hijos.Count == 0) l.Add(ruta + " (vacía)");
+            foreach (KeyValuePair<string, Nodo> h in x.Hijos) Volcar(h.Value, ruta + "\\" + h.Key, l);
+        }
+    }
+}
+'@
+}
+
 function Escribir-Ok([string]$T) { Write-Host ('  ok: ' + $T) -ForegroundColor Green }
 function Escribir-Falla([string]$T) { Write-Host ('  FALLA: ' + $T) -ForegroundColor Red; $Script:Fallas++ }
 function Comprobar([bool]$Cond, [string]$T) { if ($Cond) { Escribir-Ok $T } else { Escribir-Falla $T } }
@@ -65,6 +139,32 @@ function Leer-Json([string]$Ruta) {
     try { return ([IO.File]::ReadAllText($Ruta, [Text.Encoding]::UTF8) | ConvertFrom-Json) } catch { return $null }
 }
 
+function Foto-Tareas {
+    # Las tareas de Chauri Tune que hay de verdad en esta PC, con su definición completa: las pruebas no pueden cambiarlas
+    $f = @{}
+    foreach ($t in @(Get-ScheduledTask -TaskPath '\OptimizadorChauri\' -ErrorAction SilentlyContinue)) { try { $f[[string]$t.TaskName] = [string](Export-ScheduledTask -TaskPath $t.TaskPath -TaskName $t.TaskName -ErrorAction Stop) } catch { } }
+    return $f
+}
+function Foto-EnergiaAudio {
+    # Los planes de energía de esta PC con todos sus valores, el modo de energía, y el formato de cada salida y entrada de audio: tampoco pueden cambiar
+    $f = @{}
+    try {
+        foreach ($k in @(Get-ChildItem -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes' -Recurse -ErrorAction Stop)) {
+            $v = @(foreach ($n in 'ACSettingIndex', 'DCSettingIndex') { $k.GetValue($n, '-') }) -join '/'
+            $f['plan ' + ($k.Name -replace '^.*\\PowerSchemes\\', '')] = $v + ' ' + [string]$k.GetValue('FriendlyName', '')
+        }
+        $p = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes' -ErrorAction Stop
+        foreach ($n in 'ActivePowerScheme', 'ActiveOverlayAcPowerScheme', 'ActiveOverlayDcPowerScheme') { $f['energía ' + $n] = [string]$p.$n }
+    } catch { }
+    foreach ($t in 'Render', 'Capture') {
+        foreach ($k in @(Get-ChildItem -LiteralPath ('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\' + $t) -ErrorAction SilentlyContinue)) {
+            try { $q = $k.OpenSubKey('Properties'); foreach ($n in '{f19f064d-082c-4e27-bc73-6882a1bb8e4c},0', '{e4870e26-3cc5-4cd2-ba46-ca0a9a70ed04},0') { $f['audio {0} {1} {2}' -f $t, $k.PSChildName, $n] = (@($q.GetValue($n)) -join ',') }; $q.Close() } catch { }
+        }
+    }
+    try { $f['audio UserDuckingPreference'] = [string](Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Multimedia\Audio' -ErrorAction Stop).UserDuckingPreference } catch { }
+    return $f
+}
+
 function Iniciar-CopiaAislada {
     param(
         [Parameter(Mandatory)] [string]$Script,
@@ -72,11 +172,19 @@ function Iniciar-CopiaAislada {
         [Parameter(Mandatory)] [string]$Etiqueta,
         [int]$LimiteSeg = 420,
         [hashtable]$Entorno = @{},
-        [switch]$Conservar
+        [switch]$Conservar,
+        # Ganchos opcionales, para simular fallas o medir:
+        [scriptblock]$PrepararDatos,        # recibe la carpeta de datos temporal (dañar config.json, quitar un archivo...)
+        [scriptblock]$ParcheTexto,          # recibe el texto de la copia y devuelve el texto cambiado
+        [scriptblock]$AlArrancar,           # recibe el proceso apenas nace
+        [scriptblock]$AlTerminar,           # recibe el proceso (todavía vivo) y la carpeta de la corrida, antes de cerrarlo
+        [string]$Bandera = 'reposo.flag',   # archivo con el que el módulo avisa que terminó
+        [switch]$SinEmpuje                  # para medir tiempos o consumo: la copia va sin las dos ayudas de más abajo
     )
     $ErrorActionPreference = 'Stop'
     $raiz = Join-Path $env:TEMP 'ChauriTune-suite'
-    $run = Join-Path $raiz ('{0}-{1:yyyyMMdd-HHmmss}-{2}' -f $Etiqueta, (Get-Date), $PID)
+    # Al final, la marca de Correr-Suite: así encuentra y cierra lo que haya quedado abierto
+    $run = Join-Path $raiz ('{0}-{1:yyyyMMdd-HHmmss}-{2}{3}' -f $Etiqueta, (Get-Date), $PID, $env:CHAURI_SUITE)
     $datos = Join-Path $run 'pd\ChauriTune'
     [void](New-Item -ItemType Directory -Force $datos)
     $res = @{ Resultado = $null; Carpeta = $run; Error = ''; Segundos = 0 }
@@ -101,6 +209,7 @@ function Iniciar-CopiaAislada {
         $cfg | Add-Member -NotePropertyName AlCerrar -NotePropertyValue 'bandeja' -Force
         if ($cfg.PSObject.Properties['Ventana'] -and $cfg.Ventana) { $cfg.Ventana | Add-Member -NotePropertyName Max -NotePropertyValue $false -Force }
         [IO.File]::WriteAllText($cfgP, ($cfg | ConvertTo-Json -Depth 6), [Text.UTF8Encoding]::new($true))
+        if ($PrepararDatos) { [void](& $PrepararDatos $datos) }
 
         # Copia parcheada del script
         $t = [IO.File]::ReadAllText($Script)
@@ -111,7 +220,10 @@ function Iniciar-CopiaAislada {
             Set-Variable -Name t -Value ($t.Substring(0, $i) + $Nuevo + $t.Substring($i + $Viejo.Length)) -Scope 1
         }
         $pd = (Join-Path $run 'pd').Replace("'", "''")
-        & $reemplazar "`$Script:DirNuevo = Join-Path `$env:ProgramData 'ChauriTune'" "`$Script:DirNuevo = Join-Path '$pd' 'ChauriTune'"
+        # Antes que nada, la barrera: lo que cambia Windows no existe dentro de la copia
+        $barrera = Join-Path $run 'barrera.ps1'
+        [IO.File]::Copy((Join-Path $PSScriptRoot 'modulos\barrera.ps1'), $barrera, $true)
+        & $reemplazar "`$Script:DirNuevo = Join-Path `$env:ProgramData 'ChauriTune'" (". '" + $barrera.Replace("'", "''") + "'`r`n`$Script:DirNuevo = Join-Path '$pd' 'ChauriTune'")
         & $reemplazar "`$Script:DirAnterior = Join-Path `$env:ProgramData 'OptimizadorChauri'" "`$Script:DirAnterior = Join-Path '$pd' 'OptimizadorChauri'"
         & $reemplazar "`$Script:DirViejo        = Join-Path `$env:ProgramData 'PostFormateo'" "`$Script:DirViejo        = Join-Path '$pd' 'PostFormateo'"
         # El módulo pone $Autoprueba (para que la copia no guarde nada): el arranque de la autoprueba de verdad no corre
@@ -124,11 +236,24 @@ function Iniciar-CopiaAislada {
         $t = $t.Substring(0, $iFin) + "`r`n            [void]`$Script:Ventana.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{ Medir-Todo })" + $t.Substring($iFin)
         $modCopia = Join-Path $run ([IO.Path]::GetFileName($Modulo))
         [IO.File]::WriteAllText($modCopia, [IO.File]::ReadAllText($Modulo, [Text.Encoding]::UTF8), [Text.UTF8Encoding]::new($true))
-        & $reemplazar "`r`n#region INICIO`r`n" ("`r`n#region INICIO`r`n`$Script:MedWa = [System.Windows.Rect]::new(-32000, -32000, 1920, 1032)`r`n. '" + $modCopia.Replace("'", "''") + "'`r`n")
+        # Si nadie está usando la PC, Windows 11 demora segundos los relojes de las ventanas que no se ven, y WPF los usa para sus
+        # tareas de fondo: la copia quedaba esperando sin hacer nada. Un pedido mínimo cada 60 ms, desde otro hilo, la despierta.
+        $empuje = $(if ($SinEmpuje) { '' } else { @'
+$Script:MedEmpuje = [PowerShell]::Create()
+[void]$Script:MedEmpuje.AddScript({ param($D, $A) $o = $null; while (-not $D.HasShutdownStarted) { if (-not $o -or [string]$o.Status -ne 'Pending') { $o = $D.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Normal, $A) }; [Threading.Thread]::Sleep(60) } })
+[void]$Script:MedEmpuje.AddArgument([System.Windows.Threading.Dispatcher]::CurrentDispatcher).AddArgument([Delegate]::CreateDelegate([Action], [System.Threading.Thread].GetMethod('MemoryBarrier')))
+[void]$Script:MedEmpuje.BeginInvoke()
+'@.Replace("`r`n", "`n").Replace("`n", "`r`n") + "`r`n" })
+        $accesos = "foreach (`$n in 'Migrar-AccesoViejo', 'Migrar-Iconos', 'Poner-IconoAccesos', 'Poner-IdAcceso') { Set-Item -Path ('function:' + `$n) -Value {} }`r`n"
+        # Sin la barrera en su lugar, la copia no llega a abrir la ventana
+        $accesos = "foreach (`$n in 'Unregister-ScheduledTask', 'Stop-ScheduledTask', 'Set-Service', 'Set-ItemProperty', 'Stop-Process', 'powercfg', 'schtasks.exe', 'sc.exe', 'Escribir-FormatoAudio') { if ((Get-Command `$n).CommandType -ne 'Alias') { [IO.File]::WriteAllText((Join-Path `$env:MED_DIR 'error-inicio.txt'), 'falta la barrera de la copia'); exit 3 } }`r`n" + $accesos
+        & $reemplazar "`r`n#region INICIO`r`n" ("`r`n#region INICIO`r`n" + $accesos + $empuje + "`$Script:MedWa = [System.Windows.Rect]::new(-32000, -32000, 1920, 1032)`r`n. '" + $modCopia.Replace("'", "''") + "'`r`n")
         # Nombres propios de ventana única para esta corrida
         $suf = ('Suite{0}{1}' -f ($Etiqueta -replace '[^\w]', ''), $PID)
         $t = $t.Replace('Global\ChauriTuneMostrar', ('Global\ChauriTune{0}Mostrar' -f $suf)).Replace('Global\ChauriTuneVentana', ('Global\ChauriTune{0}Ventana' -f $suf))
         if ($t.Contains("Global\ChauriTuneVentana'") -or $t.Contains("Global\ChauriTuneMostrar'")) { throw 'quedó un nombre de ventana única sin cambiar' }
+        # Si la copia no llega a abrir, el error queda en un archivo: nunca un cartel en la pantalla
+        $t = [regex]::Replace($t, '\[void\]\[System\.Windows\.MessageBox\]::Show\(\((''[^'']+'' \+ "`n`n" \+ \$\w+\.Exception\.Message)\), ''Chauri Tune'', ''OK'', ''Error''\)', '[IO.File]::WriteAllText((Join-Path $$env:MED_DIR ''error-inicio.txt''), ($1))')
         # Sin pantalla de carga (la temprana, cuyo texto cambia con el idioma, y la de Mostrar-Splash)
         $iSp = $t.IndexOf("        if (`$JuntoAlReloj) { throw '", [StringComparison]::Ordinal)
         if ($iSp -lt 0) { throw 'no se encontró la pantalla de carga temprana' }
@@ -149,6 +274,7 @@ function Iniciar-CopiaAislada {
             $t = $t.Substring(0, $a) + $cuerpo.Replace($par[1], $par[2]) + $t.Substring($b)
             $ast = [System.Management.Automation.Language.Parser]::ParseInput($t, [ref]$tk, [ref]$er)
         }
+        if ($ParcheTexto) { $t = [string](& $ParcheTexto $t); if (-not $t) { throw 'el parche dejó la copia vacía' } }
         $copia = Join-Path $run 'ChauriTune.ps1'
         [IO.File]::WriteAllText($copia, $t, [Text.UTF8Encoding]::new($true))
 
@@ -158,14 +284,22 @@ function Iniciar-CopiaAislada {
         $ps = Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $p = Start-Process -FilePath $ps -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -STA -File "{0}" -Relanzado' -f $copia) -WindowStyle Hidden -PassThru
         $sw = [Diagnostics.Stopwatch]::StartNew()
-        $bandera = Join-Path $run 'reposo.flag'
-        while (-not (Test-Path -LiteralPath $bandera) -and -not $p.HasExited -and $sw.Elapsed.TotalSeconds -lt $LimiteSeg) { Start-Sleep -Milliseconds 500 }
+        # Windows 11 también frena (modo eficiencia) a los procesos cuya ventana no se ve
+        if (-not $SinEmpuje) { try {
+            if (-not ('Suite.Freno' -as [type])) { Add-Type -Namespace Suite -Name Freno -MemberDefinition '[System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool SetProcessInformation(System.IntPtr p, int clase, uint[] d, int tam); public static bool Quitar(System.IntPtr p) { return SetProcessInformation(p, 4, new uint[] { 1, 5, 0 }, 12); }' }
+            [void][Suite.Freno]::Quitar($p.Handle)
+        } catch { } }
+        if ($AlArrancar) { [void](& $AlArrancar $p) }
+        $marca = Join-Path $run $Bandera
+        $falla = Join-Path $run 'error-inicio.txt'
+        while (-not (Test-Path -LiteralPath $marca) -and -not (Test-Path -LiteralPath $falla) -and -not $p.HasExited -and $sw.Elapsed.TotalSeconds -lt $LimiteSeg) { Start-Sleep -Milliseconds 500 }
         $res.Segundos = [math]::Round($sw.Elapsed.TotalSeconds)
-        if (-not (Test-Path -LiteralPath $bandera)) { $res.Error = $(if ($p.HasExited) { 'la copia se cerró antes de terminar' } else { ('la copia no terminó en {0} s' -f $LimiteSeg) }) }
+        if (-not (Test-Path -LiteralPath $marca)) { $res.Error = $(if (Test-Path -LiteralPath $falla) { Start-Sleep -Milliseconds 200; 'la copia no abrió: ' + ([IO.File]::ReadAllText($falla) -replace '\s+', ' ') } elseif ($p.HasExited) { 'la copia se cerró antes de terminar' } else { ('la copia no terminó en {0} s' -f $LimiteSeg) }) }
         Start-Sleep -Milliseconds 800
         $res.Resultado = Leer-Json (Join-Path $run 'resultado.json')
         $ef = Join-Path $run 'efectos.log'
         if (Test-Path -LiteralPath $ef) { $res.Efectos = @(Get-Content -LiteralPath $ef -Encoding UTF8) } else { $res.Efectos = @() }
+        if ($AlTerminar) { $res.Extra = & $AlTerminar $p $run }
     } catch {
         $res.Error = $_.Exception.Message
     } finally {

@@ -1,5 +1,6 @@
 ﻿# Contraste WCAG AA y capas de la interfaz en los 10 temas (solo lee el script, por AST; no abre nada):
-#  - cada color de texto sobre cada superficie donde aparece: 4,5:1 o más;
+#  - cada color de texto sobre cada superficie donde aparece (también las pastillas de estado, la franja de simulación, las
+#    insignias del menú y lo que va sobre el color de acento): 4,5:1 o más;
 #  - cada estado de botón (reposo, hover y presionado, con las capas reales de Colores-Tema): 4,5:1 o más
 #    (el deshabilitado no cuenta, como en WCAG);
 #  - íconos y tildes: 3:1 o más;
@@ -36,14 +37,21 @@ foreach ($n in $orden) {
     $c = Colores-Tema $n
     $alt = $(if ($c.BrFilaAlterna) { $c.BrFilaAlterna } else { $c.BrPanel })
     # Textos: cada color de texto sobre cada superficie donde aparece
-    $sup = [ordered]@{ 'ventana/tarjeta (BrFondo)' = $c.BrFondo; 'panel/sub-tarjeta (BrPanel)' = $c.BrPanel; 'fila alterna (BrFilaAlterna)' = $alt; 'caja de ícono/hover (BrTab)' = $c.BrTab; 'elegido (BrSel)' = $c.BrSel; 'campo (BrCampo)' = $c.BrCampo }
-    $textos = [ordered]@{ 'texto' = $c.BrTexto; 'texto suave' = $c.BrTextoSuave; 'acento' = $c.BrAcento; 'ok' = $c.BrOk; 'aviso' = $c.BrAviso }
+    $sup = [ordered]@{ 'ventana/tarjeta (BrFondo)' = $c.BrFondo; 'panel/sub-tarjeta (BrPanel)' = $c.BrPanel; 'fila alterna (BrFilaAlterna)' = $alt; 'caja de ícono/hover (BrTab)' = $c.BrTab; 'elegido (BrSel)' = $c.BrSel; 'campo (BrCampo)' = $c.BrCampo
+        'bloque interior (BrSubTarjeta)' = $c.BrSubTarjeta; 'control (BrControl)' = $c.BrControl; 'suave de acento' = $c.BrSuaveAcento; 'suave de ok' = $c.BrSuaveOk; 'suave de aviso' = $c.BrSuaveAviso; 'suave de error' = $c.BrSuaveError
+        'franja de simulación (BrBannerSim)' = $c.BrBannerSim; 'botón principal (BrBoton)' = $c.BrBoton; 'color de acento (BrAcento)' = $c.BrAcento; 'color de ok (BrOk)' = $c.BrOk }
+    $textos = [ordered]@{ 'texto' = $c.BrTexto; 'texto suave' = $c.BrTextoSuave; 'acento' = $c.BrAcento; 'ok' = $c.BrOk; 'aviso' = $c.BrAviso; 'texto fuerte' = $c.BrTextoFuerte; 'error' = $c.BrError; 'texto de botón' = $c.BrTextoBoton; 'sobre el acento' = $c.BrSobreAcento; 'sobre el ok' = $c.BrSobreOk }
     $usos = @{
-        'texto' = @('ventana/tarjeta (BrFondo)', 'panel/sub-tarjeta (BrPanel)', 'fila alterna (BrFilaAlterna)', 'caja de ícono/hover (BrTab)', 'elegido (BrSel)', 'campo (BrCampo)')
-        'texto suave' = @('ventana/tarjeta (BrFondo)', 'panel/sub-tarjeta (BrPanel)', 'fila alterna (BrFilaAlterna)', 'campo (BrCampo)')
-        'acento' = @('ventana/tarjeta (BrFondo)', 'panel/sub-tarjeta (BrPanel)', 'fila alterna (BrFilaAlterna)', 'elegido (BrSel)')
-        'ok' = @('ventana/tarjeta (BrFondo)', 'panel/sub-tarjeta (BrPanel)', 'fila alterna (BrFilaAlterna)')
-        'aviso' = @('ventana/tarjeta (BrFondo)', 'panel/sub-tarjeta (BrPanel)', 'fila alterna (BrFilaAlterna)')
+        'texto' = @('ventana/tarjeta (BrFondo)', 'panel/sub-tarjeta (BrPanel)', 'fila alterna (BrFilaAlterna)', 'caja de ícono/hover (BrTab)', 'elegido (BrSel)', 'campo (BrCampo)', 'bloque interior (BrSubTarjeta)', 'control (BrControl)', 'suave de acento', 'franja de simulación (BrBannerSim)')
+        'texto suave' = @('ventana/tarjeta (BrFondo)', 'panel/sub-tarjeta (BrPanel)', 'fila alterna (BrFilaAlterna)', 'campo (BrCampo)', 'bloque interior (BrSubTarjeta)', 'control (BrControl)', 'caja de ícono/hover (BrTab)')
+        'acento' = @('ventana/tarjeta (BrFondo)', 'panel/sub-tarjeta (BrPanel)', 'fila alterna (BrFilaAlterna)', 'elegido (BrSel)', 'bloque interior (BrSubTarjeta)', 'control (BrControl)', 'suave de acento')
+        'ok' = @('ventana/tarjeta (BrFondo)', 'panel/sub-tarjeta (BrPanel)', 'fila alterna (BrFilaAlterna)', 'caja de ícono/hover (BrTab)', 'elegido (BrSel)', 'bloque interior (BrSubTarjeta)', 'suave de ok')
+        'aviso' = @('ventana/tarjeta (BrFondo)', 'panel/sub-tarjeta (BrPanel)', 'fila alterna (BrFilaAlterna)', 'caja de ícono/hover (BrTab)', 'elegido (BrSel)', 'bloque interior (BrSubTarjeta)', 'suave de aviso')
+        'error' = @('ventana/tarjeta (BrFondo)', 'panel/sub-tarjeta (BrPanel)', 'fila alterna (BrFilaAlterna)', 'bloque interior (BrSubTarjeta)', 'suave de error')
+        'texto fuerte' = @('ventana/tarjeta (BrFondo)', 'panel/sub-tarjeta (BrPanel)', 'fila alterna (BrFilaAlterna)', 'bloque interior (BrSubTarjeta)', 'control (BrControl)', 'caja de ícono/hover (BrTab)', 'elegido (BrSel)', 'franja de simulación (BrBannerSim)')
+        'texto de botón' = @('botón principal (BrBoton)')
+        'sobre el acento' = @('color de acento (BrAcento)')
+        'sobre el ok' = @('color de ok (BrOk)')
     }
     $peorT = 99; $peorTn = ''; $fallT = @()
     foreach ($tx in $textos.Keys) {
@@ -54,7 +62,7 @@ foreach ($n in $orden) {
         }
     }
     # Íconos (3:1): glifo de acento sobre su caja, sobre la tarjeta y la sub-tarjeta; tilde de casilla sobre el acento
-    $ic = [ordered]@{ 'glifo/caja (BrAcento/BrTab)' = (Con $c.BrAcento $c.BrTab); 'glifo/tarjeta' = (Con $c.BrAcento $c.BrFondo); 'glifo/sub-tarjeta' = (Con $c.BrAcento $c.BrPanel); 'tilde/acento' = (Con $c.BrFondo $c.BrAcento) }
+    $ic = [ordered]@{ 'glifo/caja (BrAcento/BrTab)' = (Con $c.BrAcento $c.BrTab); 'glifo/tarjeta' = (Con $c.BrAcento $c.BrFondo); 'glifo/sub-tarjeta' = (Con $c.BrAcento $c.BrPanel); 'tilde/acento' = (Con $c.BrFondo $c.BrAcento); 'tilde de pastilla' = (Con $c.BrAcento $c.BrSuaveAcento); 'tilde de pastilla presionada' = (Con $c.BrAcento (Sobre $c.BrCapaPresionado $c.BrSel)) }
     $fallI = @($ic.Keys | Where-Object { $ic[$_] -lt 3 } | ForEach-Object { '{0} {1:N2}' -f $_, $ic[$_] }); $malIconos += $fallI.Count
     # Estados de botones (como estados2b, con los colores reales de Colores-Tema)
     $casos = [ordered]@{}
@@ -69,8 +77,16 @@ foreach ($n in $orden) {
         $casos['encabezado ' + $e[0]] = Con $c.BrHeaderTexto (& $fb $cn $c.BrHeaderBoton)
         $casos['rojo ' + $e[0]] = Con '#FFFFFF' (& $fb $(if ($e[0] -eq 'hover') { '#1A000000' } elseif ($e[0] -eq 'presionado') { '#2E000000' } else { $null }) '#C42B1C')
     }
+    $casos['control reposo'] = Con $c.BrTexto $c.BrControl
+    $casos['control hover'] = Con $c.BrTexto (Sobre $c.BrCapaHover $c.BrControl)
+    $casos['control presionado'] = Con $c.BrTexto (Sobre $c.BrCapaPresionado $c.BrControl)
+    $casos['rojo suave reposo'] = Con $c.BrError $c.BrSuaveError
+    $casos['rojo suave presionado'] = Con '#FFFFFF' '#A02316'
     $casos['acento sutil reposo'] = Con $c.BrAcento $c.BrPanel
     $casos['acento sutil hover'] = Con $c.BrAcento $c.BrSel
+    $casos['pastilla prendida reposo'] = Con $c.BrTexto $c.BrSuaveAcento
+    $casos['pastilla prendida hover'] = Con $c.BrTexto $c.BrSel
+    $casos['pastilla prendida presionada'] = Con $c.BrTexto (Sobre $c.BrCapaPresionado $c.BrSel)
     $casos['deshabilitado (texto/fondo)'] = Con $c.BrTextoDeshabilitado $c.BrDeshabilitado
     $totEstados += $casos.Count
     $fallE = @($casos.Keys | Where-Object { $_ -notlike 'deshabilitado*' -and $casos[$_] -lt 4.5 } | ForEach-Object { '{0} {1:N2}' -f $_, $casos[$_] }); $malEstados += $fallE.Count

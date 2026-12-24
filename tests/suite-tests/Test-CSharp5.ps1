@@ -13,6 +13,7 @@ Write-Host ('C# 5 (/langversion:5 /warn:4): ' + $Carpeta)
 $csc = Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $csc)) { $csc = Join-Path $env:windir 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
 if (-not (Test-Path -LiteralPath $csc)) { Escribir-Falla 'no se encontró csc.exe de .NET Framework 4.x'; exit 1 }
+$wpf = Join-Path (Split-Path $csc) 'WPF'
 $tmp = Join-Path $env:TEMP ('ChauriTune-csharp-{0}' -f $PID)
 [void](New-Item -ItemType Directory -Force $tmp)
 try {
@@ -27,7 +28,11 @@ try {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($r, [ref]$tk, [ref]$er)
         $a = $ast.Find({ param($x) $x -is [System.Management.Automation.Language.AssignmentStatementAst] -and $x.Left.Extent.Text -eq '$Script:CodigoNativo' }, $true)
         if (-not $a) { Escribir-Falla ('no está $Script:CodigoNativo en ' + $n); continue }
-        [void]$bloques.Add(@{ N = ('{0} / CodigoNativo' -f $n); C = $a.Right.Expression.Value; Ref = @('System.Windows.Forms.dll', 'System.Drawing.dll') })
+        # Las mismas referencias que usa Cargar-CodigoNativo (los íconos y gráficos son elementos de WPF)
+        $rf = $ast.Find({ param($x) $x -is [System.Management.Automation.Language.AssignmentStatementAst] -and $x.Left.Extent.Text -eq '$Script:RefsNativo' }, $true)
+        if (-not $rf) { Escribir-Falla ('no está $Script:RefsNativo en ' + $n); continue }
+        $refs = @($rf.Right.FindAll({ param($x) $x -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true) | ForEach-Object { $_.Value + '.dll' })
+        [void]$bloques.Add(@{ N = ('{0} / CodigoNativo' -f $n); C = $a.Right.Expression.Value; Ref = $refs })
     }
     foreach ($b in @(Get-ChildItem -LiteralPath $Carpeta -Filter '*.bat' -File)) {
         $txt = [IO.File]::ReadAllText($b.FullName)
@@ -43,7 +48,7 @@ try {
         $cs = Join-Path $tmp ('bloque{0}.cs' -f $k)
         [IO.File]::WriteAllText($cs, $b.C, [Text.UTF8Encoding]::new($true))
         $refs = @($b.Ref | ForEach-Object { '/r:' + $_ })
-        $salida = @(& $csc /nologo /target:library /langversion:5 /warn:4 /optimize+ ('/out:' + ($cs -replace '\.cs$', '.dll')) $refs $cs 2>&1 | ForEach-Object { [string]$_ })
+        $salida = @(& $csc /nologo /target:library /langversion:5 /warn:4 /optimize+ ('/lib:' + $wpf) ('/out:' + ($cs -replace '\.cs$', '.dll')) $refs $cs 2>&1 | ForEach-Object { [string]$_ })
         $adv = @($salida | Where-Object { $_ -match 'warning CS' })
         $err = @($salida | Where-Object { $_ -match 'error CS' })
         Comprobar ($err.Count -eq 0 -and $adv.Count -eq 0) ('{0}: {1} errores, {2} advertencias' -f $b.N, $err.Count, $adv.Count)

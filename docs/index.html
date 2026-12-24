@@ -2,6 +2,7 @@
 <html lang="es" data-tema="oscuro">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action https://github.com; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chauri Tune 8.0 · Optimizador gratis y de código abierto para Windows 10 y 11</title>
 <meta name="description" content="Optimizá Windows 10 y 11 sin romper nada: un único archivo .ps1 que podés leer, sin instalador ni telemetría propia y con cambios que se deshacen. Gratis y de código abierto (GPLv3).">
@@ -24,28 +25,11 @@
 <meta name="twitter:description" content="Gratis y de código abierto. Un solo archivo .ps1 legible, sin instalador ni telemetría propia y con cambios reversibles.">
 <meta name="twitter:image" content="https://chaurilabs.github.io/ChauriTune/assets/og-preview.png">
 <meta name="twitter:image:alt" content="Chauri Tune 8.0: la ventana principal y el panel rápido junto al reloj">
-<link rel="icon" href="assets/favicon.ico" sizes="16x16 24x24 32x32 48x48">
-<link rel="apple-touch-icon" href="assets/logo-256.png">
+<link rel="icon" href="assets/favicon.ico" sizes="16x16 20x20 24x24 32x32 48x48">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="stylesheet" href="styles.css">
-<script>
-/* Tema e idioma antes de pintar la página (app.js los guarda en localStorage al elegirlos). */
-(function () {
-  var d = document.documentElement, t = null, l = null;
-  try { t = localStorage.getItem('ct-tema'); l = localStorage.getItem('ct-idioma'); } catch (e) {}
-  if (!/^(oscuro|medianoche|claro|cereza|esmeralda)$/.test(t || '')) {
-    t = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'oscuro';
-  }
-  if (l !== 'es' && l !== 'en') {
-    var n = (navigator.languages && navigator.languages[0]) || navigator.language || 'es';
-    l = /^es\b/i.test(n) ? 'es' : 'en';
-  }
-  d.className += ' js';
-  d.setAttribute('data-tema', t);
-  if (l === 'en') { d.setAttribute('lang', 'en'); d.className += ' idioma-pendiente'; }
-  var s = { cereza: '-cereza', esmeralda: '-esmeralda' }[t];
-  if (s) { var i = document.querySelector('link[rel="icon"]'); if (i) i.setAttribute('href', 'assets/favicon' + s + '.ico'); }
-})();
-</script>
+<script src="tema.js"></script>
 <script type="application/ld+json" id="faqDatos">
 {
  "@context": "https://schema.org",
@@ -111,32 +95,55 @@
  ]
 }
 </script>
-<script src="app.js" defer onerror="document.documentElement.classList.remove('js')"></script>
+<script src="app.js" defer></script>
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" focusable="false">
-  <symbol id="i-descargar" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></symbol>
-  <symbol id="i-codigo" viewBox="0 0 24 24"><path d="m9 7.5-4.5 4.5L9 16.5m6-9 4.5 4.5-4.5 4.5"/></symbol>
-  <symbol id="i-escudo" viewBox="0 0 24 24"><path d="M12 3.5 5 6.2v5.1c0 4.3 2.9 8 7 9.2 4.1-1.2 7-4.9 7-9.2V6.2l-7-2.7Z"/><path d="m9 12 2.2 2.2L15.2 10"/></symbol>
-  <symbol id="i-paleta" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 0 0 0 17c1 0 1.7-.7 1.7-1.6 0-.5-.2-.8-.4-1.1-.3-.3-.5-.7-.5-1.1 0-.9.7-1.6 1.6-1.6h1.9a4.2 4.2 0 0 0 4.2-4.2c0-4.1-3.8-7.4-8.5-7.4Z"/><circle cx="7.6" cy="11.2" r=".9"/><circle cx="10.2" cy="7.6" r=".9"/><circle cx="14.6" cy="7.6" r=".9"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
-  <symbol id="i-cruz" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11m0-11-11 11"/></symbol>
-  <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></symbol>
-  <symbol id="i-subir" viewBox="0 0 24 24"><path d="M12 15.5v-11m0 0-4 4m4-4 4 4"/><path d="M4.5 14.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></symbol>
-  <symbol id="i-destello" viewBox="0 0 24 24"><path d="M12 3.5c.6 4.4 2.3 6.1 6.7 6.7-4.4.6-6.1 2.3-6.7 6.7-.6-4.4-2.3-6.1-6.7-6.7 4.4-.6 6.1-2.3 6.7-6.7Z"/><path d="M18.5 15.5c.2 1.5.8 2.1 2.3 2.3-1.5.2-2.1.8-2.3 2.3-.2-1.5-.8-2.1-2.3-2.3 1.5-.2 2.1-.8 2.3-2.3Z"/></symbol>
-  <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></symbol>
-  <symbol id="i-mosaicos" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/></symbol>
-  <symbol id="i-juego" viewBox="0 0 24 24"><path d="M7.8 7.5h8.4a4.8 4.8 0 0 1 4.8 4.8v1.2a2.9 2.9 0 0 1-5.2 1.8L14.6 14H9.4l-1.2 1.3A2.9 2.9 0 0 1 3 13.5v-1.2a4.8 4.8 0 0 1 4.8-4.8Z"/><path d="M8 9.8v3.4m-1.7-1.7h3.4"/><circle cx="15.6" cy="10.6" r=".7"/><circle cx="17.2" cy="12.4" r=".7"/></symbol>
-  <symbol id="i-restaurar" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9"/><path d="M12 8.5V12l2.5 1.8"/></symbol>
-  <symbol id="i-respaldo" viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8L14 3.5Z"/><path d="M14 3.5V8h4.5"/><path d="M10.5 11.5c-1.1 0-1.1.6-1.1 1.4s0 1.4-1 1.4c1 0 1 .6 1 1.4s0 1.4 1.1 1.4m3-5.6c1.1 0 1.1.6 1.1 1.4s0 1.4 1 1.4c-1 0-1 .6-1 1.4s0 1.4-1.1 1.4"/></symbol>
-  <symbol id="i-rescate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.4"/><path d="m6.4 6.4 3.2 3.2m4.8 4.8 3.2 3.2m0-11.2-3.2 3.2m-4.8 4.8-3.2 3.2"/></symbol>
-  <symbol id="i-texto" viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8L14 3.5Z"/><path d="M14 3.5V8h4.5M9 12.5h6M9 16h6"/></symbol>
-  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5m0-8.7v.1"/></symbol>
-  <symbol id="i-flecha" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
-  <symbol id="i-barra" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 15h17"/><path d="M6.6 17h.1m2.9 0h.1m2.9 0h.1m3.5 0h1.4"/></symbol>
-  <symbol id="i-herramienta" viewBox="0 0 24 24"><path d="M14.6 6.4a4.2 4.2 0 0 1 5.2-1.1l-2.6 2.6.3 1.6 1.6.3 1.1-1.1a4.2 4.2 0 0 1-5.6 4.4l-6.4 6.4a1.9 1.9 0 0 1-2.7-2.7l6.4-6.4a4.2 4.2 0 0 1 2.7-4Z"/></symbol>
-  <symbol id="i-externo" viewBox="0 0 24 24"><path d="M13.5 5H19v5.5M19 5l-8 8"/><path d="M16.5 14v3a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9.5a2 2 0 0 1 2-2h3"/></symbol>
-  <symbol id="i-charla" viewBox="0 0 24 24"><path d="M5.5 5h13a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2H12l-4.5 3.4v-3.4h-2a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="M8 9.3h8M8 12.3h5"/></symbol>
+  <symbol id="i-controles" viewBox="0 0 138 32"><path d="M18 16.5h10M64.5 11.5h9v9h-9zM110.5 11.5l9 9m0-9-9 9"/></symbol>
+  <!-- iconos:inicio -->
+  <symbol id="i-actividad" viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="2.6" fill="currentColor" fill-opacity=".17"/><path d="M5.6 10.4H7.4L9 7L11.2 13.4L12.7 10.4H14.4"/></symbol>
+  <symbol id="i-ajustes" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.5"/><path d="M8.05 4.33L8.34 2.17A8 8 0 0 1 11.66 2.17L11.95 4.33A6 6 0 0 1 13.94 5.47L15.95 4.65A8 8 0 0 1 17.61 7.53L15.89 8.86A6 6 0 0 1 15.89 11.14L17.61 12.47A8 8 0 0 1 15.95 15.35L13.94 14.53A6 6 0 0 1 11.95 15.67L11.66 17.83A8 8 0 0 1 8.34 17.83L8.05 15.67A6 6 0 0 1 6.06 14.53L4.05 15.35A8 8 0 0 1 2.39 12.47L4.11 11.14A6 6 0 0 1 4.11 8.86L2.39 7.53A8 8 0 0 1 4.05 4.65L6.06 5.47A6 6 0 0 1 8.05 4.33Z" fill="currentColor" fill-opacity=".17"/></symbol>
+  <symbol id="i-aplicacion" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2" fill="currentColor" fill-opacity=".17"/><path d="M2.5 7.5H17.5"/></symbol>
+  <symbol id="i-barra" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M2.5 12.2H17.5V14.5A2 2 0 0 1 15.5 16.5H4.5A2 2 0 0 1 2.5 14.5Z" fill="currentColor" fill-opacity=".17"/></symbol>
+  <symbol id="i-borrar" viewBox="0 0 20 20"><path d="M3.3 5.5H16.7M7.6 5.5V4.6A1.7 1.7 0 0 1 9.3 2.9H10.7A1.7 1.7 0 0 1 12.4 4.6V5.5"/><path d="M4.9 5.5L5.7 15.6A1.6 1.6 0 0 0 7.3 17H12.7A1.6 1.6 0 0 0 14.3 15.6L15.1 5.5" fill="currentColor" fill-opacity=".17"/><path d="M8.4 8.8V13.6M11.6 8.8V13.6"/></symbol>
+  <symbol id="i-carpeta" viewBox="0 0 20 20"><path d="M2.4 5.5A1.6 1.6 0 0 1 4 3.9H7.6L9.6 5.9H16A1.6 1.6 0 0 1 17.6 7.5V14.5A1.6 1.6 0 0 1 16 16.1H4A1.6 1.6 0 0 1 2.4 14.5Z" fill="currentColor" fill-opacity=".17"/></symbol>
+  <symbol id="i-charla" viewBox="0 0 20 20"><path d="M4.5 3.6H15.5A2 2 0 0 1 17.5 5.6V11.6A2 2 0 0 1 15.5 13.6H9.6L6 16.9V13.6H4.5A2 2 0 0 1 2.5 11.6V5.6A2 2 0 0 1 4.5 3.6Z" fill="currentColor" fill-opacity=".17"/></symbol>
+  <symbol id="i-check" viewBox="0 0 20 20"><path d="M3.8 10.4L8.1 14.7L16.2 5.8"/></symbol>
+  <symbol id="i-codigo" viewBox="0 0 20 20"><path d="M6.4 5.4L2.4 10L6.4 14.6M13.6 5.4L17.6 10L13.6 14.6M11.6 3.8L8.4 16.2"/></symbol>
+  <symbol id="i-comparar" viewBox="0 0 20 20"><path d="M4 6.8H16M12.8 3.6L16 6.8L12.8 10M16 13.2H4M7.2 10L4 13.2L7.2 16.4"/></symbol>
+  <symbol id="i-copiar" viewBox="0 0 20 20"><rect x="6.6" y="6.4" width="10" height="10.6" rx="2" fill="currentColor" fill-opacity=".17"/><path d="M4 13.4A1.3 1.3 0 0 1 3.3 12.1V5A2 2 0 0 1 5.3 3H11.9A1.3 1.3 0 0 1 13.2 3.8"/></symbol>
+  <symbol id="i-cruz" viewBox="0 0 20 20"><path d="M5 5L15 15M15 5L5 15"/></symbol>
+  <symbol id="i-descargar" viewBox="0 0 20 20"><path d="M10 3V12.6M5.7 8.4L10 12.7L14.3 8.4M3.4 13.6V15A1.9 1.9 0 0 0 5.3 16.9H14.7A1.9 1.9 0 0 0 16.6 15V13.6"/></symbol>
+  <symbol id="i-deshacer" viewBox="0 0 20 20"><path d="M7.4 3.8L3.4 7.8L7.4 11.8M3.4 7.8H12A4.5 4.5 0 0 1 12 16.8H8"/></symbol>
+  <symbol id="i-destello" viewBox="0 0 20 20"><path d="M8.2 4.2C8.7 8 10.2 9.5 14 10C10.2 10.5 8.7 12 8.2 15.8C7.7 12 6.2 10.5 2.4 10C6.2 9.5 7.7 8 8.2 4.2Z" fill="currentColor" fill-opacity=".17"/><path d="M15 2.4V6M13.2 4.2H16.8M15.4 13.6V16.8M13.8 15.2H17"/></symbol>
+  <symbol id="i-escudo" viewBox="0 0 20 20"><path d="M10 2.4L16.6 4.8V9.4C16.6 13.4 13.8 16.2 10 17.6C6.2 16.2 3.4 13.4 3.4 9.4V4.8Z" fill="currentColor" fill-opacity=".17"/><path d="M7 9.8L9.2 12L13.2 7.7"/></symbol>
+  <symbol id="i-externo" viewBox="0 0 20 20"><path d="M9 4H5.4A1.9 1.9 0 0 0 3.5 5.9V14.6A1.9 1.9 0 0 0 5.4 16.5H14.1A1.9 1.9 0 0 0 16 14.6V11M12 3.4H16.6V8M16.4 3.6L10 10"/></symbol>
+  <symbol id="i-flecha" viewBox="0 0 20 20"><path d="M7.5 4.5L13 10L7.5 15.5"/></symbol>
+  <symbol id="i-herramienta" viewBox="0 0 20 20"><path d="M16.9 6.2L13.9 9.2L11.3 8.7L10.8 6.1L13.8 3.1A4.7 4.7 0 0 0 7.9 9L3.3 13.6A2.2 2.2 0 0 0 6.4 16.7L11 12.1A4.7 4.7 0 0 0 16.9 6.2Z" fill="currentColor" fill-opacity=".17"/></symbol>
+  <symbol id="i-imagen" viewBox="0 0 20 20"><rect x="2.5" y="3.5" width="15" height="13" rx="2" fill="currentColor" fill-opacity=".17"/><path d="M3 14.8L7.4 9.9L10.8 13.2L13 11.2L17 15"/><circle cx="13" cy="7.2" r="1.3" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-info" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.3" fill="currentColor" fill-opacity=".17"/><path d="M10 9.4V13.8"/><circle cx="10" cy="6.5" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-inicio" viewBox="0 0 20 20"><path d="M3.4 8.7L10 3L16.6 8.7V15.3A1.5 1.5 0 0 1 15.1 16.8H12.2V11.6H7.8V16.8H4.9A1.5 1.5 0 0 1 3.4 15.3Z" fill="currentColor" fill-opacity=".17"/></symbol>
+  <symbol id="i-juego" viewBox="0 0 20 20"><path d="M6.5 5.8H13.5C16 5.8 17 8 17.7 11.5C18.1 14 17.2 15.6 15.8 15.6C14.2 15.6 13.6 13.4 12.3 13.4H7.7C6.4 13.4 5.8 15.6 4.2 15.6C2.8 15.6 1.9 14 2.3 11.5C3 8 4 5.8 6.5 5.8Z" fill="currentColor" fill-opacity=".17"/><path d="M7 8V11.2M5.4 9.6H8.6"/><circle cx="12.2" cy="10.7" r="1" fill="currentColor" stroke="none"/><circle cx="14.4" cy="8.5" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-luna" viewBox="0 0 20 20"><path d="M8 2.9A7.4 7.4 0 1 0 17.1 12A6.6 6.6 0 0 1 8 2.9Z" fill="currentColor" fill-opacity=".17"/></symbol>
+  <symbol id="i-lupa" viewBox="0 0 20 20"><circle cx="8.7" cy="8.7" r="5.5"/><path d="M12.8 12.8L17 17"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 20 20"><path d="M3 3V15A2 2 0 0 0 5 17H17.2M6.2 12.6L9 8.8L11.8 11.2L16.6 5"/></symbol>
+  <symbol id="i-mosaicos" viewBox="0 0 20 20"><rect x="3" y="3" width="5.8" height="5.8" rx="1.5" fill="currentColor" fill-opacity=".17"/><rect x="11.2" y="3" width="5.8" height="5.8" rx="1.5" fill="currentColor" fill-opacity=".17"/><rect x="3" y="11.2" width="5.8" height="5.8" rx="1.5" fill="currentColor" fill-opacity=".17"/><rect x="11.2" y="11.2" width="5.8" height="5.8" rx="1.5" fill="currentColor" fill-opacity=".17"/></symbol>
+  <symbol id="i-mundo" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.3" fill="currentColor" fill-opacity=".17"/><path d="M2.7 10H17.3M10 2.7C6 7 6 13 10 17.3C14 13 14 7 10 2.7"/></symbol>
+  <symbol id="i-paleta" viewBox="0 0 20 20"><path d="M10 2.6C5.8 2.6 2.6 5.8 2.6 10C2.6 14.2 5.8 17.4 9.6 17.4C11.3 17.4 11.7 16.2 11.2 15.1C10.6 13.7 11.3 12.5 12.9 12.5H14.6C16.3 12.5 17.4 11.3 17.4 9.6C17.4 5.5 14.1 2.6 10 2.6Z" fill="currentColor" fill-opacity=".17"/><circle cx="6.3" cy="9.7" r="1.1" fill="currentColor" stroke="none"/><circle cx="8.3" cy="6.3" r="1.1" fill="currentColor" stroke="none"/><circle cx="12.3" cy="6.3" r="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pregunta" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.3" fill="currentColor" fill-opacity=".17"/><path d="M7.8 7.9A2.2 2.2 0 1 1 10.9 9.9C10.3 10.2 10 10.6 10 11.5"/><circle cx="10" cy="14" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-red" viewBox="0 0 20 20"><path d="M2.8 8.2A10 10 0 0 1 17.2 8.2M5.4 11.2A6.4 6.4 0 0 1 14.6 11.2"/><circle cx="10" cy="14.8" r="1.4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-reloj" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.3" fill="currentColor" fill-opacity=".17"/><path d="M10 5.6V10.2L13.2 12"/></symbol>
+  <symbol id="i-rescate" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.3"/><circle cx="10" cy="10" r="3"/><path d="M10 1.6V4.4M10 15.6V18.4M1.6 10H4.4M15.6 10H18.4"/></symbol>
+  <symbol id="i-respaldo" viewBox="0 0 20 20"><path d="M3.3 5A1.7 1.7 0 0 1 5 3.3H13.4L16.7 6.6V15A1.7 1.7 0 0 1 15 16.7H5A1.7 1.7 0 0 1 3.3 15Z" fill="currentColor" fill-opacity=".17"/><path d="M6.8 3.3V7.3H12.4V3.3M6.2 16.7V11.5H13.8V16.7"/></symbol>
+  <symbol id="i-restaurar" viewBox="0 0 20 20"><path d="M4.2 6.4A7 7 0 1 1 3 10.4M3.6 2.6V6.7H7.7M10 6.2V10.4L12.8 12"/></symbol>
+  <symbol id="i-salud" viewBox="0 0 20 20"><path d="M10 16.9C7.5 15 2.5 11.6 2.5 7.6C2.5 5.1 4.3 3.5 6.4 3.5C7.9 3.5 9.2 4.3 10 5.7C10.8 4.3 12.1 3.5 13.6 3.5C15.7 3.5 17.5 5.1 17.5 7.6C17.5 11.6 12.5 15 10 16.9Z" fill="currentColor" fill-opacity=".17"/><path d="M5.6 9.6H7.6L9.1 7.4L10.9 11.8L12.4 9.6H14.4"/></symbol>
+  <symbol id="i-sol" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.6" fill="currentColor" fill-opacity=".17"/><path d="M10 2V3.4M10 16.6V18M2 10H3.4M16.6 10H18M4.3 4.3L5.3 5.3M14.7 14.7L15.7 15.7M4.3 15.7L5.3 14.7M14.7 5.3L15.7 4.3"/></symbol>
+  <symbol id="i-subir" viewBox="0 0 20 20"><path d="M10 12.6V3M5.7 7.3L10 3L14.3 7.3M3.4 13.6V15A1.9 1.9 0 0 0 5.3 16.9H14.7A1.9 1.9 0 0 0 16.6 15V13.6"/></symbol>
+  <symbol id="i-texto" viewBox="0 0 20 20"><path d="M4.8 4.2A1.7 1.7 0 0 1 6.5 2.5H11.4L15.4 6.5V15.8A1.7 1.7 0 0 1 13.7 17.5H6.5A1.7 1.7 0 0 1 4.8 15.8Z" fill="currentColor" fill-opacity=".17"/><path d="M11.2 2.6V6.7H15.3M7.8 10.4H12.6M7.8 13.4H12.6"/></symbol>
+  <symbol id="i-ver" viewBox="0 0 20 20"><path d="M2 10C4.2 6.2 7 4.6 10 4.6C13 4.6 15.8 6.2 18 10C15.8 13.8 13 15.4 10 15.4C7 15.4 4.2 13.8 2 10Z" fill="currentColor" fill-opacity=".17"/><circle cx="10" cy="10" r="2.6"/></symbol>
+  <symbol id="i-volumen" viewBox="0 0 20 20"><path d="M2.8 7.8H5.8L10 4V16L5.8 12.2H2.8Z" fill="currentColor" fill-opacity=".17"/><path d="M12.8 7.4A3.8 3.8 0 0 1 12.8 12.6M15 5A7.2 7.2 0 0 1 15 15"/></symbol>
+  <symbol id="i-windows" viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="2" fill="currentColor" fill-opacity=".17"/><path d="M10 3V17M3 10H17"/></symbol>
+  <!-- iconos:fin -->
 </svg>
 <a class="saltar" href="#contenido" data-t="saltar">Ir al contenido</a>
 
@@ -181,122 +188,133 @@
 
 <main id="contenido">
   <section class="hero" id="inicio" aria-labelledby="heroTitulo">
-    <div class="contenedor">
+    <div class="contenedor hero-in">
       <div class="hero-texto">
-        <p class="etiqueta" data-t="heroEtiqueta">Versión 8.0 · Gratis y de código abierto (GPLv3)</p>
+        <p class="etiqueta"><svg class="ic" aria-hidden="true"><use href="#i-destello"/></svg><span data-t="heroEtiqueta">Versión 8.0 · Gratis y de código abierto (GPLv3)</span></p>
         <h1 id="heroTitulo" data-t="heroTitulo">Optimizá Windows 10 y 11 sin romper nada</h1>
-        <p class="lead" data-t-html="heroLead">Chauri Tune es un optimizador <strong>gratuito y de código abierto</strong> que entra en un único archivo <code>.ps1</code> legible en texto plano: <strong>sin instalador, sin telemetría propia</strong> y con cambios que se deshacen.</p>
-        <ul class="chips">
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="chip1">Un solo archivo .ps1</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="chip2">Sin instalador</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="chip3">Sin telemetría</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="chip4">Cambios reversibles</span></li>
-        </ul>
+        <p class="lead" data-t-html="heroLead">Un optimizador completo que entra en <strong>un solo archivo <code>.ps1</code> que podés leer</strong>: sin instalador, sin telemetría propia y con cambios que se deshacen.</p>
         <div class="acciones">
-          <a class="btn btn-principal btn-grande" data-enlace="zip" href="https://github.com/ChauriLabs/ChauriTune/releases/latest/download/ChauriTune-8.0.zip">
+          <a class="btn btn-principal btn-grande" data-enlace="zip" href="https://github.com/ChauriLabs/ChauriTune/releases/download/v8.0/ChauriTune-8.0.zip">
             <svg class="ic" aria-hidden="true"><use href="#i-descargar"/></svg>
             <span class="btn-textos"><span data-t="heroDescargar">Descargar Chauri Tune 8.0</span><small data-t="heroPeso">ChauriTune-8.0.zip · 672 KB</small></span>
           </a>
           <a class="btn btn-grande" data-enlace="repo" href="https://github.com/ChauriLabs/ChauriTune">
             <svg class="ic" aria-hidden="true"><use href="#i-codigo"/></svg><span data-t="heroCodigo">Ver el código fuente</span>
           </a>
-          <a class="btn btn-grande" data-enlace="vt" href="https://www.virustotal.com/gui/file/ed9ad85fcdeac66f01c47dba28f64f563acebb60dc7f95421b1b48edb0b91feb">
-            <svg class="ic" aria-hidden="true"><use href="#i-escudo"/></svg><span data-t="heroVT">Análisis en VirusTotal</span>
-          </a>
         </div>
-        <p class="nota" data-t-html="heroNota">Para Windows 11 y Windows 10 (1809 o posterior), con el PowerShell que ya trae Windows. <a href="#verificar">Verificá la huella SHA-256</a>.</p>
+        <p class="nota" data-t-html="heroNota">Para Windows 11 y Windows 10 (1809 o posterior), con el PowerShell que ya trae Windows. Antes de abrirlo, <a href="#verificar">verificá la huella SHA-256</a> o mirá su <a data-enlace="vt" href="https://www.virustotal.com/gui/file/efdaa26d5e013edbe117dcdf523f3412b35c81e635ff5600696825765b35069d">análisis en VirusTotal</a>.</p>
       </div>
       <div class="hero-visual">
-        <div class="cap-hero" role="img" aria-label="Chauri Tune en modo avanzado: la pestaña Inicio con las optimizaciones en efecto y el antes y después" data-t-attr="aria-label:altHero"></div>
-        <div class="cap-panel" role="img" aria-label="El panel rápido junto al reloj, con las esquinas transparentes" data-t-attr="aria-label:altHeroPanel"></div>
+        <div class="ventana">
+          <div class="ventana-barra" aria-hidden="true"><span class="logo"></span><span>Chauri Tune</span><svg class="controles"><use href="#i-controles"/></svg></div>
+          <div class="cap-hero" role="img" aria-label="Chauri Tune en modo avanzado: la pestaña Inicio con el anillo de estado, la última optimización y los datos del equipo" data-t-attr="aria-label:altHero"></div>
+        </div>
+        <div class="cap-panel" role="img" aria-label="El panel rápido junto al reloj, con sus mosaicos" data-t-attr="aria-label:altHeroPanel"></div>
       </div>
+    </div>
+    <div class="contenedor">
+      <ul class="ficha">
+        <li><svg class="ic" aria-hidden="true"><use href="#i-texto"/></svg><strong data-t="ficha1">1 archivo .ps1</strong><span data-t="ficha1b">Texto plano, sin instalador</span></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-ajustes"/></svg><strong data-t="ficha2">203 ajustes</strong><span data-t="ficha2b">Explicados uno por uno</span></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-deshacer"/></svg><strong data-t="ficha3">Reversible</strong><span data-t="ficha3b">Guarda el valor original</span></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-mundo"/></svg><strong data-t="ficha4">0 conexiones propias</strong><span data-t="ficha4b">Sin telemetría</span></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-reloj"/></svg><strong data-t="ficha5">14–35 MB junto al reloj</strong><span data-t="ficha5b">0 % de uso en reposo</span></li>
+      </ul>
     </div>
   </section>
 
-  <section class="seccion" id="funciones" aria-labelledby="funcionesTitulo">
+  <section class="seccion banda" id="funciones" aria-labelledby="funcionesTitulo">
     <div class="contenedor">
       <header class="titulo-seccion">
-        <p class="antetitulo" data-t="funcionesAnte">Funciones principales</p>
-        <h2 id="funcionesTitulo" data-t="funcionesTitulo">Simple para empezar, completo cuando lo necesitás</h2>
+        <div>
+          <p class="antetitulo"><svg class="ic" aria-hidden="true"><use href="#i-destello"/></svg><span data-t="funcionesAnte">Funciones principales</span></p>
+          <h2 id="funcionesTitulo" data-t="funcionesTitulo">Simple para empezar, completo cuando lo necesitás</h2>
+        </div>
         <p data-t="funcionesIntro">Optimizá en dos minutos respondiendo unas preguntas o revisá ajuste por ajuste. Pasás de un modo al otro cuando quieras (Ctrl + M).</p>
       </header>
       <div class="funciones">
-        <article class="tarjeta">
-          <div class="icono-tarjeta"><svg class="ic ic-grande" aria-hidden="true"><use href="#i-destello"/></svg></div>
-          <h3 data-t="f1Titulo">Modo Simple</h3>
-          <p class="dato" data-t="f1Dato">Hasta 6 preguntas · 1 botón</p>
-          <p data-t="f1Texto">Un asistente sin palabras técnicas decide qué te conviene: para qué usás la PC y si usás Bluetooth, impresora, Xbox, Copilot o una VPN. Las preguntas que se deducen de tu equipo se saltan.</p>
-          <ul class="lista-check">
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f1a">«Optimizar ahora» crea un punto de restauración y aplica todo.</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f1b">Tarjeta «Antes y después» (arranque, procesos, servicios, memoria y espacio) lista para exportar como imagen y compartir.</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f1c">«Deshacer la última optimización» con un clic.</span></li>
-          </ul>
-          <a class="ver-captura" href="#capturas" data-ir="modo-simple"><span data-t="verCaptura">Ver captura</span><svg class="ic" aria-hidden="true"><use href="#i-flecha"/></svg></a>
+        <article class="tarjeta funcion ancha">
+          <div class="tarima tarima-rec-estado"><img class="pieza" data-cap="rec-estado" data-temas src="assets/rec-estado-oscuro.webp" width="700" height="202" loading="lazy" decoding="async" alt="El estado de la PC: un anillo con el porcentaje, las mejoras activas y el botón principal" data-t-attr="alt:altRecEstado"><img class="pieza pieza-2" data-cap="placa" data-temas src="assets/placa-oscuro.webp" width="1920" height="1080" loading="lazy" decoding="async" alt="La imagen «Antes y después» que arma la app para compartir" data-t-attr="alt:altPlaca"></div>
+          <div class="funcion-texto">
+            <div class="funcion-cab"><span class="icono-tarjeta"><svg class="ic" aria-hidden="true"><use href="#i-destello"/></svg></span><div><h3 data-t="f1Titulo">Modo Simple</h3><p class="dato" data-t="f1Dato">Hasta 6 preguntas · 1 botón</p></div></div>
+            <p data-t="f1Texto">Un asistente sin palabras técnicas decide qué te conviene: para qué usás la PC y si usás Bluetooth, impresora, Xbox, Copilot o una VPN. Las preguntas que se deducen de tu equipo se saltan.</p>
+            <ul class="lista-check">
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f1a">«Optimizar ahora» crea un punto de restauración y aplica todo.</span></li>
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f1b">Tarjeta «Antes y después» (arranque, procesos, servicios, memoria y espacio) lista para exportar como imagen y compartir.</span></li>
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f1c">«Deshacer la última optimización» con un clic.</span></li>
+            </ul>
+            <a class="ver-captura" href="#capturas" data-ir="modo-simple"><span data-t="verCaptura">Ver captura</span><svg class="ic" aria-hidden="true"><use href="#i-flecha"/></svg></a>
+          </div>
         </article>
-        <article class="tarjeta">
-          <div class="icono-tarjeta"><svg class="ic ic-grande" aria-hidden="true"><use href="#i-ajustes"/></svg></div>
-          <h3 data-t="f2Titulo">Modo Avanzado</h3>
-          <p class="dato" data-t="f2Dato">203 ajustes explicados</p>
-          <p data-t="f2Texto">Privacidad, rendimiento, procesador, placa de video, red y mantenimiento. Cada ajuste dice si te conviene y si es seguro, y «Ver qué cambia ›» muestra el cambio exacto. Se ven los que aplican a tu Windows y a tu equipo.</p>
-          <ul class="lista-check">
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f2a">Perfiles Básico, Gaming, Producción, Trabajo y Mínimo, más los tuyos (se exportan a otra PC).</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f2b">Instalador de programas con winget y desinstalador que comprueba que se hayan ido de verdad.</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f2c">Arranque y Servicios: lo que inicia con Windows, con los esenciales protegidos y vuelta atrás.</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f2d">Arranca en modo simulación: ves qué haría sin cambiar nada.</span></li>
-          </ul>
-          <a class="ver-captura" href="#capturas" data-ir="ajustes"><span data-t="verCaptura">Ver captura</span><svg class="ic" aria-hidden="true"><use href="#i-flecha"/></svg></a>
+        <article class="tarjeta funcion angosta">
+          <div class="tarima tarima-rec-ajuste"><img class="pieza" data-cap="rec-ajuste" data-temas src="assets/rec-ajuste-oscuro.webp" width="500" height="180" loading="lazy" decoding="async" alt="Un ajuste con lo que hace, si es seguro y «Ver qué cambia»" data-t-attr="alt:altRecAjuste"></div>
+          <div class="funcion-texto">
+            <div class="funcion-cab"><span class="icono-tarjeta"><svg class="ic" aria-hidden="true"><use href="#i-ajustes"/></svg></span><div><h3 data-t="f2Titulo">Modo Avanzado</h3><p class="dato" data-t="f2Dato">203 ajustes explicados</p></div></div>
+            <p data-t="f2Texto">Privacidad, rendimiento, procesador, placa de video, red y mantenimiento. Cada ajuste dice si te conviene y si es seguro, y «Ver qué cambia ›» muestra el cambio exacto. Se ven los que aplican a tu Windows y a tu equipo.</p>
+            <ul class="lista-check">
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f2a">Perfiles Básico, Gaming, Producción, Trabajo y Mínimo, más los tuyos (se exportan a otra PC).</span></li>
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f2b">Instalador de programas con winget y desinstalador que comprueba que se hayan ido de verdad.</span></li>
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f2c">Arranque y Servicios: lo que inicia con Windows, con los esenciales protegidos y vuelta atrás.</span></li>
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f2d">Arranca en modo simulación: ves qué haría sin cambiar nada.</span></li>
+            </ul>
+            <a class="ver-captura" href="#capturas" data-ir="ajustes"><span data-t="verCaptura">Ver captura</span><svg class="ic" aria-hidden="true"><use href="#i-flecha"/></svg></a>
+          </div>
         </article>
-        <article class="tarjeta">
-          <div class="icono-tarjeta"><svg class="ic ic-grande" aria-hidden="true"><use href="#i-barra"/></svg></div>
-          <h3 data-t="fbTitulo">Barra de tareas a tu gusto</h3>
-          <p class="dato" data-t="fbDato">15 opciones · nada queda corriendo</p>
-          <p data-t="fbTexto">Todo lo de la barra de tareas en un solo grupo, con las opciones que ya traen Windows 10 y 11. Se guarda lo que tenías y, si lo deshacés, vuelve exactamente igual.</p>
-          <ul class="lista-check">
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="fba">Íconos y botón Inicio a la izquierda, botones sin agrupar y con su nombre, e íconos pequeños.</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="fbb">«Finalizar tarea» con el clic derecho, segundos en el reloj y cada monitor con sus ventanas.</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="fbc">Sin Widgets, Chat, contadores ni destellos, si no los querés.</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="fbd">Las que son a gusto nunca se marcan solas.</span></li>
-          </ul>
-          <a class="ver-captura" href="#capturas" data-ir="ajustes"><span data-t="verCaptura">Ver captura</span><svg class="ic" aria-hidden="true"><use href="#i-flecha"/></svg></a>
+        <article class="tarjeta funcion angosta">
+          <div class="tarima tarima-rec-barra"><img class="pieza" data-cap="rec-barra" data-temas src="assets/rec-barra-oscuro.webp" width="500" height="146" loading="lazy" decoding="async" alt="El ajuste «Barra de tareas alineada a la izquierda»" data-t-attr="alt:altRecBarra"><div class="mini-barra mini-izquierda" aria-hidden="true"><span class="mini-iconos"><svg class="ic"><use href="#i-windows"/></svg><svg class="ic"><use href="#i-lupa"/></svg><svg class="ic"><use href="#i-carpeta"/></svg><svg class="ic"><use href="#i-mundo"/></svg></span><span class="mini-reloj"><span class="logo"></span><svg class="ic"><use href="#i-red"/></svg><svg class="ic"><use href="#i-volumen"/></svg><span>21:40:12<br>22/12/2026</span></span></div></div>
+          <div class="funcion-texto">
+            <div class="funcion-cab"><span class="icono-tarjeta"><svg class="ic" aria-hidden="true"><use href="#i-barra"/></svg></span><div><h3 data-t="fbTitulo">Barra de tareas a tu gusto</h3><p class="dato" data-t="fbDato">15 opciones · nada queda corriendo</p></div></div>
+            <p data-t="fbTexto">Todo lo de la barra de tareas en un solo grupo, con las opciones que ya traen Windows 10 y 11. Se guarda lo que tenías y, si lo deshacés, vuelve exactamente igual.</p>
+            <ul class="lista-check">
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="fba">Íconos y botón Inicio a la izquierda, botones sin agrupar y con su nombre, e íconos pequeños.</span></li>
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="fbb">«Finalizar tarea» con el clic derecho, segundos en el reloj y cada monitor con sus ventanas.</span></li>
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="fbc">Sin Widgets, Chat, contadores ni destellos, si no los querés.</span></li>
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="fbd">Las que son a gusto nunca se marcan solas.</span></li>
+            </ul>
+            <a class="ver-captura" href="#capturas" data-ir="ajustes"><span data-t="verCaptura">Ver captura</span><svg class="ic" aria-hidden="true"><use href="#i-flecha"/></svg></a>
+          </div>
         </article>
-        <article class="tarjeta">
-          <div class="icono-tarjeta"><svg class="ic ic-grande" aria-hidden="true"><use href="#i-mosaicos"/></svg></div>
-          <h3 data-t="f3Titulo">Panel rápido junto al reloj</h3>
-          <p class="dato" data-t="f3Dato">≈ 14–35 MB en la bandeja · 0 % de procesador</p>
-          <p data-t="f3Texto">Al cerrar la ventana, Chauri Tune puede quedar junto al reloj usando muy poca memoria. Un clic en su ícono abre un panel al estilo de Windows 11, con los colores de tu tema.</p>
-          <ul class="lista-check">
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f3a">Mosaicos que se intercambian arrastrando uno sobre otro; con el engranaje elegís cuáles ver.</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f3b">Audio, micrófono, brillo y frecuencia de la pantalla (Hz) a un clic.</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f3c">Mantener despierta la PC, tema claro u oscuro de Windows y una ventana siempre visible (Ctrl + Alt + T).</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f3d">Monitor chico, Reproductor y Liberar RAM a mano. Ctrl + Alt + C lo abre desde cualquier programa.</span></li>
-          </ul>
-          <a class="ver-captura" href="#capturas" data-ir="panel-rapido"><span data-t="verCaptura">Ver captura</span><svg class="ic" aria-hidden="true"><use href="#i-flecha"/></svg></a>
+        <article class="tarjeta funcion ancha funcion-panel">
+          <div class="tarima tarima-panel-rapido"><img class="pieza pieza-2" data-cap="monitor-chico" data-temas src="assets/monitor-chico-oscuro.webp" width="318" height="382" loading="lazy" decoding="async" alt=""><img class="pieza" data-cap="panel-rapido" data-temas src="assets/panel-rapido-oscuro.webp" width="432" height="577" loading="lazy" decoding="async" alt="El panel rápido abierto junto al reloj" data-t-attr="alt:altRecPanel"><div class="mini-barra" aria-hidden="true"><span class="mini-iconos"><svg class="ic"><use href="#i-windows"/></svg><svg class="ic"><use href="#i-lupa"/></svg><svg class="ic"><use href="#i-carpeta"/></svg><svg class="ic"><use href="#i-mundo"/></svg></span><span class="mini-reloj"><span class="logo"></span><svg class="ic"><use href="#i-red"/></svg><svg class="ic"><use href="#i-volumen"/></svg><span>21:40<br>22/12/2026</span></span></div></div>
+          <div class="funcion-texto">
+            <div class="funcion-cab"><span class="icono-tarjeta"><svg class="ic" aria-hidden="true"><use href="#i-mosaicos"/></svg></span><div><h3 data-t="f3Titulo">Panel rápido junto al reloj</h3><p class="dato" data-t="f3Dato">≈ 14–35 MB en la bandeja · 0 % de procesador</p></div></div>
+            <p data-t="f3Texto">Al cerrar la ventana, Chauri Tune puede quedar junto al reloj usando muy poca memoria. Un clic en su ícono abre un panel al estilo de Windows 11, con los colores de tu tema.</p>
+            <ul class="lista-check">
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f3a">Mosaicos que se intercambian arrastrando uno sobre otro; con el engranaje elegís cuáles ver.</span></li>
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f3b">Audio, micrófono, brillo y frecuencia de la pantalla (Hz) a un clic.</span></li>
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f3c">Mantener despierta la PC, tema claro u oscuro de Windows y una ventana siempre visible (Ctrl + Alt + T).</span></li>
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f3d">Monitor chico, Reproductor y Liberar RAM a mano. Ctrl + Alt + C lo abre desde cualquier programa.</span></li>
+            </ul>
+            <a class="ver-captura" href="#capturas" data-ir="panel-rapido"><span data-t="verCaptura">Ver captura</span><svg class="ic" aria-hidden="true"><use href="#i-flecha"/></svg></a>
+          </div>
         </article>
-        <article class="tarjeta">
-          <div class="icono-tarjeta"><svg class="ic ic-grande" aria-hidden="true"><use href="#i-juego"/></svg></div>
-          <h3 data-t="f4Titulo">Juegos y Modo Partida</h3>
-          <p class="dato" data-t="f4Dato">1 clic para jugar · todo vuelve al terminar</p>
-          <p data-t="f4Texto">Modo partida prepara la PC para jugar: plan de alto rendimiento, Hz al máximo, sin notificaciones y, si hace falta, memoria en espera vaciada. Al terminar, todo vuelve a como estaba.</p>
-          <ul class="lista-check">
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f4a">En cada juego instalado: «GPU alta» (siempre la placa más potente) y «Sin FSO» (sin optimizaciones de pantalla completa).</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f4b">Modo partida cierra solo lo que vos elijas y vuelve todo a la normalidad, incluso después de un corte de luz.</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f4c">Modo presentación: escritorio sin íconos ni notificaciones para compartir pantalla o transmitir.</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f4d">Nunca toca la prioridad de juegos con anti-cheat.</span></li>
-          </ul>
-          <a class="ver-captura" href="#capturas" data-ir="juegos"><span data-t="verCaptura">Ver captura</span><svg class="ic" aria-hidden="true"><use href="#i-flecha"/></svg></a>
+        <article class="tarjeta funcion ancha">
+          <div class="tarima tarima-rec-juegos"><img class="pieza" data-cap="rec-juegos" data-temas src="assets/rec-juegos-oscuro.webp" width="860" height="230" loading="lazy" decoding="async" alt="Seis juegos detectados, con su plataforma y los botones «GPU alta» y «Sin FSO»" data-t-attr="alt:altRecJuegos"></div>
+          <div class="funcion-texto">
+            <div class="funcion-cab"><span class="icono-tarjeta"><svg class="ic" aria-hidden="true"><use href="#i-juego"/></svg></span><div><h3 data-t="f4Titulo">Juegos y Modo Partida</h3><p class="dato" data-t="f4Dato">1 clic para jugar · todo vuelve al terminar</p></div></div>
+            <p data-t="f4Texto">Modo partida prepara la PC para jugar: plan de alto rendimiento, Hz al máximo, sin notificaciones y, si hace falta, memoria en espera vaciada. Al terminar, todo vuelve a como estaba.</p>
+            <ul class="lista-check">
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f4a">En cada juego instalado: «GPU alta» (siempre la placa más potente) y «Sin FSO» (sin optimizaciones de pantalla completa).</span></li>
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f4b">Modo partida cierra solo lo que vos elijas y vuelve todo a la normalidad, incluso después de un corte de luz.</span></li>
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f4c">Modo presentación: escritorio sin íconos ni notificaciones para compartir pantalla o transmitir.</span></li>
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="f4d">Nunca toca la prioridad de juegos con anti-cheat.</span></li>
+            </ul>
+            <a class="ver-captura" href="#capturas" data-ir="juegos"><span data-t="verCaptura">Ver captura</span><svg class="ic" aria-hidden="true"><use href="#i-flecha"/></svg></a>
+          </div>
         </article>
-        <article class="tarjeta">
-          <div class="icono-tarjeta"><svg class="ic ic-grande" aria-hidden="true"><use href="#i-herramienta"/></svg></div>
-          <h3 data-t="fuTitulo">Utilidades para todos los días</h3>
-          <p class="dato" data-t="fuDato">Solo cuando las pedís</p>
-          <p data-t="fuTexto">Lo que solés buscar en programas aparte, hecho con funciones del propio Windows y sin instalar nada.</p>
-          <ul class="lista-check">
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="fua">¿Qué programa usa un archivo?: para cuando Windows no te deja borrarlo o moverlo.</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="fub">Archivos olvidados: descargas de más de 500 MB, volcados, Windows.old y cachés. Busca y muestra, no borra.</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="fuc">Red y entorno de Windows: un proxy que quedó activo, el archivo hosts y carpetas de PATH que ya no existen.</span></li>
-            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="fud">En Instalar, las suites de Microsoft: PowerToys y Sysinternals.</span></li>
-          </ul>
-          <a class="ver-captura" href="#capturas" data-ir="instalar"><span data-t="verCaptura">Ver captura</span><svg class="ic" aria-hidden="true"><use href="#i-flecha"/></svg></a>
+        <article class="tarjeta funcion angosta">
+          <div class="tarima tarima-rec-archivo"><img class="pieza" data-cap="rec-archivo" data-temas src="assets/rec-archivo-oscuro.webp" width="620" height="297" loading="lazy" decoding="async" alt="La herramienta que dice qué programa está usando un archivo" data-t-attr="alt:altRecArchivo"></div>
+          <div class="funcion-texto">
+            <div class="funcion-cab"><span class="icono-tarjeta"><svg class="ic" aria-hidden="true"><use href="#i-herramienta"/></svg></span><div><h3 data-t="fuTitulo">Utilidades para todos los días</h3><p class="dato" data-t="fuDato">Solo cuando las pedís</p></div></div>
+            <p data-t="fuTexto">Lo que solés buscar en programas aparte, hecho con funciones del propio Windows y sin instalar nada.</p>
+            <ul class="lista-check">
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="fua">¿Qué programa usa un archivo?: para cuando Windows no te deja borrarlo o moverlo.</span></li>
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="fub">Archivos olvidados: descargas de más de 500 MB, volcados, Windows.old y cachés. Busca y muestra, no borra.</span></li>
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="fuc">Red y entorno de Windows: un proxy que quedó activo, el archivo hosts y carpetas de PATH que ya no existen.</span></li>
+              <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span data-t="fud">En Instalar, las suites de Microsoft: PowerToys y Sysinternals.</span></li>
+            </ul>
+            <a class="ver-captura" href="#capturas" data-ir="instalar"><span data-t="verCaptura">Ver captura</span><svg class="ic" aria-hidden="true"><use href="#i-flecha"/></svg></a>
+          </div>
         </article>
       </div>
     </div>
@@ -305,99 +323,201 @@
   <section class="seccion" id="capturas" aria-labelledby="capturasTitulo">
     <div class="contenedor">
       <header class="titulo-seccion">
-        <p class="antetitulo" data-t="capturasAnte">Capturas</p>
-        <h2 id="capturasTitulo" data-t="capturasTitulo">Así se ve Chauri Tune 8.0</h2>
-        <p data-t="capturasIntro">Capturas reales de la app. Siguen el tema que elijas arriba: con Claro se ven en claro y con los demás temas, en oscuro.</p>
+        <div>
+          <p class="antetitulo"><svg class="ic" aria-hidden="true"><use href="#i-imagen"/></svg><span data-t="capturasAnte">Capturas</span></p>
+          <h2 id="capturasTitulo" data-t="capturasTitulo">Así se ve Chauri Tune 8.0</h2>
+        </div>
+        <p data-t="capturasIntro">Elegí una pantalla y mirala en Oscuro o en Claro. Son capturas reales de la app; donde hace falta, con datos de muestra.</p>
       </header>
       <div class="galeria" id="galeria">
         <div class="pestanas" role="tablist" aria-label="Pantallas de Chauri Tune" data-t-attr="aria-label:galeriaAria">
-          <button class="pestana" type="button" role="tab" id="tab-modo-simple" aria-controls="pan-modo-simple" aria-selected="true" data-t="gModoSimple">Modo Simple</button>
-          <button class="pestana" type="button" role="tab" id="tab-inicio" aria-controls="pan-inicio" aria-selected="false" tabindex="-1" data-t="gInicio">Inicio</button>
-          <button class="pestana" type="button" role="tab" id="tab-ajustes" aria-controls="pan-ajustes" aria-selected="false" tabindex="-1" data-t="gAjustes">Ajustes</button>
-          <button class="pestana" type="button" role="tab" id="tab-instalar" aria-controls="pan-instalar" aria-selected="false" tabindex="-1" data-t="gInstalar">Instalar</button>
-          <button class="pestana" type="button" role="tab" id="tab-desinstalar" aria-controls="pan-desinstalar" aria-selected="false" tabindex="-1" data-t="gDesinstalar">Desinstalar</button>
-          <button class="pestana" type="button" role="tab" id="tab-juegos" aria-controls="pan-juegos" aria-selected="false" tabindex="-1" data-t="gJuegos">Juegos</button>
-          <button class="pestana" type="button" role="tab" id="tab-panel-rapido" aria-controls="pan-panel-rapido" aria-selected="false" tabindex="-1" data-t="gPanel">Panel rápido</button>
-          <button class="pestana" type="button" role="tab" id="tab-monitor-chico" aria-controls="pan-monitor-chico" aria-selected="false" tabindex="-1" data-t="gMonitor">Monitor chico</button>
+          <button class="pestana" type="button" role="tab" id="tab-modo-simple" aria-controls="pan-modo-simple" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-destello"/></svg><span data-t="gModoSimple">Modo Simple</span></button>
+          <button class="pestana" type="button" role="tab" id="tab-inicio" aria-controls="pan-inicio" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-inicio"/></svg><span data-t="gInicio">Inicio</span></button>
+          <button class="pestana" type="button" role="tab" id="tab-ajustes" aria-controls="pan-ajustes" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-ajustes"/></svg><span data-t="gAjustes">Ajustes</span></button>
+          <button class="pestana" type="button" role="tab" id="tab-juegos" aria-controls="pan-juegos" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-juego"/></svg><span data-t="gJuegos">Juegos</span></button>
+          <button class="pestana" type="button" role="tab" id="tab-monitor" aria-controls="pan-monitor" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg><span data-t="gRecursos">Monitor</span></button>
+          <button class="pestana" type="button" role="tab" id="tab-salud" aria-controls="pan-salud" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-salud"/></svg><span data-t="gSalud">Salud</span></button>
+          <button class="pestana" type="button" role="tab" id="tab-instalar" aria-controls="pan-instalar" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-descargar"/></svg><span data-t="gInstalar">Instalar</span></button>
+          <button class="pestana" type="button" role="tab" id="tab-desinstalar" aria-controls="pan-desinstalar" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-borrar"/></svg><span data-t="gDesinstalar">Desinstalar</span></button>
+          <button class="pestana grupo" type="button" role="tab" id="tab-panel-rapido" aria-controls="pan-panel-rapido" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-mosaicos"/></svg><span data-t="gPanel">Panel rápido</span></button>
+          <button class="pestana" type="button" role="tab" id="tab-monitor-chico" aria-controls="pan-monitor-chico" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-actividad"/></svg><span data-t="gMonitor">Monitor chico</span></button>
+          <button class="pestana grupo" type="button" role="tab" id="tab-antes-despues" aria-controls="pan-antes-despues" aria-selected="false" tabindex="-1"><svg class="ic" aria-hidden="true"><use href="#i-comparar"/></svg><span data-t="gAntes">Antes y después</span></button>
         </div>
-
-        <div class="pantalla" role="tabpanel" id="pan-modo-simple" aria-labelledby="tab-modo-simple">
-          <figure class="pantalla-fig">
-            <div class="escenario"><img data-cap="modo-simple" data-grande src="assets/modo-simple-oscuro-1264.webp" srcset="assets/modo-simple-oscuro-1264.webp 1264w, assets/modo-simple-oscuro-2528.webp 2528w" sizes="(min-width: 1200px) 1110px, calc(100vw - 56px)" width="1264" height="761" loading="lazy" decoding="async" alt="Modo Simple: la PC ya optimizada, con el botón para volver a responder y la tabla de antes y después" data-t-attr="alt:altModoSimple"></div>
-            <figcaption data-t="cModoSimple">Modo Simple: el estado de tu PC, el asistente y el antes y después, sin palabras técnicas.</figcaption>
-          </figure>
-        </div>
-        <div class="pantalla" role="tabpanel" id="pan-inicio" aria-labelledby="tab-inicio" hidden>
-          <figure class="pantalla-fig">
-            <div class="escenario"><img data-cap="inicio" data-grande src="assets/inicio-oscuro-1264.webp" srcset="assets/inicio-oscuro-1264.webp 1264w, assets/inicio-oscuro-2528.webp 2528w" sizes="(min-width: 1200px) 1110px, calc(100vw - 56px)" width="1264" height="761" loading="lazy" decoding="async" alt="Inicio en modo avanzado: optimizaciones en efecto, plan de energía activo y antes y después" data-t-attr="alt:altInicio"></div>
-            <figcaption data-t="cInicio">Inicio en modo avanzado: qué optimizaciones están en efecto, el plan de energía activo y el modo simulación.</figcaption>
-          </figure>
-        </div>
-        <div class="pantalla" role="tabpanel" id="pan-ajustes" aria-labelledby="tab-ajustes" hidden>
-          <figure class="pantalla-fig">
-            <div class="escenario"><img data-cap="ajustes" data-grande src="assets/ajustes-oscuro-1264.webp" srcset="assets/ajustes-oscuro-1264.webp 1264w, assets/ajustes-oscuro-2528.webp 2528w" sizes="(min-width: 1200px) 1110px, calc(100vw - 56px)" width="1264" height="761" loading="lazy" decoding="async" alt="Ajustes: el grupo Barra de tareas, con lo que hace cada opción, si es segura y «Ver qué cambia ›»" data-t-attr="alt:altAjustes"></div>
-            <figcaption data-t="cAjustes">Ajustes, en el grupo Barra de tareas: cada uno dice si te conviene, si es seguro, si se deshace desde la app y qué cambia exactamente.</figcaption>
-          </figure>
-        </div>
-        <div class="pantalla" role="tabpanel" id="pan-instalar" aria-labelledby="tab-instalar" hidden>
-          <figure class="pantalla-fig">
-            <div class="escenario"><img data-cap="instalar" data-grande src="assets/instalar-oscuro-1264.webp" srcset="assets/instalar-oscuro-1264.webp 1264w, assets/instalar-oscuro-2528.webp 2528w" sizes="(min-width: 1200px) 1110px, calc(100vw - 56px)" width="1264" height="761" loading="lazy" decoding="async" alt="Instalar: utilidades con casillas, entre ellas PowerToys y Sysinternals Suite, packs y buscador" data-t-attr="alt:altInstalar"></div>
-            <figcaption data-t="cInstalar">Instalar: programas por categorías y packs con winget, el instalador oficial de Windows.</figcaption>
-          </figure>
-        </div>
-        <div class="pantalla" role="tabpanel" id="pan-desinstalar" aria-labelledby="tab-desinstalar" hidden>
-          <figure class="pantalla-fig">
-            <div class="escenario"><img data-cap="desinstalar" data-grande src="assets/desinstalar-oscuro-1264.webp" srcset="assets/desinstalar-oscuro-1264.webp 1264w, assets/desinstalar-oscuro-2528.webp 2528w" sizes="(min-width: 1200px) 1110px, calc(100vw - 56px)" width="1264" height="761" loading="lazy" decoding="async" alt="Desinstalar: lista de programas, juegos y apps de la Tienda con tamaño y fecha" data-t-attr="alt:altDesinstalar"></div>
-            <figcaption data-t="cDesinstalar">Desinstalar: programas, juegos y apps de la Tienda con buscador, filtros y tamaño real.</figcaption>
-          </figure>
-        </div>
-        <div class="pantalla" role="tabpanel" id="pan-juegos" aria-labelledby="tab-juegos" hidden>
-          <figure class="pantalla-fig">
-            <div class="escenario"><img data-cap="juegos" data-grande src="assets/juegos-oscuro-1264.webp" srcset="assets/juegos-oscuro-1264.webp 1264w, assets/juegos-oscuro-2528.webp 2528w" sizes="(min-width: 1200px) 1110px, calc(100vw - 56px)" width="1264" height="761" loading="lazy" decoding="async" alt="Juegos: cada juego instalado con sus botones «GPU alta» y «Sin FSO»" data-t-attr="alt:altJuegos"></div>
-            <figcaption data-t="cJuegos">Juegos: en cada juego instalado, usar siempre la placa de video más potente o apagar las optimizaciones de pantalla completa, con un clic y vuelta atrás.</figcaption>
-          </figure>
-        </div>
-        <div class="pantalla" role="tabpanel" id="pan-panel-rapido" aria-labelledby="tab-panel-rapido" hidden>
-          <figure class="pantalla-fig">
-            <div class="escenario escritorio"><img data-cap="panel-rapido" src="assets/panel-rapido-oscuro.webp" width="420" height="576" loading="lazy" decoding="async" alt="Panel rápido: Liberar RAM, Modo partida, Mantener despierta, Siempre visible, Pantalla, Brillo, Tema de Windows, sonido, monitor y más mosaicos" data-t-attr="alt:altPanel"></div>
-            <figcaption data-t="cPanel">Panel rápido junto al reloj: mosaicos con los colores del tema que se reordenan arrastrando. «Brillo» aparece solo si tu pantalla lo permite.</figcaption>
-          </figure>
-        </div>
-        <div class="pantalla" role="tabpanel" id="pan-monitor-chico" aria-labelledby="tab-monitor-chico" hidden>
-          <figure class="pantalla-fig">
-            <div class="escenario escritorio"><img data-cap="monitor-chico" src="assets/monitor-chico-oscuro.webp" width="318" height="296" loading="lazy" decoding="async" alt="Monitor chico: procesador, memoria, placa de video y temperaturas, con botones para liberar RAM y borrar temporales" data-t-attr="alt:altMonitor"></div>
-            <figcaption data-t="cMonitor">Monitor chico: una ventanita con procesador, memoria, placa de video y temperaturas. Cerrada no consume nada.</figcaption>
-          </figure>
+        <div class="visor">
+          <div class="segmentos" role="group" aria-label="Tema de las capturas" data-t-attr="aria-label:capturasTema">
+            <button type="button" data-capturas="oscuro" aria-pressed="true"><svg class="ic" aria-hidden="true"><use href="#i-luna"/></svg><span data-t="temaOscuro">Oscuro</span></button>
+            <button type="button" data-capturas="claro" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-sol"/></svg><span data-t="temaClaro">Claro</span></button>
+          </div>
+          <div class="pantalla" role="tabpanel" id="pan-modo-simple" aria-labelledby="tab-modo-simple">
+            <figure class="pantalla-fig">
+              <figcaption data-t="cModoSimple">Modo Simple: el estado de tu PC, el asistente y el antes y después, sin palabras técnicas.</figcaption>
+              <div class="escenario ventana">
+                <div class="ventana-barra" aria-hidden="true"><span class="logo"></span><span>Chauri Tune</span><svg class="controles"><use href="#i-controles"/></svg></div>
+                <img data-cap="modo-simple" data-anchos="1248,2496" src="assets/modo-simple-oscuro-1248.webp" srcset="assets/modo-simple-oscuro-1248.webp 1248w, assets/modo-simple-oscuro-2496.webp 2496w" sizes="(min-width: 1384px) 1024px, (min-width: 961px) calc(100vw - 296px), calc(100vw - 48px)" width="1248" height="745" loading="lazy" decoding="async" alt="Modo Simple: la PC ya optimizada, con el anillo de estado, el botón para volver a responder y el antes y después" data-t-attr="alt:altModoSimple">
+              </div>
+            </figure>
+          </div>
+          <div class="pantalla" role="tabpanel" id="pan-inicio" aria-labelledby="tab-inicio" hidden>
+            <figure class="pantalla-fig">
+              <figcaption data-t="cInicio">Inicio: de un vistazo, cuántas mejoras están activas, la última optimización y los datos de tu equipo.</figcaption>
+              <div class="escenario ventana">
+                <div class="ventana-barra" aria-hidden="true"><span class="logo"></span><span>Chauri Tune</span><svg class="controles"><use href="#i-controles"/></svg></div>
+                <img data-cap="inicio" data-anchos="1248,2496" src="assets/inicio-oscuro-1248.webp" srcset="assets/inicio-oscuro-1248.webp 1248w, assets/inicio-oscuro-2496.webp 2496w" sizes="(min-width: 1384px) 1024px, (min-width: 961px) calc(100vw - 296px), calc(100vw - 48px)" width="1248" height="745" loading="lazy" decoding="async" alt="Inicio en modo avanzado: anillo de estado, última optimización y datos del equipo" data-t-attr="alt:altInicio">
+              </div>
+            </figure>
+          </div>
+          <div class="pantalla" role="tabpanel" id="pan-ajustes" aria-labelledby="tab-ajustes" hidden>
+            <figure class="pantalla-fig">
+              <figcaption data-t="cAjustes">Ajustes, en el grupo Barra de tareas: cada uno dice si te conviene, si es seguro, si se deshace desde la app y qué cambia exactamente.</figcaption>
+              <div class="escenario ventana">
+                <div class="ventana-barra" aria-hidden="true"><span class="logo"></span><span>Chauri Tune</span><svg class="controles"><use href="#i-controles"/></svg></div>
+                <img data-cap="ajustes" data-anchos="1248,2496" src="assets/ajustes-oscuro-1248.webp" srcset="assets/ajustes-oscuro-1248.webp 1248w, assets/ajustes-oscuro-2496.webp 2496w" sizes="(min-width: 1384px) 1024px, (min-width: 961px) calc(100vw - 296px), calc(100vw - 48px)" width="1248" height="745" loading="lazy" decoding="async" alt="Ajustes: el grupo Barra de tareas, con lo que hace cada opción, si es segura y «Ver qué cambia ›»" data-t-attr="alt:altAjustes">
+              </div>
+            </figure>
+          </div>
+          <div class="pantalla" role="tabpanel" id="pan-juegos" aria-labelledby="tab-juegos" hidden>
+            <figure class="pantalla-fig">
+              <figcaption data-t="cJuegos">Juegos: en cada juego instalado, usar siempre la placa de video más potente o apagar las optimizaciones de pantalla completa, con un clic y vuelta atrás.</figcaption>
+              <div class="escenario ventana">
+                <div class="ventana-barra" aria-hidden="true"><span class="logo"></span><span>Chauri Tune</span><svg class="controles"><use href="#i-controles"/></svg></div>
+                <img data-cap="juegos" data-anchos="1248,2496" src="assets/juegos-oscuro-1248.webp" srcset="assets/juegos-oscuro-1248.webp 1248w, assets/juegos-oscuro-2496.webp 2496w" sizes="(min-width: 1384px) 1024px, (min-width: 961px) calc(100vw - 296px), calc(100vw - 48px)" width="1248" height="745" loading="lazy" decoding="async" alt="Juegos: cada juego instalado con su plataforma y sus botones «GPU alta» y «Sin FSO»" data-t-attr="alt:altJuegos">
+              </div>
+            </figure>
+          </div>
+          <div class="pantalla" role="tabpanel" id="pan-monitor" aria-labelledby="tab-monitor" hidden>
+            <figure class="pantalla-fig">
+              <figcaption data-t="cRecursos">Monitor de recursos: lo que usa tu PC, con un minuto de historial y las temperaturas. Solo mide mientras lo mirás (valores de muestra).</figcaption>
+              <div class="escenario ventana">
+                <div class="ventana-barra" aria-hidden="true"><span class="logo"></span><span>Chauri Tune</span><svg class="controles"><use href="#i-controles"/></svg></div>
+                <img data-cap="monitor" data-anchos="1248,2496" src="assets/monitor-oscuro-1248.webp" srcset="assets/monitor-oscuro-1248.webp 1248w, assets/monitor-oscuro-2496.webp 2496w" sizes="(min-width: 1384px) 1024px, (min-width: 961px) calc(100vw - 296px), calc(100vw - 48px)" width="1248" height="745" loading="lazy" decoding="async" alt="Monitor de recursos: procesador, memoria, placa de video, disco y red con su historial, y las temperaturas" data-t-attr="alt:altRecursos">
+              </div>
+            </figure>
+          </div>
+          <div class="pantalla" role="tabpanel" id="pan-salud" aria-labelledby="tab-salud" hidden>
+            <figure class="pantalla-fig">
+              <figcaption data-t="cSalud">Salud: discos, dispositivos, memoria y errores de los últimos 30 días, con qué conviene hacer en cada caso (datos de muestra).</figcaption>
+              <div class="escenario ventana">
+                <div class="ventana-barra" aria-hidden="true"><span class="logo"></span><span>Chauri Tune</span><svg class="controles"><use href="#i-controles"/></svg></div>
+                <img data-cap="salud" data-anchos="1248,2496" src="assets/salud-oscuro-1248.webp" srcset="assets/salud-oscuro-1248.webp 1248w, assets/salud-oscuro-2496.webp 2496w" sizes="(min-width: 1384px) 1024px, (min-width: 961px) calc(100vw - 296px), calc(100vw - 48px)" width="1248" height="745" loading="lazy" decoding="async" alt="Salud: el resultado del chequeo con un anillo y una tarjeta por tema, lo que está bien y lo que hay que revisar" data-t-attr="alt:altSalud">
+              </div>
+            </figure>
+          </div>
+          <div class="pantalla" role="tabpanel" id="pan-instalar" aria-labelledby="tab-instalar" hidden>
+            <figure class="pantalla-fig">
+              <figcaption data-t="cInstalar">Instalar: programas por categorías y packs con winget, el instalador oficial de Windows.</figcaption>
+              <div class="escenario ventana">
+                <div class="ventana-barra" aria-hidden="true"><span class="logo"></span><span>Chauri Tune</span><svg class="controles"><use href="#i-controles"/></svg></div>
+                <img data-cap="instalar" data-anchos="1248,2496" src="assets/instalar-oscuro-1248.webp" srcset="assets/instalar-oscuro-1248.webp 1248w, assets/instalar-oscuro-2496.webp 2496w" sizes="(min-width: 1384px) 1024px, (min-width: 961px) calc(100vw - 296px), calc(100vw - 48px)" width="1248" height="745" loading="lazy" decoding="async" alt="Instalar: utilidades con casillas, entre ellas PowerToys y Sysinternals Suite, packs y buscador" data-t-attr="alt:altInstalar">
+              </div>
+            </figure>
+          </div>
+          <div class="pantalla" role="tabpanel" id="pan-desinstalar" aria-labelledby="tab-desinstalar" hidden>
+            <figure class="pantalla-fig">
+              <figcaption data-t="cDesinstalar">Desinstalar: programas, juegos y apps de la Tienda con buscador, filtros y tamaño real.</figcaption>
+              <div class="escenario ventana">
+                <div class="ventana-barra" aria-hidden="true"><span class="logo"></span><span>Chauri Tune</span><svg class="controles"><use href="#i-controles"/></svg></div>
+                <img data-cap="desinstalar" data-anchos="1248,2496" src="assets/desinstalar-oscuro-1248.webp" srcset="assets/desinstalar-oscuro-1248.webp 1248w, assets/desinstalar-oscuro-2496.webp 2496w" sizes="(min-width: 1384px) 1024px, (min-width: 961px) calc(100vw - 296px), calc(100vw - 48px)" width="1248" height="745" loading="lazy" decoding="async" alt="Desinstalar: lista de programas, juegos y apps de la Tienda con tamaño y fecha" data-t-attr="alt:altDesinstalar">
+              </div>
+            </figure>
+          </div>
+          <div class="pantalla" role="tabpanel" id="pan-panel-rapido" aria-labelledby="tab-panel-rapido" hidden>
+            <figure class="pantalla-fig">
+              <figcaption data-t="cPanel">Panel rápido junto al reloj: mosaicos con los colores del tema que se reordenan arrastrando. «Brillo» aparece solo si tu pantalla lo permite.</figcaption>
+              <div class="escenario escritorio">
+                <img data-cap="panel-rapido" src="assets/panel-rapido-oscuro.webp" width="432" height="577" loading="lazy" decoding="async" alt="Panel rápido: Liberar RAM, Modo partida, Mantener despierta, Siempre visible, Pantalla, Brillo, Tema de Windows, sonido, monitor y más mosaicos" data-t-attr="alt:altPanel">
+                <div class="mini-barra" aria-hidden="true"><span class="mini-iconos"><svg class="ic"><use href="#i-windows"/></svg><svg class="ic"><use href="#i-lupa"/></svg><svg class="ic"><use href="#i-carpeta"/></svg><svg class="ic"><use href="#i-mundo"/></svg></span><span class="mini-reloj"><span class="logo"></span><svg class="ic"><use href="#i-red"/></svg><svg class="ic"><use href="#i-volumen"/></svg><span>21:40<br>22/12/2026</span></span></div>
+              </div>
+            </figure>
+          </div>
+          <div class="pantalla" role="tabpanel" id="pan-monitor-chico" aria-labelledby="tab-monitor-chico" hidden>
+            <figure class="pantalla-fig">
+              <figcaption data-t="cMonitor">Monitor chico: una ventanita con procesador, memoria, placa de video y temperaturas. Cerrada no consume nada.</figcaption>
+              <div class="escenario escritorio">
+                <img data-cap="monitor-chico" src="assets/monitor-chico-oscuro.webp" width="318" height="382" loading="lazy" decoding="async" alt="Monitor chico: procesador, memoria, placa de video y temperaturas, con botones para liberar RAM y borrar temporales" data-t-attr="alt:altMonitor">
+                <div class="mini-barra" aria-hidden="true"><span class="mini-iconos"><svg class="ic"><use href="#i-windows"/></svg><svg class="ic"><use href="#i-lupa"/></svg><svg class="ic"><use href="#i-carpeta"/></svg><svg class="ic"><use href="#i-mundo"/></svg></span><span class="mini-reloj"><span class="logo"></span><svg class="ic"><use href="#i-red"/></svg><svg class="ic"><use href="#i-volumen"/></svg><span>21:40<br>22/12/2026</span></span></div>
+              </div>
+            </figure>
+          </div>
+          <div class="pantalla" role="tabpanel" id="pan-antes-despues" aria-labelledby="tab-antes-despues" hidden>
+            <figure class="pantalla-fig">
+              <figcaption data-t="cAntes">Antes y después: la imagen que la app arma con tus propias mediciones, lista para compartir (acá, con valores de muestra).</figcaption>
+              <div class="escenario placa">
+                <img data-cap="antes-despues" data-anchos="1248,1920" src="assets/antes-despues-oscuro-1248.webp" srcset="assets/antes-despues-oscuro-1248.webp 1248w, assets/antes-despues-oscuro-1920.webp 1920w" sizes="(min-width: 1384px) 1024px, (min-width: 961px) calc(100vw - 296px), calc(100vw - 48px)" width="1920" height="1080" loading="lazy" decoding="async" alt="La imagen «Antes y después»: arranque, procesos, servicios, memoria y espacio, con lo que mejoró cada uno" data-t-attr="alt:altAntes">
+              </div>
+            </figure>
+          </div>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section class="seccion banda" id="comparacion" data-nav="transparencia" aria-labelledby="cmpTitulo">
+    <div class="contenedor">
+      <header class="titulo-seccion">
+        <div>
+          <p class="antetitulo"><svg class="ic" aria-hidden="true"><use href="#i-comparar"/></svg><span data-t="cmpAnte">Por qué un solo .ps1</span></p>
+          <h2 id="cmpTitulo" data-t="cmpTitulo">Un archivo que podés leer, frente a un .exe cerrado</h2>
+        </div>
+        <p data-t="cmpIntro">La diferencia no es la promesa: es poder comprobarla. Así se ven los dos si los abrís con un editor de texto antes de darles permisos.</p>
+      </header>
+      <div class="lectura">
+        <figure class="hoja hoja-si">
+          <div class="hoja-barra" aria-hidden="true"><svg class="ic"><use href="#i-texto"/></svg><span>ChauriTune.ps1</span><svg class="controles"><use href="#i-controles"/></svg></div>
+          <pre class="hoja-texto" tabindex="0" role="region" aria-label="Un ajuste de Chauri Tune, tal como está escrito en el archivo" data-t-attr="aria-label:cmpCodigoAria"><code data-t-html="cmpCodigo"><span class="l">@{ <span class="c-k">Id</span> = <span class="c-s">'ui-izquierda'</span>; <span class="c-k">Grupo</span> = <span class="c-s">'Barra de tareas'</span>; <span class="c-k">Explorer</span> = <span class="c-v">$true</span></span><span class="l">   <span class="c-k">Nombre</span> = <span class="c-s">'Barra de tareas alineada a la izquierda'</span></span><span class="l">   <span class="c-k">Desc</span> = <span class="c-s">'Mueve el botón Inicio y los íconos a la izquierda, como en Windows 10.'</span></span><span class="l">   <span class="c-k">Acciones</span> = @( (AccReg <span class="c-v">$adv</span> <span class="c-s">'TaskbarAl'</span> <span class="c-m">0</span> <span class="c-s">'DWord'</span> <span class="c-m">22000</span>) ) }</span></code></pre>
+          <figcaption><svg class="ic si" aria-hidden="true"><use href="#i-check"/></svg><span data-t-html="cmpSi"><strong>Se entiende antes de ejecutarlo.</strong> Este ajuste escribe un solo valor del Registro: <code>TaskbarAl</code>.</span></figcaption>
+        </figure>
+        <figure class="hoja">
+          <div class="hoja-barra" aria-hidden="true"><svg class="ic"><use href="#i-aplicacion"/></svg><span data-t="cmpExe">optimizador.exe</span><svg class="controles"><use href="#i-controles"/></svg></div>
+          <pre class="hoja-texto hoja-cruda" aria-hidden="true"><code>MZ�&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;ÿÿ&nbsp;&nbsp;¸&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;€&nbsp;&nbsp;&nbsp;º&nbsp;´&nbsp;Í!¸LÍ!This program cannot be run in DOS mode.
+$&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;PE&nbsp;&nbsp;L&nbsp;&nbsp;ì¾§f&nbsp;&nbsp;&nbsp;&nbsp;à&nbsp;"&nbsp;0&nbsp;&nbsp;ö&nbsp;&nbsp;&nbsp;&nbsp;Þ&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@&nbsp;&nbsp;.text&nbsp;&nbsp;&nbsp;äõ&nbsp;&nbsp;&nbsp;&nbsp;ö&nbsp;&nbsp;`.rsrc&nbsp;&nbsp;&nbsp;¬&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@&nbsp;&nbsp;@
+‹ÿU‹ìƒì¡&nbsp;‹&nbsp;3ÅEüVWj&nbsp;hÐÿu‹uèÿ­‹Eü‰Eø…Àt‹MøèÿÿƒÄÃÌÌÌÌ‹D$Pÿt$è3Àé§&nbsp;&nbsp;‹Mô_^3ÍèåÉÂ&nbsp;ÌÌU‹ìQ‹E‰Eü‹Müƒ9&nbsp;u3Àë‹Uü‹‰Mø¸‹å]Ã</code></pre>
+          <figcaption><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span data-t-html="cmpNo"><strong>Está compilado.</strong> Para saber qué toca hay que desarmarlo o confiar en quien lo hizo.</span></figcaption>
+        </figure>
+      </div>
+      <table class="comparativa">
+        <thead>
+          <tr><th scope="col"><span class="oculto" data-t="cmpCol0">Qué mirar</span></th><th scope="col"><span class="logo" aria-hidden="true"></span><span data-t="cmpCol1">Chauri Tune, un .ps1</span></th><th scope="col"><svg class="ic" aria-hidden="true"><use href="#i-aplicacion"/></svg><span data-t="cmpCol2">Un optimizador .exe cerrado</span></th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row" data-t="cmp1">Antes de ejecutarlo</th><td data-col="Chauri Tune, un .ps1" data-t-attr="data-col:cmpCol1"><div><svg class="ic si" aria-hidden="true"><use href="#i-check"/></svg><span data-t-html="cmp1a">Lo abrís con el Bloc de notas y leés cada cambio.</span></div></td><td data-col="Un optimizador .exe cerrado" data-t-attr="data-col:cmpCol2"><div><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span data-t="cmp1b">Está compilado: queda confiar en quien lo hizo.</span></div></td></tr>
+          <tr><th scope="row" data-t="cmp2">Qué cambia en Windows</th><td data-col="Chauri Tune, un .ps1" data-t-attr="data-col:cmpCol1"><div><svg class="ic si" aria-hidden="true"><use href="#i-check"/></svg><span data-t-html="cmp2a">«Ver qué cambia ›» muestra la clave, el servicio o la tarea exacta de cada ajuste.</span></div></td><td data-col="Un optimizador .exe cerrado" data-t-attr="data-col:cmpCol2"><div><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span data-t="cmp2b">Depende del programa: muchos muestran solo un botón y un resultado.</span></div></td></tr>
+          <tr><th scope="row" data-t="cmp3">Cómo se deshace</th><td data-col="Chauri Tune, un .ps1" data-t-attr="data-col:cmpCol1"><div><svg class="ic si" aria-hidden="true"><use href="#i-check"/></svg><span data-t-html="cmp3a">Guarda el valor original de cada ajuste y, si la ventana no abre, está <code>Rescate-ChauriTune.bat</code>.</span></div></td><td data-col="Un optimizador .exe cerrado" data-t-attr="data-col:cmpCol2"><div><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span data-t="cmp3b">Depende del programa: algunos ofrecen solo un punto de restauración.</span></div></td></tr>
+          <tr><th scope="row" data-t="cmp4">Conexión a internet</th><td data-col="Chauri Tune, un .ps1" data-t-attr="data-col:cmpCol1"><div><svg class="ic si" aria-hidden="true"><use href="#i-check"/></svg><span data-t-html="cmp4a">Ninguna por su cuenta: winget, Windows Update o la prueba de red, solo cuando lo pedís.</span></div></td><td data-col="Un optimizador .exe cerrado" data-t-attr="data-col:cmpCol2"><div><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span data-t="cmp4b">No se ve desde afuera: hay que vigilar la conexión para saberlo.</span></div></td></tr>
+          <tr><th scope="row" data-t="cmp5">Qué queda en la PC</th><td data-col="Chauri Tune, un .ps1" data-t-attr="data-col:cmpCol1"><div><svg class="ic si" aria-hidden="true"><use href="#i-check"/></svg><span data-t-html="cmp5a">El <code>.ps1</code>, una carpeta en ProgramData y lo que vos actives. No hay instalador.</span></div></td><td data-col="Un optimizador .exe cerrado" data-t-attr="data-col:cmpCol2"><div><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span data-t="cmp5b">Suele instalarse, y a veces suma servicios o programas que inician con Windows.</span></div></td></tr>
+          <tr><th scope="row" data-t="cmp6">Cómo lo comprobás</th><td data-col="Chauri Tune, un .ps1" data-t-attr="data-col:cmpCol1"><div><svg class="ic si" aria-hidden="true"><use href="#i-check"/></svg><span data-t-html="cmp6a">La huella SHA-256 es la del mismo archivo que leés, con su informe en VirusTotal.</span></div></td><td data-col="Un optimizador .exe cerrado" data-t-attr="data-col:cmpCol2"><div><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span data-t="cmp6b">La firma digital dice quién lo hizo, no qué hace.</span></div></td></tr>
+        </tbody>
+      </table>
+      <p class="nota-chica nota-centro" data-t="cmpNota">No todos los .exe son iguales: los hay serios y de código abierto. Acá no hace falta creerle a nadie, porque el archivo que ejecutás es el mismo que podés leer.</p>
     </div>
   </section>
 
   <section class="seccion" id="transparencia" aria-labelledby="transTitulo">
     <div class="contenedor">
       <header class="titulo-seccion">
-        <p class="antetitulo" data-t="transAnte">Transparencia</p>
-        <h2 id="transTitulo" data-t="transTitulo">Todo se ve y casi todo se deshace</h2>
+        <div>
+          <p class="antetitulo"><svg class="ic" aria-hidden="true"><use href="#i-ver"/></svg><span data-t="transAnte">Transparencia</span></p>
+          <h2 id="transTitulo" data-t="transTitulo">Todo se ve y casi todo se deshace</h2>
+        </div>
         <p data-t-html="transIntro">Chauri Tune es un único archivo de texto, <code>ChauriTune.ps1</code>, sin ofuscar ni cifrar: lo podés leer con el Bloc de notas antes de ejecutarlo. Para abrir más rápido compila en tu PC una parte chica de ese mismo archivo (escrita en C#) y la guarda como <code>nativo-….dll</code> en una carpeta que solo pueden modificar los administradores.</p>
       </header>
       <div class="red">
         <article class="tarjeta tarjeta-chica">
-          <div class="icono-tarjeta"><svg class="ic ic-grande" aria-hidden="true"><use href="#i-restaurar"/></svg></div>
+          <div class="icono-tarjeta"><svg class="ic" aria-hidden="true"><use href="#i-restaurar"/></svg></div>
           <h3 data-t="t1Titulo">Punto de restauración</h3>
           <p data-t-html="t1Texto">Antes del primer cambio real crea un punto de restauración de Windows: el último recurso si algo no anda (<code>rstrui.exe</code>).</p>
         </article>
         <article class="tarjeta tarjeta-chica">
-          <div class="icono-tarjeta"><svg class="ic ic-grande" aria-hidden="true"><use href="#i-respaldo"/></svg></div>
+          <div class="icono-tarjeta"><svg class="ic" aria-hidden="true"><use href="#i-respaldo"/></svg></div>
           <h3>respaldo.json</h3>
           <p data-t-html="t2Texto">Guarda el valor original exacto de cada ajuste en <code>C:\ProgramData\ChauriTune\respaldo.json</code>, con una copia por si se corta la luz. Desde <strong>Historial</strong> deshacés cada ajuste o todo junto.</p>
         </article>
         <article class="tarjeta tarjeta-chica">
-          <div class="icono-tarjeta"><svg class="ic ic-grande" aria-hidden="true"><use href="#i-rescate"/></svg></div>
+          <div class="icono-tarjeta"><svg class="ic" aria-hidden="true"><use href="#i-rescate"/></svg></div>
           <h3>Rescate-ChauriTune.bat</h3>
           <p data-t-html="t3Texto">Si la ventana no abre, un doble clic en <code>Rescate-ChauriTune.bat</code> deshace todos los cambios registrados sin abrir la interfaz.</p>
         </article>
         <article class="tarjeta tarjeta-chica">
-          <div class="icono-tarjeta"><svg class="ic ic-grande" aria-hidden="true"><use href="#i-texto"/></svg></div>
+          <div class="icono-tarjeta"><svg class="ic" aria-hidden="true"><use href="#i-texto"/></svg></div>
           <h3 data-t="t4Titulo">Scripts auxiliares en texto plano</h3>
           <p data-t-html="t4Texto"><code>Iniciar-ChauriTune.bat</code>, <code>Rescate-ChauriTune.bat</code> y <code>Autoprueba-ChauriTune.bat</code> son texto plano, igual que el <code>.ps1</code>: abrilos y leé qué hacen antes de usarlos.</p>
         </article>
@@ -414,12 +534,12 @@
           </ul>
         </article>
         <article class="tarjeta" id="virustotal">
-          <div class="icono-tarjeta"><svg class="ic ic-grande" aria-hidden="true"><use href="#i-escudo"/></svg></div>
+          <div class="icono-tarjeta"><svg class="ic" aria-hidden="true"><use href="#i-escudo"/></svg></div>
           <h3 data-t="vtTitulo">Análisis en VirusTotal</h3>
           <p data-t="vtTexto">Cada paquete de la versión 8.0 tiene su informe en VirusTotal. La dirección es la huella SHA-256 del archivo: la misma que reconoce el verificador de abajo.</p>
           <div class="acciones-izq">
-            <a class="btn btn-principal" data-vt="es" href="https://www.virustotal.com/gui/file/ed9ad85fcdeac66f01c47dba28f64f563acebb60dc7f95421b1b48edb0b91feb"><svg class="ic" aria-hidden="true"><use href="#i-escudo"/></svg><span data-t="vtEs">VirusTotal · ChauriTune-8.0.zip (español)</span></a>
-            <a class="btn" data-vt="en" href="https://www.virustotal.com/gui/file/a928dde18a145bfcefb5d5dc28a37ecb781e1ac4425ad3542f3f71d48a68a37f"><svg class="ic" aria-hidden="true"><use href="#i-escudo"/></svg><span data-t="vtEn">VirusTotal · ChauriTune-8.0-English.zip (inglés)</span></a>
+            <a class="btn btn-principal" data-vt="es" href="https://www.virustotal.com/gui/file/efdaa26d5e013edbe117dcdf523f3412b35c81e635ff5600696825765b35069d"><svg class="ic" aria-hidden="true"><use href="#i-escudo"/></svg><span data-t="vtEs">VirusTotal · ChauriTune-8.0.zip (español)</span></a>
+            <a class="btn" data-vt="en" href="https://www.virustotal.com/gui/file/4bb065e390ef44f7f725393d6b81f27e8d8cb8e2b81c20282feaf9b159aa743d"><svg class="ic" aria-hidden="true"><use href="#i-escudo"/></svg><span data-t="vtEn">VirusTotal · ChauriTune-8.0-English.zip (inglés)</span></a>
           </div>
           <p class="nota-chica" data-t="vtNota">Algunos antivirus desconfían de los scripts que piden permisos de administrador y cambian ajustes de Windows: es una falsa alarma frecuente en los optimizadores. No desactives tu antivirus: compará la huella y, si querés, leé el código.</p>
         </article>
@@ -427,12 +547,14 @@
     </div>
   </section>
 
-  <section class="seccion" id="verificar" aria-labelledby="verifTitulo">
+  <section class="seccion banda" id="verificar" aria-labelledby="verifTitulo">
     <div class="contenedor">
       <header class="titulo-seccion">
-        <p class="antetitulo" data-t="verifAnte">Verificador SHA-256</p>
-        <h2 id="verifTitulo" data-t="verifTitulo">Comprobá que tu descarga es la oficial</h2>
-        <p data-t-html="verifIntro">Arrastrá el <code>.zip</code> o el <code>ChauriTune.ps1</code> al recuadro. La huella se calcula en tu navegador con la Web Crypto API: <strong>el archivo no se sube a ningún lado</strong>.</p>
+        <div>
+          <p class="antetitulo"><svg class="ic" aria-hidden="true"><use href="#i-escudo"/></svg><span data-t="verifAnte">Verificador SHA-256</span></p>
+          <h2 id="verifTitulo" data-t="verifTitulo">Comprobá que tu descarga es la oficial</h2>
+        </div>
+        <p data-t-html="verifIntro">Arrastrá el <code>.zip</code> (o los archivos que trae adentro) al recuadro. La huella se calcula en tu navegador con la Web Crypto API: <strong>el archivo no se sube a ningún lado</strong>.</p>
       </header>
       <div class="verificador">
         <div>
@@ -442,10 +564,23 @@
             <p class="zona-sub" data-t="zonaSub">o</p>
             <input type="file" id="archivo" class="oculto" multiple>
             <label for="archivo" class="btn btn-principal" data-t="zonaBoton">Elegir un archivo</label>
-            <p class="zona-ayuda" data-t="zonaAyuda">Reconoce las 4 huellas oficiales de la versión 8.0: los dos .zip y los dos ChauriTune.ps1.</p>
+            <p class="zona-ayuda" data-t="zonaAyuda">Reconoce los archivos oficiales de la versión 8.0 en los dos idiomas: el .zip, ChauriTune.ps1 y los tres .bat.</p>
           </div>
           <div aria-live="polite">
             <ul class="resultados" id="resultados"></ul>
+          </div>
+          <div class="lado con-ps">
+            <h3 data-t="psTitulo">O con PowerShell</h3>
+            <p class="nota-chica" data-t="psTexto">Abrí PowerShell en la carpeta donde lo descargaste y compará el resultado con las huellas oficiales:</p>
+            <div class="comando">
+              <code id="cmdZip" data-t="cmdZip">Get-FileHash .\ChauriTune-8.0.zip -Algorithm SHA256</code>
+              <button class="btn btn-chico" type="button" data-copiar="#cmdZip" aria-label="Copiar el comando para el .zip" data-t-attr="aria-label:copiarCmdZip"><svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg><span data-t="copiar">Copiar</span></button>
+            </div>
+            <div class="comando">
+              <code id="cmdPs1">Get-FileHash .\ChauriTune.ps1 -Algorithm SHA256</code>
+              <button class="btn btn-chico" type="button" data-copiar="#cmdPs1" aria-label="Copiar el comando para ChauriTune.ps1" data-t-attr="aria-label:copiarCmdPs1"><svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg><span data-t="copiar">Copiar</span></button>
+            </div>
+            <p class="nota-chica" data-t="psNota">Si la huella no coincide con una de las oficiales, no lo ejecutes: bajalo de nuevo desde esta página o desde GitHub.</p>
           </div>
         </div>
         <div class="lado">
@@ -453,36 +588,26 @@
           <ul class="huellas">
             <li class="huella">
               <span class="nombre">ChauriTune-8.0.zip <span class="idioma-archivo">· <span data-t="hEs">español</span></span></span>
-              <button class="btn btn-chico" type="button" data-copiar-texto="ed9ad85fcdeac66f01c47dba28f64f563acebb60dc7f95421b1b48edb0b91feb" aria-label="Copiar la huella de ChauriTune-8.0.zip" data-t-attr="aria-label:copiarZipEs"><svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg><span data-t="copiar">Copiar</span></button>
-              <code class="hash">ed9ad85fcdeac66f01c47dba28f64f56<wbr>3acebb60dc7f95421b1b48edb0b91feb</code>
+              <button class="btn btn-chico" type="button" data-copiar-texto="efdaa26d5e013edbe117dcdf523f3412b35c81e635ff5600696825765b35069d" aria-label="Copiar la huella de ChauriTune-8.0.zip" data-t-attr="aria-label:copiarZipEs"><svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg><span data-t="copiar">Copiar</span></button>
+              <code class="hash">efdaa26d5e013edbe117dcdf523f3412<wbr>b35c81e635ff5600696825765b35069d</code>
             </li>
             <li class="huella">
               <span class="nombre">ChauriTune-8.0-English.zip <span class="idioma-archivo">· <span data-t="hEn">inglés</span></span></span>
-              <button class="btn btn-chico" type="button" data-copiar-texto="a928dde18a145bfcefb5d5dc28a37ecb781e1ac4425ad3542f3f71d48a68a37f" aria-label="Copiar la huella de ChauriTune-8.0-English.zip" data-t-attr="aria-label:copiarZipEn"><svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg><span data-t="copiar">Copiar</span></button>
-              <code class="hash">a928dde18a145bfcefb5d5dc28a37ecb<wbr>781e1ac4425ad3542f3f71d48a68a37f</code>
+              <button class="btn btn-chico" type="button" data-copiar-texto="4bb065e390ef44f7f725393d6b81f27e8d8cb8e2b81c20282feaf9b159aa743d" aria-label="Copiar la huella de ChauriTune-8.0-English.zip" data-t-attr="aria-label:copiarZipEn"><svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg><span data-t="copiar">Copiar</span></button>
+              <code class="hash">4bb065e390ef44f7f725393d6b81f27e<wbr>8d8cb8e2b81c20282feaf9b159aa743d</code>
             </li>
             <li class="huella">
               <span class="nombre">ChauriTune.ps1 <span class="idioma-archivo">· <span data-t="hEs">español</span></span></span>
-              <button class="btn btn-chico" type="button" data-copiar-texto="a316c9dc3571297dd1c42be567c841a0cf2b53fda125745216bfde930284317f" aria-label="Copiar la huella de ChauriTune.ps1 en español" data-t-attr="aria-label:copiarPs1Es"><svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg><span data-t="copiar">Copiar</span></button>
-              <code class="hash">a316c9dc3571297dd1c42be567c841a0<wbr>cf2b53fda125745216bfde930284317f</code>
+              <button class="btn btn-chico" type="button" data-copiar-texto="ea04de06aa102e79a3837d9716a6c980f4e760a6e9abd7842ac3b205b83ce14c" aria-label="Copiar la huella de ChauriTune.ps1 en español" data-t-attr="aria-label:copiarPs1Es"><svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg><span data-t="copiar">Copiar</span></button>
+              <code class="hash">ea04de06aa102e79a3837d9716a6c980<wbr>f4e760a6e9abd7842ac3b205b83ce14c</code>
             </li>
             <li class="huella">
               <span class="nombre">ChauriTune.ps1 <span class="idioma-archivo">· <span data-t="hEn">inglés</span></span></span>
-              <button class="btn btn-chico" type="button" data-copiar-texto="6969a3030c937f91c1e9457e85734d0fc9375227fd3e16b7950420ed16c8953d" aria-label="Copiar la huella de ChauriTune.ps1 en inglés" data-t-attr="aria-label:copiarPs1En"><svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg><span data-t="copiar">Copiar</span></button>
-              <code class="hash">6969a3030c937f91c1e9457e85734d0f<wbr>c9375227fd3e16b7950420ed16c8953d</code>
+              <button class="btn btn-chico" type="button" data-copiar-texto="efd56e43763e0c2c72d87c9976dbfce9829e74ad69fd295a09ce95dedb5606a4" aria-label="Copiar la huella de ChauriTune.ps1 en inglés" data-t-attr="aria-label:copiarPs1En"><svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg><span data-t="copiar">Copiar</span></button>
+              <code class="hash">efd56e43763e0c2c72d87c9976dbfce9<wbr>829e74ad69fd295a09ce95dedb5606a4</code>
             </li>
           </ul>
-          <h3 data-t="psTitulo">O con PowerShell</h3>
-          <p class="nota-chica" data-t="psTexto">Abrí PowerShell en la carpeta donde lo descargaste y compará el resultado con las huellas oficiales:</p>
-          <div class="comando">
-            <code id="cmdZip" data-t="cmdZip">Get-FileHash .\ChauriTune-8.0.zip -Algorithm SHA256</code>
-            <button class="btn btn-chico" type="button" data-copiar="#cmdZip" aria-label="Copiar el comando para el .zip" data-t-attr="aria-label:copiarCmdZip"><svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg><span data-t="copiar">Copiar</span></button>
-          </div>
-          <div class="comando">
-            <code id="cmdPs1">Get-FileHash .\ChauriTune.ps1 -Algorithm SHA256</code>
-            <button class="btn btn-chico" type="button" data-copiar="#cmdPs1" aria-label="Copiar el comando para ChauriTune.ps1" data-t-attr="aria-label:copiarCmdPs1"><svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg><span data-t="copiar">Copiar</span></button>
-          </div>
-          <p class="nota-chica" data-t="psNota">Si la huella no coincide con una de las oficiales, no lo ejecutes: bajalo de nuevo desde esta página o desde GitHub.</p>
+          <p class="nota-chica huellas-nota" data-t="huellasNota">Las huellas y las descargas salen de la misma cuenta de GitHub: sirven para descubrir una copia dañada, cambiada o bajada de otro sitio. Para una segunda opinión, mirá el informe de VirusTotal.</p>
         </div>
       </div>
     </div>
@@ -491,8 +616,10 @@
   <section class="seccion" id="descargar" aria-labelledby="descTitulo">
     <div class="contenedor">
       <header class="titulo-seccion">
-        <p class="antetitulo" data-t="descAnte">Descargar</p>
-        <h2 id="descTitulo" data-t="descTitulo">Descargá Chauri Tune 8.0</h2>
+        <div>
+          <p class="antetitulo"><svg class="ic" aria-hidden="true"><use href="#i-descargar"/></svg><span data-t="descAnte">Descargar</span></p>
+          <h2 id="descTitulo" data-t="descTitulo">Descargá Chauri Tune 8.0</h2>
+        </div>
         <p data-t="descIntro">Gratis, sin cuentas ni instaladores. Elegí el idioma de la app: los dos paquetes tienen las mismas funciones.</p>
       </header>
       <div class="descargas">
@@ -500,22 +627,22 @@
           <p class="marca-idioma" data-t="tuIdioma">Tu idioma</p>
           <h3 data-t="paqEs">Español</h3>
           <p class="archivo">ChauriTune-8.0.zip</p>
-          <p class="detalle" data-t="pesoEs">672 KB · 688.068 bytes</p>
-          <code class="hash">SHA-256 ed9ad85fcdeac66f01c47dba28f64f56<wbr>3acebb60dc7f95421b1b48edb0b91feb</code>
+          <p class="detalle" data-t="pesoEs">672 KB · 688.075 bytes</p>
+          <code class="hash">SHA-256 efdaa26d5e013edbe117dcdf523f3412<wbr>b35c81e635ff5600696825765b35069d</code>
           <div class="acciones-izq">
-            <a class="btn btn-principal" href="https://github.com/ChauriLabs/ChauriTune/releases/latest/download/ChauriTune-8.0.zip"><svg class="ic" aria-hidden="true"><use href="#i-descargar"/></svg><span data-t="descargarEs">Descargar en español</span></a>
-            <a class="btn" href="https://www.virustotal.com/gui/file/ed9ad85fcdeac66f01c47dba28f64f563acebb60dc7f95421b1b48edb0b91feb"><svg class="ic" aria-hidden="true"><use href="#i-escudo"/></svg><span>VirusTotal</span></a>
+            <a class="btn btn-principal" href="https://github.com/ChauriLabs/ChauriTune/releases/download/v8.0/ChauriTune-8.0.zip"><svg class="ic" aria-hidden="true"><use href="#i-descargar"/></svg><span data-t="descargarEs">Descargar en español</span></a>
+            <a class="btn" href="https://www.virustotal.com/gui/file/efdaa26d5e013edbe117dcdf523f3412b35c81e635ff5600696825765b35069d"><svg class="ic" aria-hidden="true"><use href="#i-escudo"/></svg><span>VirusTotal</span></a>
           </div>
         </article>
         <article class="tarjeta descarga" data-paquete="en">
           <p class="marca-idioma" data-t="tuIdioma">Tu idioma</p>
           <h3 data-t="paqEn">Inglés</h3>
           <p class="archivo">ChauriTune-8.0-English.zip</p>
-          <p class="detalle" data-t="pesoEn">633 KB · 648.008 bytes</p>
-          <code class="hash">SHA-256 a928dde18a145bfcefb5d5dc28a37ecb<wbr>781e1ac4425ad3542f3f71d48a68a37f</code>
+          <p class="detalle" data-t="pesoEn">633 KB · 648.021 bytes</p>
+          <code class="hash">SHA-256 4bb065e390ef44f7f725393d6b81f27e<wbr>8d8cb8e2b81c20282feaf9b159aa743d</code>
           <div class="acciones-izq">
-            <a class="btn btn-principal" href="https://github.com/ChauriLabs/ChauriTune/releases/latest/download/ChauriTune-8.0-English.zip"><svg class="ic" aria-hidden="true"><use href="#i-descargar"/></svg><span data-t="descargarEn">Descargar en inglés</span></a>
-            <a class="btn" href="https://www.virustotal.com/gui/file/a928dde18a145bfcefb5d5dc28a37ecb781e1ac4425ad3542f3f71d48a68a37f"><svg class="ic" aria-hidden="true"><use href="#i-escudo"/></svg><span>VirusTotal</span></a>
+            <a class="btn btn-principal" href="https://github.com/ChauriLabs/ChauriTune/releases/download/v8.0/ChauriTune-8.0-English.zip"><svg class="ic" aria-hidden="true"><use href="#i-descargar"/></svg><span data-t="descargarEn">Descargar en inglés</span></a>
+            <a class="btn" href="https://www.virustotal.com/gui/file/4bb065e390ef44f7f725393d6b81f27e8d8cb8e2b81c20282feaf9b159aa743d"><svg class="ic" aria-hidden="true"><use href="#i-escudo"/></svg><span>VirusTotal</span></a>
           </div>
         </article>
       </div>
@@ -547,11 +674,14 @@
     </div>
   </section>
 
-  <section class="seccion" id="preguntas" aria-labelledby="pregTitulo">
+  <section class="seccion banda" id="preguntas" aria-labelledby="pregTitulo">
     <div class="contenedor">
-      <header class="titulo-seccion">
-        <p class="antetitulo" data-t="pregAnte">Preguntas frecuentes</p>
-        <h2 id="pregTitulo" data-t="pregTitulo">Lo que conviene saber antes de usarlo</h2>
+      <div class="preguntas-dos">
+      <header class="titulo-seccion titulo-lado">
+        <div>
+          <p class="antetitulo"><svg class="ic" aria-hidden="true"><use href="#i-pregunta"/></svg><span data-t="pregAnte">Preguntas frecuentes</span></p>
+          <h2 id="pregTitulo" data-t="pregTitulo">Lo que conviene saber antes de usarlo</h2>
+        </div>
         <p data-t="pregIntro">Respuestas cortas, basadas en lo que hace el código y en lo que medimos.</p>
       </header>
       <div class="preguntas" id="listaPreguntas">
@@ -561,7 +691,7 @@
         </div>
         <div class="pregunta" id="faq-smartscreen">
           <h3><button type="button" class="pregunta-boton" id="faq-smartscreen-b" aria-expanded="true" aria-controls="faq-smartscreen-r"><span data-t="q_smartscreen">¿Cómo lo abro si Windows me frena, y cómo sé que es el original?</span><svg class="ic" aria-hidden="true"><use href="#i-flecha"/></svg></button></h3>
-          <div class="respuesta" id="faq-smartscreen-r" role="region" aria-labelledby="faq-smartscreen-b"><div class="respuesta-in"><div class="respuesta-texto" data-t-html="a_smartscreen"><ol><li>Comprobá la huella SHA-256 del <code>.zip</code> con el <a href="#verificar">verificador de esta página</a> o con <code>Get-FileHash</code>, y mirá su <a data-enlace="vt" href="https://www.virustotal.com/gui/file/ed9ad85fcdeac66f01c47dba28f64f563acebb60dc7f95421b1b48edb0b91feb">informe en VirusTotal</a>.</li><li>Clic derecho en el <code>.zip</code> › <strong>Propiedades</strong> › tildá <strong>Desbloquear</strong> › <strong>Aceptar</strong>, y descomprimilo entero en una carpeta.</li><li>Doble clic en <code>Iniciar-ChauriTune.bat</code>. Si aparece <strong>«Windows protegió tu PC»</strong>, tocá <strong>Más información</strong> › <strong>Ejecutar de todas formas</strong>.</li></ol><p>El aviso de SmartScreen sale porque el programa es gratis y no tiene una firma comercial, que se paga todos los años. No desactives tu antivirus para usarlo y, si la huella no coincide, no lo ejecutes.</p></div></div></div>
+          <div class="respuesta" id="faq-smartscreen-r" role="region" aria-labelledby="faq-smartscreen-b"><div class="respuesta-in"><div class="respuesta-texto" data-t-html="a_smartscreen"><ol><li>Comprobá la huella SHA-256 del <code>.zip</code> con el <a href="#verificar">verificador de esta página</a> o con <code>Get-FileHash</code>, y mirá su <a data-enlace="vt" href="https://www.virustotal.com/gui/file/efdaa26d5e013edbe117dcdf523f3412b35c81e635ff5600696825765b35069d">informe en VirusTotal</a>.</li><li>Clic derecho en el <code>.zip</code> › <strong>Propiedades</strong> › tildá <strong>Desbloquear</strong> › <strong>Aceptar</strong>, y descomprimilo entero en una carpeta.</li><li>Doble clic en <code>Iniciar-ChauriTune.bat</code>. Si aparece <strong>«Windows protegió tu PC»</strong>, tocá <strong>Más información</strong> › <strong>Ejecutar de todas formas</strong>.</li></ol><p>El aviso de SmartScreen sale porque el programa es gratis y no tiene una firma comercial, que se paga todos los años. No desactives tu antivirus para usarlo y, si la huella no coincide, no lo ejecutes.</p></div></div></div>
         </div>
         <div class="pregunta" id="faq-anticheat">
           <h3><button type="button" class="pregunta-boton" id="faq-anticheat-b" aria-expanded="true" aria-controls="faq-anticheat-r"><span data-t="q_anticheat">¿Me pueden banear? ¿Funciona con anti-cheat, Xbox y Game Pass?</span><svg class="ic" aria-hidden="true"><use href="#i-flecha"/></svg></button></h3>
@@ -584,10 +714,11 @@
           <div class="respuesta" id="faq-barra-r" role="region" aria-labelledby="faq-barra-b"><div class="respuesta-in"><div class="respuesta-texto" data-t-html="a_barra"><p>Usa opciones del propio Windows: alinear a la izquierda, no agrupar los botones, íconos pequeños, «Finalizar tarea» con el clic derecho, segundos en el reloj, cada monitor con sus ventanas, sin Widgets ni Chat, y más. No reemplaza la barra ni deja ningún programa corriendo, así que no cambia el rendimiento. La única que hace trabajar un poco más al reloj es la de los segundos, y su descripción lo aclara.</p><p>Cada PC ve las que existen en su versión de Windows, ninguna de las de gusto se marca sola y, al deshacerlas, vuelve lo que tenías.</p></div></div></div>
         </div>
       </div>
+      </div>
 
       <article class="tarjeta consulta" id="consultas" aria-labelledby="consTitulo">
         <div class="consulta-info">
-          <div class="icono-tarjeta"><svg class="ic ic-grande" aria-hidden="true"><use href="#i-charla"/></svg></div>
+          <div class="icono-tarjeta"><svg class="ic" aria-hidden="true"><use href="#i-charla"/></svg></div>
           <h3 id="consTitulo" data-t="consTitulo">¿Tenés una pregunta o sugerencia?</h3>
           <p data-t="consTexto">Escribila acá y se abre GitHub con todo completo: solo queda revisarla y confirmar.</p>
           <ol class="pasos">
@@ -597,6 +728,7 @@
           </ol>
           <p class="consulta-nota"><svg class="ic" aria-hidden="true"><use href="#i-escudo"/></svg><span data-t="consPrivacidad">Esta página no envía ni guarda lo que escribís: solo arma el enlace. En GitHub la consulta es pública: no pongas datos personales.</span></p>
         </div>
+        <p class="sin-js nota-chica">Para usar el formulario hace falta JavaScript. También podés <a href="https://github.com/ChauriLabs/ChauriTune/issues/new/choose">escribir la consulta directamente en GitHub</a> o <a href="discord/">preguntar en Discord</a>.<br><span lang="en">The form needs JavaScript. You can also <a href="https://github.com/ChauriLabs/ChauriTune/issues/new/choose">write directly on GitHub</a> or <a href="discord/">ask on Discord</a>.</span></p>
         <form class="formulario" id="formConsulta" action="https://github.com/ChauriLabs/ChauriTune/issues/new/choose" method="get" target="_blank" novalidate>
           <div class="campos-dos">
             <div class="campo">
@@ -622,7 +754,7 @@
           </div>
           <div class="campo">
             <label for="cDetalle"><span data-t="consDetalle">Detalle</span> <span class="campo-extra" data-t="consOpcional">(opcional)</span></label>
-            <textarea id="cDetalle" rows="5" maxlength="6000" placeholder="Contá qué querés hacer o qué pasó, con el nombre del ajuste si lo tenés." data-t-attr="placeholder:consDetalleEj"></textarea>
+            <textarea id="cDetalle" rows="5" placeholder="Contá qué querés hacer o qué pasó, con el nombre del ajuste si lo tenés." data-t-attr="placeholder:consDetalleEj"></textarea>
           </div>
           <div class="acciones-izq">
             <button class="btn btn-principal" type="submit"><svg class="ic" aria-hidden="true"><use href="#i-externo"/></svg><span data-t="consEnviar">Abrir en GitHub</span></button>

@@ -70,7 +70,13 @@ Depende del equipo, y en una PC sana suele ser poco. Donde más se nota es en me
 No. Son opciones del propio Windows (alinear a la izquierda, no agrupar botones, íconos pequeños, sin Widgets y demás): se guardan en el registro y no queda nada corriendo. La única que hace trabajar un poco más al reloj es mostrar los segundos, y su descripción lo aclara. Ninguna de las de gusto se marca sola, y al deshacerlas vuelve lo que tenías.
 
 **¿Sirve en notebooks?**
-Sí. Detecta si es una notebook, no recomienda lo que gasta batería sin necesidad y, si tu equipo usa espera moderna (Modern Standby), sugiere el Modo de energía de Windows en lugar de un plan propio.
+Sí. Detecta si es una notebook, no recomienda lo que gasta batería sin necesidad y no crea ningún plan de energía: ajusta el "Equilibrado" que ya usás, con respuesta más ágil enchufada y cuidando la autonomía con batería. Si tu equipo usa espera moderna (Modern Standby), sugiere el Modo de energía de Windows.
+
+**¿Bajar el sonido a 44100 Hz da más FPS?**
+No. Casi todos los juegos mezclan a 48000 Hz: con otra frecuencia, Windows tiene que convertir el sonido todo el tiempo. Lo recomendado para jugar es 48000 Hz. En **Salud > Sonido para jugar** ves a cuánto trabaja tu salida y, si el dispositivo lo acepta, la pasás con un clic.
+
+**¿Qué quiere decir "(probar)" en una solución?**
+Que ataca una causa concreta, y el mismo problema puede venir de otra: un driver, el hardware o tu proveedor de internet. La explicación dice cuál es. Si no era eso, los ajustes y las correcciones se deshacen con un clic. Las reparaciones que solo reinician servicios o borran cachés no dejan nada para deshacer.
 
 **¿Sirve en Windows Home o necesito Pro?**
 Sirve en los dos. Algunos ajustes usan políticas que Windows Home ignora, y su descripción lo aclara.
@@ -96,7 +102,7 @@ Quitar apps preinstaladas, quitar OneDrive y las limpiezas de archivos. Están m
 - **Asistente de preguntas:** 6 preguntas en modo simple y 20 en avanzado, que deciden los ajustes "Recomendado si..." por vos. Las que se deducen del equipo (por ejemplo, si no hay Bluetooth) se saltan. Nunca marca avanzados ni nada que choque con tu hardware.
 - **Antes y después:** mide arranque, procesos, servicios, programas al inicio, memoria, espacio libre y FPS antes de optimizar y después, y arma una imagen para compartir (se copia al portapapeles).
 - **Perfiles** Gaming, Producción, Trabajo y Básico, que se adaptan al hardware y al tipo de disco, y **tus propios perfiles**: guardá lo que marcaste, exportalo a un archivo e importalo en otra PC.
-- **Planes de energía propios** adaptados al procesador: *Máximo* (basado en "Máximo rendimiento" de Windows) para AMD Ryzen, Ryzen X3D de dos CCD e Intel (con ajustes para núcleos P y E), versiones suaves y uno para trabajo. No pisan tu plan original y se pueden deshacer. En equipos con espera moderna (Modern Standby) recomienda el Modo de energía de Windows en su lugar.
+- **Planes de energía según tu hardware:** se arman con lo que detectan (procesador, discos, placa de video y si es una notebook) y ajustan por separado la PC enchufada y la batería. En Intel sin núcleos E y en Ryzen comunes parten de "Máximo rendimiento". En Intel con núcleos P y E, Ryzen X3D y Ryzen 9 de dos CCD parten de "Equilibrado", que es lo que necesitan Windows y el driver de AMD para mandar cada juego a los núcleos correctos. Hay versiones *Máximo*, suaves y una para trabajo. La tarjeta dice qué detectó y "Ver qué cambia" muestra cada valor. Chauri Tune usa un solo plan propio, así no se acumulan, y al deshacerlo vuelve el tuyo. En notebooks no crea ninguno.
 - **Ajustes** de privacidad, rendimiento, procesador, gráficos, red, desarrollo, barra de tareas, interfaz y mantenimiento.
 - **Barra de tareas:** 15 opciones en un solo grupo: íconos a la izquierda, botones sin agrupar y con su nombre, íconos pequeños, "Finalizar tarea" con el clic derecho, segundos en el reloj, cada monitor con sus ventanas, sin Widgets, sin Chat, sin contadores y más. Cada Windows ve las suyas y todas vuelven a como estaban.
 - **Tus juegos:** detecta los juegos instalados (Steam, Epic, Riot), da consejos para 23 juegos populares y simuladores (Le Mans Ultimate, F1, Assetto Corsa, iRacing, Euro / American Truck Simulator), avisa si un anti-cheat exige Secure Boot y marca los ajustes de Windows que más les sirven.
@@ -111,7 +117,7 @@ Quitar apps preinstaladas, quitar OneDrive y las limpiezas de archivos. Están m
 - **Junto al reloj (panel rápido):** al cerrar la ventana puede quedar en la bandeja del sistema. Un clic en su ícono abre un panel al estilo de Windows 11, con los colores del tema: buscador de todo Chauri Tune, todo en mosaicos con ícono que se pintan cuando están activos y despliegan sus opciones (liberar RAM y borrar temporales diciendo cuánto se liberó, modo partida, mantener la PC despierta, dejar una ventana siempre visible (también con Ctrl + Alt + T), tema claro u oscuro de Windows, monitor de recursos (también con Ctrl + Alt + M), reproductor, volumen por programa), **modo presentación** (escritorio sin íconos y sin notificaciones para compartir pantalla o transmitir), **frecuencia de la pantalla** (60 Hz o el máximo; en notebooks puede bajar sola a 60 Hz sin cargador), **salida de audio y micrófono**, plan de energía, brillo (si tu pantalla lo permite), apagado programado y **arreglos de un clic** para los problemas más comunes: barra de tareas o Inicio trabados, búsqueda que no anda, internet que no carga páginas, sin sonido, impresora trabada y miniaturas que no aparecen. Los mosaicos se ordenan arrastrando uno sobre otro (intercambian su lugar), y con el engranaje elegís cuáles ver. El clic derecho abre un menú corto. **Ctrl + Alt + C** lo abre desde cualquier programa, y en Configuración podés hacer que Chauri Tune se abra solo junto al reloj al iniciar Windows. Desde ahí también avisa en el momento si un programa se agrega al arranque, al empezar y terminar de jugar, y si el driver de video está viejo (sin conectarse a internet); Inicio muestra todo lo que liberó y resolvió desde que lo usás, con un resumen semanal.
 - **Cuidado automático:** un botón en Inicio activa avisos que no cambian nada solos (si Windows deshizo optimizaciones, revisión mensual y disco casi lleno), y si una actualización deshace algo, se restaura con un clic.
 - **Pestaña Respaldo:** antes de formatear guarda tus archivos, la lista de programas (reinstalables con un clic), los drivers y tu perfil de Chauri Tune, también para dejar otras PC iguales.
-- **Pestaña Salud:** chequeo de discos (SMART, desgaste, horas de uso), batería y errores de hardware, más un monitor de temperaturas en vivo con avisos. **Red y entorno de Windows** busca un proxy que quedó activo, sitios bloqueados o desviados en el archivo hosts y carpetas de PATH que ya no existen: revisar solo lee, y lo que corrijas se deshace.
+- **Pestaña Salud:** chequeo de discos (SMART, desgaste, horas de uso), batería y errores de hardware, más un monitor de temperaturas en vivo con avisos. **Red y entorno de Windows** busca un proxy que quedó activo, sitios bloqueados o desviados en el archivo hosts y carpetas de PATH que ya no existen: revisar solo lee, y lo que corrijas se deshace. **Sonido para jugar** dice a cuántos bits y Hz trabaja tu salida de audio, la pasa a 48000 Hz solo si el dispositivo confirma que lo acepta (y vuelve al formato exacto de antes) y explica cómo descartar cortes por "mejoras de audio".
 - **Pestaña Monitor:** procesador, memoria, placa de video, disco y red en vivo con gráficos de los últimos 60 segundos, los programas que más consumen y la red por programa. Incluye las funciones de RAMMap (vaciar memoria en espera, en espera de prioridad baja, conjuntos de trabajo y memoria modificada), un acceso directo "Liberar memoria" para el Escritorio y una limpieza automática como ISLC (mientras jugás o, si lo elegís, siempre).
 - **Modo partida, batería Bluetooth y brillo:** con un clic prepara la PC para jugar (cierra lo que elijas, plan de alto rendimiento, Hz al máximo, sin notificaciones y, si hace falta, memoria en espera vaciada) y al terminar vuelve todo a como estaba, incluso después de un corte de luz; muestra la batería de tus dispositivos Bluetooth con aviso de batería baja; cambia el brillo de cada monitor.
 - **Actualizar todo:** Windows Update (con drivers) y programas desde un botón.
@@ -119,10 +125,10 @@ Quitar apps preinstaladas, quitar OneDrive y las limpiezas de archivos. Están m
 - **Pestaña Servicios:** todos los servicios de Windows con buscador; manual, desactivado o automático, con los esenciales protegidos y vuelta atrás. Además, la pestaña Ajustes trae 12 grupos de servicios explicados (Bluetooth, impresión, Escritorio remoto, red local, sensores y más).
 - **Pestaña Medir FPS:** mide FPS promedio, 1 % low, 0,1 % low y tirones con PresentMon (Intel, código abierto) y compara antes contra después. Si hubo tirones, dice si coincidieron con el disco al máximo o con poca memoria disponible.
 - **Basada en pruebas:** cada ajuste indica su impacto esperado en FPS y qué midieron los sitios especializados; las guías separan lo que sirve de los mitos de internet.
-- **Instalar** programas con winget (packs básico, gaming, producción y trabajo), **Arranque** (programas que inician con Windows), **Guías y drivers**, reparaciones, respaldo de drivers e informe de cambios.
+- **Instalar** programas con winget (packs básico, gaming, producción y trabajo), **Arranque** (programas que inician con Windows), **Guías y drivers**, reparaciones (con la etiqueta *(probar)* y qué causa ataca cada una), respaldo de drivers e informe de cambios.
 - **Ayuda y diagnóstico** (Configuración): informe para soporte en un .zip y autoprueba.
 - Registro de actividad con colores (errores en rojo, avisos en amarillo) y filtro *Solo problemas*.
-- **Íconos en toda la interfaz**, sin internet: los reales de tus juegos, programas de inicio y arranques ocultos (leídos de sus .exe) y símbolos de Windows en botones, títulos, ajustes, guías, servicios e historial.
+- **Íconos en toda la interfaz**, sin internet: los reales de tus juegos, programas de inicio y arranques ocultos (leídos de sus .exe) y dibujos vectoriales, nítidos a cualquier escala, en botones, títulos, ajustes, guías, servicios e historial.
 - **10 temas:** Claro, Oscuro, Medianoche, Neón, Rosa, Negro, Esmeralda, Turquesa, Cereza y Atardecer. El menú lateral se agranda o achica arrastrando su borde (o con el botón de arriba), y se acuerda del tamaño.
 
 ## Seguridad y transparencia
@@ -140,13 +146,13 @@ Quitar apps preinstaladas, quitar OneDrive y las limpiezas de archivos. Están m
 Huella SHA-256 de `ChauriTune.ps1` (versión 8.0):
 
 ```
-a316c9dc3571297dd1c42be567c841a0cf2b53fda125745216bfde930284317f
+ea04de06aa102e79a3837d9716a6c980f4e760a6e9abd7842ac3b205b83ce14c
 ```
 
 Y la de la versión en inglés (el `ChauriTune.ps1` de `ChauriTune-8.0-English.zip`):
 
 ```
-6969a3030c937f91c1e9457e85734d0fc9375227fd3e16b7950420ed16c8953d
+efd56e43763e0c2c72d87c9976dbfce9829e74ad69fd295a09ce95dedb5606a4
 ```
 
 En la herramienta: pestaña **Configuración > Verificar la integridad de este script (SHA-256)**. O en PowerShell: `Get-FileHash .\ChauriTune.ps1 -Algorithm SHA256`. Si no coincide con la huella publicada por el autor, no lo ejecutes.
@@ -174,7 +180,7 @@ Sin `-Aplicar` solo simula. Los perfiles son `recomendados`, `basico`, `gaming`,
 
 ### Pendrive de técnico
 
-Exportá tu perfil desde la pestaña Ajustes, renombralo `autoperfil.json` y dejalo junto a `Iniciar-ChauriTune.bat` en el pendrive. Al abrir Chauri Tune en cualquier PC, Inicio ofrece marcarlo con un clic. Solo lo marca: vos revisás y decidís si aplicar.
+Exportá tu perfil desde la pestaña Ajustes, renombralo `autoperfil.json` y dejalo junto a `Iniciar-ChauriTune.bat` en el pendrive. Al abrir Chauri Tune en cualquier PC, Inicio ofrece marcarlo con un clic. Solo lo marca: vos revisás y decidís si aplicar. Los ajustes **AVANZADOS** que traiga el perfil se nombran, pero no se marcan solos.
 
 ### Autoprueba
 

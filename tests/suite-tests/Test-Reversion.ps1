@@ -9,6 +9,8 @@
 # Devuelve 0 si todo da bien y 1 si algo falla.
 param([string]$Script = '')
 $ErrorActionPreference = 'Stop'
+# El módulo de DNS se carga antes de definir los dobles: si se cargara solo más adelante, los pisaría con los comandos de verdad
+Import-Module DnsClient -ErrorAction SilentlyContinue
 . (Join-Path $PSScriptRoot 'Comun-Suite.ps1')
 if (-not $Script) { $Script = Join-Path (Raiz-Proyecto) 'ChauriTune.ps1' }
 $Script = (Resolve-Path -LiteralPath $Script).Path
@@ -18,73 +20,13 @@ function Falla([string]$T) { Write-Host ('  FALLA: ' + $T) -ForegroundColor Red;
 function Debe([bool]$Cond, [string]$T) { if ($Cond) { Ok $T } else { Falla $T } }
 
 Write-Host ('Reversión (registro y servicios simulados): ' + $Script)
-if (-not ('PruebaReg.Clave' -as [type])) {
-    Add-Type -TypeDefinition @'
-using System;
-using System.Collections.Generic;
-namespace PruebaReg {
-    public class Nodo {
-        public Dictionary<string, Nodo> Hijos = new Dictionary<string, Nodo>(StringComparer.OrdinalIgnoreCase);
-        public Dictionary<string, object> Valores = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
-        public Dictionary<string, string> Tipos = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-    }
-    // Imita lo que el script usa de Microsoft.Win32.RegistryKey, sobre un árbol en memoria.
-    public class Clave {
-        Nodo n; string nombre;
-        public Clave(Nodo nodo, string nom) { n = nodo; nombre = nom; }
-        public string Name { get { return nombre; } }
-        public int ValueCount { get { return n.Valores.Count; } }
-        public int SubKeyCount { get { return n.Hijos.Count; } }
-        Nodo Buscar(string sub, bool crear) {
-            Nodo x = n;
-            if (string.IsNullOrEmpty(sub)) return x;
-            foreach (string p in sub.Split('\\')) {
-                Nodo h;
-                if (!x.Hijos.TryGetValue(p, out h)) { if (!crear) return null; h = new Nodo(); x.Hijos[p] = h; }
-                x = h;
-            }
-            return x;
-        }
-        public Clave OpenSubKey(string sub) { Nodo x = Buscar(sub, false); return x == null ? null : new Clave(x, nombre + "\\" + sub); }
-        public Clave OpenSubKey(string sub, bool escribir) { return OpenSubKey(sub); }
-        public Clave CreateSubKey(string sub) { return new Clave(Buscar(sub, true), nombre + "\\" + sub); }
-        public void DeleteSubKey(string sub, bool tirar) {
-            int i = sub.LastIndexOf('\\');
-            Nodo padre = i < 0 ? n : Buscar(sub.Substring(0, i), false);
-            string hoja = i < 0 ? sub : sub.Substring(i + 1);
-            Nodo h;
-            if (padre == null || !padre.Hijos.TryGetValue(hoja, out h)) { if (tirar) throw new ArgumentException("no existe"); return; }
-            if (h.Hijos.Count > 0) throw new InvalidOperationException("tiene subclaves");
-            padre.Hijos.Remove(hoja);
-        }
-        public string[] GetValueNames() { return new List<string>(n.Valores.Keys).ToArray(); }
-        public object GetValue(string v) { object o; return n.Valores.TryGetValue(v, out o) ? o : null; }
-        public object GetValue(string v, object def) { object o; return n.Valores.TryGetValue(v, out o) ? o : def; }
-        public object GetValue(string v, object def, object opciones) { return GetValue(v, def); }
-        public object GetValueKind(string v) { return (Microsoft.Win32.RegistryValueKind)Enum.Parse(typeof(Microsoft.Win32.RegistryValueKind), n.Tipos[v]); }
-        public void SetValue(string v, object valor, object tipo) { n.Valores[v] = valor; n.Tipos[v] = tipo.ToString(); }
-        public void DeleteValue(string v, bool tirar) { n.Valores.Remove(v); n.Tipos.Remove(v); }
-        public void Close() { }
-        // El árbol completo en texto (con el tipo de cada valor), para comparar antes y después
-        public static void Volcar(Nodo x, string ruta, List<string> l) {
-            foreach (KeyValuePair<string, object> v in x.Valores) {
-                Array a = v.Value as Array; string s = Convert.ToString(v.Value);
-                if (a != null) { s = ""; foreach (object o in a) s += o + ","; }
-                l.Add(ruta + " | " + v.Key + " | " + x.Tipos[v.Key] + " | " + s);
-            }
-            if (x.Valores.Count == 0 && x.Hijos.Count == 0) l.Add(ruta + " (vacía)");
-            foreach (KeyValuePair<string, Nodo> h in x.Hijos) Volcar(h.Value, ruta + "\\" + h.Key, l);
-        }
-    }
-}
-'@
-}
+Cargar-RegistroFalso
 
 # Funciones y tablas del script, sacadas por AST (sin ejecutarlo)
 $tk = $null; $er = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($Script, [ref]$tk, [ref]$er)
 if ($er.Count) { Falla ('el script no se puede leer: ' + $er[0].Message); exit 1 }
-foreach ($fn in 'Aplicar-Reg', 'Deshacer-Reg', 'Buscar-Resp', 'Restaurar-Servicio', 'Ajustar-Servicio', 'Restaurar-Fabrica', 'Poner-RegFabrica') {
+foreach ($fn in 'Aplicar-Reg', 'Deshacer-Reg', 'Mezcla-AlDeshacer', 'Cuenta-Abierta', 'Buscar-Resp', 'Restaurar-Servicio', 'Ajustar-Servicio', 'Restaurar-Fabrica', 'Poner-RegFabrica', 'Quitar-RegistroNuevo', 'Buscar-TareaProg') {
     $f = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $fn }, $true)
     if (-not $f) { Falla ('falta la función ' + $fn); continue }
     . ([scriptblock]::Create($f.Extent.Text))
@@ -102,6 +44,8 @@ $nomHive = @{ HKLM = 'HKEY_LOCAL_MACHINE'; HKCU = 'HKEY_CURRENT_USER'; HKU = 'HK
 function Obtener-Base { param([string]$Ruta) $i = $Ruta.IndexOf('\'); $h = $Ruta.Substring(0, $i); [pscustomobject]@{ Base = (New-Object PruebaReg.Clave($Script:Raiz[$h], $nomHive[$h])); Sub = $Ruta.Substring($i + 1) } }
 function Registrar { param([string]$Texto, [string]$Tipo = 'INFO') [void]$Script:Log.Add(('{0} {1}' -f $Tipo, $Texto)) }
 function Guardar-Respaldo { }
+function Vaciar-Respaldo { }
+function Sincronizar-Respaldo { }
 function Agregar-Coduenio { }
 function Dx-Tiene { return $false }
 function Unir-Dx { param($a, $b) return $b }
@@ -116,7 +60,7 @@ function Nuevo-Respaldo { $Script:Respaldo = [System.Collections.ArrayList]::new
 function Existe([string]$Ruta) { $b = Obtener-Base $Ruta; return ($null -ne $b.Base.OpenSubKey($b.Sub)) }
 function Crear([string]$Ruta) { $b = Obtener-Base $Ruta; [void]$b.Base.CreateSubKey($b.Sub) }
 function Poner([string]$Ruta, [string]$N, $V, [string]$T) { $b = Obtener-Base $Ruta; $k = $b.Base.CreateSubKey($b.Sub); $k.SetValue($N, $V, $T) }
-function Leer([string]$Ruta, [string]$N) { $b = Obtener-Base $Ruta; $k = $b.Base.OpenSubKey($b.Sub); if (-not $k) { return $null }; return $k.GetValue($N) }
+function Leer([string]$Ruta, [string]$N) { $b = Obtener-Base $Ruta; $k = $b.Base.OpenSubKey($b.Sub); if (-not $k) { return $null }; return $k.GetValue($N, $null, 'DoNotExpandEnvironmentNames') }
 
 Write-Host '1. Registro: niveles intermedios creados al aplicar'
 Nuevo-Respaldo; Crear 'HKCU\Software\Policies\Microsoft'
@@ -160,7 +104,7 @@ Debe (((Leer 'HKLM\SOFTWARE\Prueba' 'Exp') -eq '%SystemRoot%\x') -and ([string]$
 Debe (Existe 'HKCU\Control Panel\Mouse') 'una clave que ya existía no se borra'
 
 Write-Host '5. Servicios: si sc.exe falla, el respaldo se conserva para reintentar'
-function Test-Path { param([Parameter(ValueFromPipeline = $true, Position = 0)][string]$Path) return $true }
+function Test-Path { param([Parameter(ValueFromPipeline = $true, Position = 0)][Alias('LiteralPath')][string]$Path) return $true }
 function sc.exe { $global:LASTEXITCODE = 5 }
 function Set-Service { param([string]$Name, [string]$StartupType) [void]$Script:Log.Add(('Set-Service {0} {1}' -f $Name, $StartupType)) }
 $Script:FallosDeshacer.Clear()
@@ -174,7 +118,7 @@ Debe ($Script:FallosDeshacer.Count -eq 0) 'con sc.exe correcto se restaura sin f
 Write-Host '6. Servicios: si no se pudo cambiar, no queda un respaldo de algo que no pasó'
 Nuevo-Respaldo
 Poner 'HKLM\SYSTEM\CurrentControlSet\Services\PruebaSvc' 'Start' 3 'DWord'
-function Get-ItemProperty { param([string]$Path) return [pscustomobject]@{ Start = 3; DelayedAutostart = 0 } }
+function Get-ItemProperty { param([Alias('LiteralPath')][string]$Path) return [pscustomobject]@{ Start = 3; DelayedAutostart = 0 } }
 function Set-Service { param([string]$Name, [string]$StartupType) throw 'Acceso denegado (simulado)' }
 Ajustar-Servicio 'm3' 'PruebaSvc' 'Disabled' 'Servicio de prueba'
 Debe (@($Script:Respaldo).Count -eq 0) 'el respaldo agregado se saca cuando Set-Service falla'
@@ -231,7 +175,7 @@ else {
     $okN = $true
     foreach ($par in @(@(0, 0), @(2147483650, 2), @(-2147483646, 2))) {
         $Script:ValorNtfs = $par[0]
-        function Get-ItemProperty { param($Path, $Name, $ErrorAction) return [pscustomobject]@{ NtfsDisableLastAccessUpdate = $Script:ValorNtfs } }
+        function Get-ItemProperty { param([Alias('LiteralPath')]$Path, $Name, $ErrorAction) return [pscustomobject]@{ NtfsDisableLastAccessUpdate = $Script:ValorNtfs } }
         $sal = [string](& $bN)
         if ($sal -ne ('behavior set disablelastaccess {0}' -f $par[1])) { $okN = $false; Write-Host ('     {0} -> {1}' -f $par[0], $sal) }
     }
@@ -302,7 +246,7 @@ foreach ($fn in 'Leer-DnsFijo', 'Restaurar-Dns') {
     if ($f) { . ([scriptblock]::Create($f.Extent.Text)) } else { Falla ('falta la función ' + $fn) }
 }
 $nul = [string][char]0
-function Get-ItemProperty { param($Path, $Name, $ErrorAction) return [pscustomobject]@{ NameServer = ('8.8.8.8,8.8.4.4' + $nul * 42) } }
+function Get-ItemProperty { param([Alias('LiteralPath')]$Path, $Name, $ErrorAction) return [pscustomobject]@{ NameServer = ('8.8.8.8,8.8.4.4' + $nul * 42) } }
 $leidos = @(Leer-DnsFijo '{X}' 'Tcpip')
 Remove-Item function:Get-ItemProperty
 Debe ($leidos.Count -eq 2 -and $leidos[0] -eq '8.8.8.8' -and $leidos[1] -eq '8.8.4.4') 'NameServer con nulos de relleno: se leen las dos direcciones limpias'
@@ -339,7 +283,7 @@ $txtS = [IO.File]::ReadAllText($Script)
 $lin = $txtS -split "`r`n"
 $ini = [array]::FindIndex($lin, [Predicate[string]]{ $args[0] -like 'function AccReg*' })
 $fin = [array]::FindIndex($lin, [Predicate[string]]{ $args[0] -like 'function Recom-Ajuste*' })
-foreach ($fn in 'Coincide-Hw', 'Recom-Ajuste', 'Perfil-Incluye', 'Es-Minimo', 'Seleccion-Asistente', 'Resolver-Excluyentes', 'Es-S0') {
+foreach ($fn in 'Coincide-Hw', 'Cpu-Estaciona', 'Recom-Ajuste', 'Perfil-Incluye', 'Es-Minimo', 'Seleccion-Asistente', 'Resolver-Excluyentes', 'Es-S0') {
     $f = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $fn }, $true)
     if ($f) { . ([scriptblock]::Create($f.Extent.Text)) } else { Falla ('falta la función ' + $fn) }
 }
@@ -362,9 +306,9 @@ $Script:Hw = Equipo $false $true
 Debe ((Recom-Ajuste $tel).N -eq 'no' -and -not (Perfil-Incluye $tel 'trabajo') -and -not (Es-Minimo $tel) -and -not (Seleccion-Asistente $resp).ContainsKey('priv-telemetria')) 'Windows Insider: la telemetría no se recomienda ni entra en perfiles, perfil mínimo ni asistente'
 
 Write-Host '11. Todo el catálogo: aplicar y deshacer deja el registro idéntico'
-foreach ($fn in 'Cant', 'Agregar-Coduenio', 'Soltar-Coduenio', 'Duenios-Reg', 'Registros-DeModulo', 'Deshacer-Modulo', 'Convertir-ValorReg', 'Dx-Tiene', 'Unir-Dx', 'Pares-Dx',
+foreach ($fn in 'Cant', 'Agregar-Coduenio', 'Soltar-Coduenio', 'Duenios-Reg', 'Registros-DeModulo', 'Comparar-Antes', 'Deshacer-Modulo', 'Convertir-ValorReg', 'Dx-Tiene', 'Unir-Dx', 'Pares-Dx',
         'Ruta-PrefJuego', 'Pref-JuegoPuesta', 'Pref-JuegoNueva', 'Leer-PrefJuego', 'Leer-PrefsJuegos', 'Fijar-PrefJuego', 'Borrar-RegConRespaldo',
-        'Leer-ValorReg', 'Revisar-Proxy', 'Ruta-Hosts', 'Revisar-Hosts', 'Falta-Carpeta', 'Revisar-PathWin', 'Lineas-Entorno', 'Corregir-Proxy', 'Corregir-Path', 'Corregir-Hosts',
+        'Leer-ValorReg', 'Revisar-Proxy', 'Ruta-Hosts', 'Revisar-Hosts', 'Falta-Carpeta', 'Partir-Path', 'Unidad-Fija', 'Expandir-Entorno', 'Revisar-PathWin', 'Lineas-Entorno', 'Corregir-Proxy', 'Corregir-Path', 'Corregir-Hosts',
         'Path-Con', 'Path-AlDeshacer', 'Huella-Bytes', 'Escribir-ArchivoSistema', 'Restaurar-Archivo') {
     $f = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $fn }, $true)
     if ($f) { . ([scriptblock]::Create($f.Extent.Text)) } else { Falla ('falta la función ' + $fn) }
@@ -458,8 +402,9 @@ Fijar-PrefJuego 'gpu' $exe $true; Fijar-PrefJuego 'fso' $exe $true
 Debe ((Leer $rg $exe) -eq 'SwapEffectUpgradeEnable=1;GpuPreference=2;' -and (Leer $rc $exe) -eq '~ HIGHDPIAWARE RUNASADMIN DISABLEDXMAXIMIZEDWINDOWEDMODE') 'con otras opciones del mismo .exe: se suman sin perderlas'
 foreach ($m in @(@($Script:Respaldo) | ForEach-Object { [string]$_.Modulo })) { Deshacer-Modulo $m $m }
 Debe ((Volcar) -ceq $antes -and @($Script:Respaldo).Count -eq 0) 'desde Historial o el rescate vuelve exactamente lo que había'
-Fijar-PrefJuego 'gpu' $exe $true; Poner $rg $exe 'SwapEffectUpgradeEnable=0;GpuPreference=2;' 'String'; Fijar-PrefJuego 'gpu' $exe $false
-Debe ((Leer $rg $exe) -eq 'SwapEffectUpgradeEnable=0;' -and @($Script:Respaldo).Count -eq 0) 'si Windows cambió otra opción después, al apagarlo se saca solo lo nuestro'
+Fijar-PrefJuego 'gpu' $exe $true; Poner $rg $exe 'SwapEffectUpgradeEnable=0;GpuPreference=2;' 'String'; Fijar-PrefJuego 'gpu' $exe $false; $conAntes = Leer $rg $exe
+Vaciar; Poner $rg $exe 'SwapEffectUpgradeEnable=1;' 'String'; Fijar-PrefJuego 'gpu' $exe $true; Poner $rg $exe 'SwapEffectUpgradeEnable=0;GpuPreference=2;' 'String'; Fijar-PrefJuego 'gpu' $exe $false
+Debe ($conAntes -eq 'SwapEffectUpgradeEnable=0;GpuPreference=1;' -and (Leer $rg $exe) -eq 'SwapEffectUpgradeEnable=0;' -and @($Script:Respaldo).Count -eq 0) 'si Windows cambió otra opción después, al apagarlo se saca solo lo nuestro, y vuelve la placa que tenía elegida antes (si tenía)'
 Vaciar; Poner $rg $exe 'GpuPreference=2;' 'String'; Poner $rc $exe '~ DISABLEDXMAXIMIZEDWINDOWEDMODE' 'String'; $antes = Volcar
 Fijar-PrefJuego 'gpu' $exe $false; Fijar-PrefJuego 'fso' $exe $false
 Debe ($null -eq (Leer $rg $exe) -and $null -eq (Leer $rc $exe) -and @($Script:Respaldo).Count -eq 2) 'si ya estaban puestos (a mano o por otro programa) también se pueden quitar, con respaldo'
@@ -469,8 +414,8 @@ $Script:Simulacion = $true; $antes = Volcar; Fijar-PrefJuego 'gpu' $exe $false; 
 Debe ((Volcar) -ceq $antes) 'en modo simulación no se escribe nada'
 
 Write-Host '14. Salud: proxy, PATH y archivo hosts'
-function Get-NetTCPConnection { param($State, $LocalPort, $ErrorAction) if ($Script:PuertoVivo -eq $LocalPort) { return [pscustomobject]@{ OwningProcess = 4321 } }; throw 'sin resultados' }
-function Get-Process { param($Id, $ErrorAction) return [pscustomobject]@{ ProcessName = 'filtro-prueba' } }
+# La función de verdad mira los puertos abiertos de esta PC (se prueba en Test-RedTeam.ps1)
+function Puerto-Atendido { param([int]$Puerto) $h = ($Script:PuertoVivo -eq $Puerto); return @{ Hay = $h; Programa = $(if ($h) { 'filtro-prueba' } else { '' }) } }
 $Script:PuertoVivo = 0
 Vaciar
 Debe (-not (Revisar-Proxy).Activo) 'sin claves de proxy: no hay proxy'

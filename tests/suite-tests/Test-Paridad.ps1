@@ -34,7 +34,7 @@ foreach ($d in @($j.'Revisión completa: detalle')) { if ($d) { Write-Host ('   
 Comprobar ([int]$j.'Al abrir: diferencias' -eq 0) ('estado calculado al abrir: {0} diferencias' -f $j.'Al abrir: diferencias')
 foreach ($d in @($j.'Al abrir: detalle')) { if ($d) { Write-Host ('     ' + $d) } }
 # La copia no tiene que haber intentado cambiar nada (salvo el mantenimiento de arranque, que el módulo frena)
-$arranque = 'Migrar-Tareas55', 'Corregir-RutasViejas', 'Copiar-ScriptSeguro'
+$arranque = 'Migrar-Tareas55', 'Corregir-RutasViejas', 'Copiar-ScriptSeguro', 'Set-Acl'   # Set-Acl: los permisos de su propia carpeta de datos, acá la temporal
 $otros = @($r.Efectos | Where-Object { $_ -match 'BLOQUEADO (\S+)' -and $arranque -notcontains $Matches[1] })
 Comprobar ($otros.Count -eq 0) ('intentos de cambiar algo en la copia: {0}' -f $otros.Count)
 Write-Host ('  estados: {0} · {1} s' -f $j.'Resumen de estados', $r.Segundos)

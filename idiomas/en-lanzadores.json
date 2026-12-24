@@ -1,12 +1,17 @@
 {
- "title Chauri Tune - Autoprueba": "title Chauri Tune - Self-test",
- "title Chauri Tune - Rescate (deshacer todo)": "title Chauri Tune - Rescue (undo everything)",
- "        echo No se pudieron obtener permisos de administrador.": "        echo Could not get administrator permissions.",
- "        echo Hace clic derecho sobre este archivo y elegi \"Ejecutar como administrador\".": "        echo Right-click this file and choose \"Run as administrator\".",
+ "    echo No se pudieron obtener permisos de administrador.": "    echo Could not get administrator permissions.",
+ "    echo Hace clic derecho sobre este archivo y elegi \"Ejecutar como administrador\".": "    echo Right-click this file and choose \"Run as administrator\".",
+ "    echo No se dieron los permisos de administrador, asi que no se hizo nada.": "    echo Administrator permissions were not given, so nothing was done.",
  "    echo No encuentro ChauriTune.ps1 en la misma carpeta que este archivo.": "    echo ChauriTune.ps1 was not found in the same folder as this file.",
- "    echo Ponelos juntos y volve a ejecutar.": "    echo Put them together and run it again.",
- "echo Autoprueba de Chauri Tune: recorre toda la herramienta en modo simulacion.": "echo Chauri Tune self-test: goes through the whole tool in simulation mode.",
- "echo No cambia nada en tu sistema. Al terminar deja un informe en el Escritorio.": "echo It does not change anything in your system. When it finishes it leaves a report on the Desktop.",
+ "    echo Si lo abriste desde adentro del .zip, primero extrae todo. Si esta en una carpeta de red,": "    echo If you opened it from inside the .zip, extract everything first. If it is in a network folder,",
+ "    echo copia la carpeta entera a un disco de esta PC y volve a ejecutar.": "    echo copy the whole folder to a drive on this PC and run it again.",
+ "title Chauri Tune - Rescate (deshacer todo)": "title Chauri Tune - Rescue (undo everything)",
  "echo  RESCATE: se van a deshacer TODOS los cambios que Chauri Tune registro.": "echo  RESCUE: ALL the changes Chauri Tune recorded will be undone.",
- "echo  Cerra esta ventana si no queres continuar.": "echo  Close this window if you do not want to continue."
+ "echo  Cerra esta ventana si no queres continuar.": "echo  Close this window if you do not want to continue.",
+ "    echo  ATENCION: estas en Modo seguro. Ahi no funciona el Programador de tareas de Windows: lo que dependa": "    echo  WARNING: you are in Safe Mode. Windows Task Scheduler does not work there: whatever depends on it",
+ "    echo  de el queda pendiente. Despues reinicia en modo normal y volve a ejecutar este archivo.": "    echo  stays pending. Afterwards, restart in normal mode and run this file again.",
+ "if not \"%COD%\"==\"0\" echo El rescate termino con avisos (codigo %COD%): lee lo que dice arriba.": "if not \"%COD%\"==\"0\" echo The rescue finished with warnings (code %COD%): read what it says above.",
+ "title Chauri Tune - Autoprueba": "title Chauri Tune - Self-test",
+ "echo Autoprueba de Chauri Tune: recorre toda la herramienta en modo simulacion.": "echo Chauri Tune self-test: goes through the whole tool in simulation mode.",
+ "echo No cambia nada en tu sistema. Al terminar deja un informe en el Escritorio.": "echo It does not change anything in your system. When it finishes it leaves a report on the Desktop."
 }

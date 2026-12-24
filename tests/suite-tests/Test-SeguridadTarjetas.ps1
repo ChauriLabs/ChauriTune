@@ -42,7 +42,7 @@ Comprobar ($auto.Count -gt 0 -and $malos.Count -eq 0) ('pasos de la autoprueba q
 foreach ($m in $malos) { Write-Host ('     ' + $m) }
 $cam = Valor 'Estados que cambiaron en la PC durante la prueba'
 if ([int]$cam -gt 0) { Write-Host ('  (el estado real de la PC cambió durante la prueba en {0} ajuste(s); se comparó con el mismo estado: {1})' -f $cam, ((@(Valor 'Estados que cambiaron: detalle')) -join ', ')) -ForegroundColor Yellow }
-$arranque = 'Migrar-Tareas55', 'Corregir-RutasViejas', 'Copiar-ScriptSeguro'
+$arranque = 'Migrar-Tareas55', 'Corregir-RutasViejas', 'Copiar-ScriptSeguro', 'Set-Acl'   # Set-Acl: los permisos de su propia carpeta de datos, acá la temporal
 $otros = @($r.Efectos | Where-Object { $_ -match 'BLOQUEADO (\S+)' -and $arranque -notcontains $Matches[1] })
 Comprobar ($otros.Count -eq 0) ('intentos de cambiar algo en la copia: {0}' -f $otros.Count)
 Write-Host ('  {0} s' -f $r.Segundos)
