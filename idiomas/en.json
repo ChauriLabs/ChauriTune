@@ -1,6 +1,26 @@
 [
  {
   "c": "s",
+  "es": "Chauri Tune no pudo abrir: {0} (línea {1})",
+  "en": "Chauri Tune could not open: {0} (line {1})"
+ },
+ {
+  "c": "s",
+  "es": "Presioná Enter para salir",
+  "en": "Press Enter to exit"
+ },
+ {
+  "c": "s",
+  "es": "Chauri Tune se abrió desde un programa de 32 bits y necesita el PowerShell de 64 bits. No se cambió nada.",
+  "en": "Chauri Tune was opened from a 32-bit program and needs the 64-bit PowerShell. Nothing was changed."
+ },
+ {
+  "c": "s",
+  "es": "Abrí Iniciar-ChauriTune.bat con doble clic desde el Explorador de archivos.",
+  "en": "Open Iniciar-ChauriTune.bat with a double click from File Explorer."
+ },
+ {
+  "c": "s",
   "es": "Guardá el script como archivo .ps1 y ejecutalo de nuevo.",
   "en": "Save the script as a .ps1 file and run it again."
  },
@@ -16,8 +36,13 @@
  },
  {
   "c": "s",
-  "es": "Presioná Enter para salir",
-  "en": "Press Enter to exit"
+  "es": "Chauri Tune está en una carpeta de red. Copiá la carpeta entera a un disco de esta PC y volvé a abrirlo.",
+  "en": "Chauri Tune is in a network folder. Copy the whole folder to a drive on this PC and open it again."
+ },
+ {
+  "c": "s",
+  "es": "No se dieron los permisos de administrador, así que no se hizo nada.",
+  "en": "Administrator permissions were not given, so nothing was done."
  },
  {
   "c": "s",
@@ -6246,6 +6271,11 @@
  },
  {
   "c": "s",
+  "es": "el archivo ya no está, y lo anotó una versión anterior que no lo guardaba en texto. El respaldo se conserva",
+  "en": "the file is gone, and it was recorded by an earlier version that did not store it as text. The backup is kept"
+ },
+ {
+  "c": "s",
   "es": "No hay cambios registrados para deshacer: {0}",
   "en": "There are no recorded changes to undo: {0}"
  },
@@ -11343,6 +11373,11 @@
   "c": "s",
   "es": "esa salida no está conectada: conectala y volvé a intentar",
   "en": "that output is not connected: connect it and try again"
+ },
+ {
+  "c": "s",
+  "es": "el dispositivo no confirmó que lo acepte: elegilo a mano en las propiedades de Sonido",
+  "en": "the device did not confirm that it accepts it: choose it by hand in the Sound properties"
  },
  {
   "c": "s",
@@ -19601,18 +19636,18 @@
  },
  {
   "c": "s",
-  "es": " AVANZADOS (pueden reducir la seguridad o cambiar cómo funciona Windows; leé su descripción):",
-  "en": " ADVANCED (they can reduce security or change how Windows works; read their description):"
+  "es": "⚠ AVANZADOS (pueden reducir la seguridad o cambiar cómo funciona Windows; leé su descripción):",
+  "en": "⚠ ADVANCED (they can reduce security or change how Windows works; read their description):"
  },
  {
   "c": "s",
-  "es": " NO se pueden deshacer desde la herramienta:",
-  "en": " They CANNOT be undone from the tool:"
+  "es": "✖ NO se pueden deshacer desde la herramienta:",
+  "en": "✖ They CANNOT be undone from the tool:"
  },
  {
   "c": "s",
-  "es": " REVISÁ ANTES (según tu equipo):",
-  "en": " REVIEW FIRST (for your PC):"
+  "es": "⚠ REVISÁ ANTES (según tu equipo):",
+  "en": "⚠ REVIEW FIRST (for your PC):"
  },
  {
   "c": "s",
@@ -20756,8 +20791,8 @@
  },
  {
   "c": "s",
-  "es": "RAM: Windows no informa la velocidad (normal en máquinas virtuales)",
-  "en": "RAM: Windows does not report the speed (normal on virtual machines)"
+  "es": "RAM: Windows no informa la velocidad (pasa en algunos equipos)",
+  "en": "RAM: Windows does not report the speed (it happens on some PCs)"
  },
  {
   "c": "s",
@@ -21346,8 +21381,8 @@
  },
  {
   "c": "s",
-  "es": "deshacer|volver atrás|restaurar sistema|restaurar lo|restaurar todo|cambios aplicados|historial|undo|go back|system restore|restore what|changes applied|history",
-  "en": "deshacer|volver atrás|restaurar sistema|restaurar lo|restaurar todo|cambios aplicados|historial|undo|go back|system restore|restore what|changes applied|history"
+  "es": "deshacer|volver atrás|restaurar sistema|restaurar lo|restaurar todo|cambios aplicados|historial",
+  "en": "deshacer|volver atrás|restaurar sistema|restaurar lo|restaurar todo|cambios aplicados|historial"
  },
  {
   "c": "s",
@@ -21456,8 +21491,8 @@
  },
  {
   "c": "s",
-  "es": "^liberar ram|^free up ram|^free ram|memoria en espera|standby memory|memoria modificada|modified memory|conjuntos de trabajo|working sets",
-  "en": "^liberar ram|^free up ram|^free ram|memoria en espera|standby memory|memoria modificada|modified memory|conjuntos de trabajo|working sets"
+  "es": "^liberar ram|memoria en espera|memoria modificada|conjuntos de trabajo",
+  "en": "^liberar ram|memoria en espera|memoria modificada|conjuntos de trabajo"
  },
  {
   "c": "s",

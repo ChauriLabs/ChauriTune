@@ -2,7 +2,7 @@
 # (casi siempre son claves internas); acá se habilitan solo en las líneas que coinciden con la expresión.
 # Formato: palabra<TAB>expresión regular sobre la línea del script
 Aceptar	\[string\[\]\]\$Botones = @\('Aceptar'\)
-Cancelar	Dialogo|\.Content = 'Cancelar'
+Cancelar	Dialogo|\.Content = 'Cancelar'|'(Aplicar sin punto|Salir)', 'Cancelar'
 Optimizar	Dialogo .*@\('Optimizar'
 Aplicar	Dialogo .*@\('Aplicar'
 Activar	Dialogo .*'Activar'
@@ -18,7 +18,7 @@ Salir	\$menu\.Items\.Add\('Salir'\)
 Sistema	E = 'Sistema'|= 0xE770
 Equipo	E = 'Equipo'|'Equipo' = 0xE7F8
 Procesador	E = 'Procesador'|'Procesador' = 0xE9D9
-Pantalla	E = 'Pantalla'|'Pantalla' = 0xE7F4
+Pantalla	E = 'Pantalla'|'Pantalla' = 0xE7F4|\{ 'Equipo' \} else \{ 'Pantalla' \}
 Disco	E = 'Disco'|'Disco' = 0xEDA2
 Fecha	\$fmt -f 'Fecha'
 Juego	\$fmt -f 'Fecha'
@@ -83,9 +83,9 @@ Pausar	BtnMonPausa
 Reanudar	BtnMonPausa
 nombre	\$no = @\{ nombre = 'nombre'
 uso	\$no = @\{ nombre = 'nombre'
-Nombre	BtnDesOrdNombre
-Nombre (A-Z)	BtnDesOrdNombre
-Nombre (Z-A)	BtnDesOrdNombre
+Nombre	\{ 'Nombre' \} elseif
+Nombre (A-Z)	\{ 'Nombre \(A-Z\)' \}
+Nombre (Z-A)	\{ 'Nombre \(Z-A\)' \}
 OPTIMIZAR	\$Script:GruposTab
 PROGRAMAS	\$Script:GruposTab
 SISTEMA	\$Script:GruposTab
@@ -267,8 +267,6 @@ temporizador	\$vuelto\.Add
 {0} programas reabiertos	.
 midiendo...	.
   ·  carpeta: 	.
-Nombre (Z-A)	BtnAppsOrdNombre
-Nombre (A-Z)	BtnAppsOrdNombre
 uso	fecha = 'más antiguos'; uso = 'uso'
 desconocido	'Unknown' \{ 'desconocido'
 todo	nf = @\{ todos = 'todo'
@@ -280,20 +278,20 @@ Tienda	NombresTipoApp = @
 igual	@\{ T = 'igual'
 == Equipo ==	.
 Iniciando...	.
-Claro	NombresTema = @
-Oscuro	NombresTema = @
-Medianoche	NombresTema = @
-Negro	NombresTema = @
-Rosa	NombresTema = @
-Cereza	NombresTema = @
-Atardecer	NombresTema = @
-Esmeralda	NombresTema = @
-Turquesa	NombresTema = @
+Claro	Claro = 'Claro'
+Oscuro	Oscuro = 'Oscuro'
+Medianoche	Medianoche = 'Medianoche'
+Negro	Negro = 'Negro'
+Rosa	Rosa = 'Rosa'
+Cereza	Cereza = 'Cereza'
+Atardecer	Atardecer = 'Atardecer'
+Esmeralda	Esmeralda = 'Esmeralda'
+Turquesa	Turquesa = 'Turquesa'
 Memoria RAM	.
 Placa base	.
-Procesador	\$infoVer = @|\$filas\.Add\(@\('Cpu'
-Sistema	\$infoVer = @
-Equipo	\$infoVer = @
+Procesador	'Disco de Windows', 'Sistema', \$\(if|@\('Sistema', 'Procesador'|\$filas\.Add\(@\('Cpu'
+Sistema	'Disco de Windows', 'Sistema', \$\(if|@\('Sistema', 'Procesador'
+Equipo	'Disco de Windows', 'Sistema', \$\(if|@\('Sistema', 'Procesador'
 {0} · {1} · {2} GB · estado: {3}	.
 no detectado	.
 no disponible	.
@@ -418,11 +416,11 @@ memoria RAM (grave)	.
 Fuente: 	.
 prioridad Alta	.
    [hardware, audio o seguridad: mejor no tocarlo]	.
-Escritorio	nombresCopia = @
-Documentos	nombresCopia = @
-Descargas	nombresCopia = @
-Imagenes	nombresCopia = @
-Musica	nombresCopia = @
+Escritorio	Escritorio = 'Escritorio'
+Documentos	Documentos = 'Documentos'
+Descargas	Descargas = 'Descargas'
+Imagenes	Imagenes = 'Imagenes'
+Musica	Musica = 'Musica'
 Partidas guardadas	.
 Equipo: {0}  ·  Fecha: {1:yyyy-MM-dd HH:mm}	.
 Fecha: 	.
@@ -478,7 +476,7 @@ Tirones	Poner-TablaMon
 0,1 % low	Poner-TablaMon|\$fmt -f 'Fecha'
 FPS promedio: {0:+0.0;-0.0;0.0} %	.
 # Frases sin ninguna palabra que el extractor reconozca como español
-{0} x {1} a {2} Hz	E = 'Pantalla'
+{0} x {1} a {2} Hz	V = \('\{0\} x \{1\} a \{2\} Hz'
   {0} a {1} MT/s	\$ram\.Conf
  y 	\$y = 
 espera moderna	.

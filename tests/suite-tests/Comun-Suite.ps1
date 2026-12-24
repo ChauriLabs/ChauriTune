@@ -232,8 +232,9 @@ function Iniciar-CopiaAislada {
         $iLog = $t.IndexOf('[INFO] Detalle del arranque (ms)', [StringComparison]::Ordinal)
         if ($iLog -lt 0) { $iLog = $t.IndexOf('[INFO] Startup detail (ms)', [StringComparison]::Ordinal) }
         if ($iLog -lt 0) { throw 'no se encontró la línea del detalle del arranque' }
-        $iFin = $t.IndexOf("`r`n", $iLog)
-        $t = $t.Substring(0, $iFin) + "`r`n            [void]`$Script:Ventana.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{ Medir-Todo })" + $t.Substring($iFin)
+        $iFin = $t.IndexOf("`r`n    `$Script:PostShowListo = `$true", $iLog, [StringComparison]::Ordinal)
+        if ($iFin -lt 0) { throw 'no se encontró el final del arranque' }
+        $t = $t.Substring(0, $iFin) + "`r`n    [void]`$Script:Ventana.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{ Medir-Todo })" + $t.Substring($iFin)
         $modCopia = Join-Path $run ([IO.Path]::GetFileName($Modulo))
         [IO.File]::WriteAllText($modCopia, [IO.File]::ReadAllText($Modulo, [Text.Encoding]::UTF8), [Text.UTF8Encoding]::new($true))
         # Si nadie está usando la PC, Windows 11 demora segundos los relojes de las ventanas que no se ven, y WPF los usa para sus

@@ -56,6 +56,7 @@ foreach ($p in $idiomas) {
     Sumar-Paso 'Verificar.ps1' $p[0] (Join-Path $raiz 'tests\Verificar.ps1') @('-Script', $p[1])
 }
 Sumar-Paso 'Test-Idiomas' 'ES y EN' (Join-Path $aqui 'Test-Idiomas.ps1') @('-Carpeta', $raiz, '-Ingles', $en)
+Sumar-Paso 'Test-HigieneHeuristica' 'ES y EN' (Join-Path $aqui 'Test-HigieneHeuristica.ps1') @('-Carpeta', $raiz, '-Ingles', $en)
 Sumar-Paso 'Test-CSharp5' 'ES y EN' (Join-Path $aqui 'Test-CSharp5.ps1') @('-Carpeta', $raiz, '-Ingles', $en)
 foreach ($p in $idiomas) { Sumar-Paso 'Test-ContrasteAA' $p[0] (Join-Path $aqui 'Test-ContrasteAA.ps1') @('-Script', $p[1]) }
 

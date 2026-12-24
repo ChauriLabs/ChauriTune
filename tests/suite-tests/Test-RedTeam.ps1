@@ -9,7 +9,7 @@
 #   6. Modo rescate: Programador detenido (Modo seguro), respaldo tomado o dañado, y lo que dice al terminar.
 #   7. PATH y proxy: las variables %...% y el tipo del valor quedan como estaban; discos desconectados, comillas y duplicados.
 #   8. Rutas con [corchetes] y otros caracteres con doble sentido.
-#   9. Programas de Windows: siempre los de System32, nunca uno puesto en la carpeta; los tres .bat y lo que devuelven.
+#   9. Programas de Windows: siempre los de System32, nunca uno puesto en la carpeta; los tres .bat, el pedido de permisos y la copia instalada.
 #  10. Windows recortado o dañado: la app entera sin WMI, sin Registro de eventos y sin sus módulos. (*)
 #  11. Lecturas rápidas del arranque: lo mismo que dan los comandos de Windows que reemplazan.
 #  12. Win32: archivos en uso, brillo que no frena la ventana, íconos, y objetos GDI/User tras varias vueltas de la app. (*)
@@ -110,6 +110,11 @@ function Traer([string[]]$Nombres) {
         $x
     }
     return [scriptblock]::Create($t -join "`n")
+}
+# El C# de verdad (las funciones de solo lectura), para las partes que lo necesitan
+function Traer-Nativo {
+    if (-not $Script:CsNativo) { $Script:CsNativo = $ast.Find({ param($x) $x -is [System.Management.Automation.Language.AssignmentStatementAst] -and $x.Left.Extent.Text -eq '$Script:CodigoNativo' }, $true).Right.Expression.Value }
+    if (-not ('Nativo.Recursos' -as [type])) { Add-Type -TypeDefinition $Script:CsNativo -IgnoreWarnings }
 }
 $Script:Log = [System.Collections.ArrayList]::new()
 function Registrar { param([string]$Mensaje, [string]$Nivel = 'INFO') if ($Nivel -eq 'ERROR') { $Script:ErroresLog++ }; [void]$Script:Log.Add(('{0} {1}' -f $Nivel, $Mensaje)) }
@@ -705,7 +710,7 @@ Parte 8 'Carpetas y nombres con [corchetes], & y punto y coma' {
 }
 
 # ------------------------------------------------------------------------------------------------ System32 y programas plantados
-Parte 9 'Programas plantados: se usan los de System32, también desde los .bat y desde un PowerShell de 32 bits' {
+Parte 9 'Programas plantados: se usan los de System32, también desde los .bat; el pedido de permisos y la copia instalada' {
     Empezar
     . (Traer 'Preparar-Entorno', 'Buscar-Winget')
     # Un acceso de la Tienda como el winget.exe de verdad (acá apunta a algo que no existe)
@@ -777,7 +782,7 @@ public static class RtAcceso {
             foreach ($l in ($tx -split "`r`n")) { if ($l -notmatch '^\s*(rem|echo|set|title)\b' -and $l -match '(?i)(?<![\\\w%])(powershell|reg|fltmc|cmd|net|whoami|cacls)(\.exe)?\s') { "$([IO.Path]::GetFileName($b)): $l" } }
         })
         Comprobar ($mal.Count -eq 0) ('los .bat no tienen BOM, están en CRLF y llaman a todo por su ruta completa' + $(if ($mal.Count) { ' -> ' + ($mal -join ' / ') }))
-        if (-not $Script:SoyAdmin) { Write-Host '  (sin permisos de administrador: no se ejecutan los .bat ni la prueba de 32 bits, porque pedirían permiso)' -ForegroundColor Yellow }
+        if (-not $Script:SoyAdmin) { Write-Host '  (sin permisos de administrador: no se ejecutan los .bat, porque pedirían permiso)' -ForegroundColor Yellow }
         else {
             $lanz = [System.Collections.ArrayList]::new()
             foreach ($b in $bats) { foreach ($cod in 0, 3) {
@@ -786,7 +791,7 @@ public static class RtAcceso {
                 # hostname.exe es inofensivo: si corriera en lugar de PowerShell, no aparecería la marca
                 foreach ($x in 'powershell.exe', 'fltmc.exe', 'reg.exe', 'cmd.exe') { [IO.File]::Copy("$sis\hostname.exe", (Join-Path $d $x)) }
                 [IO.File]::Copy($b, (Join-Path $d 'x.bat'))
-                [IO.File]::WriteAllText((Join-Path $d 'ChauriTune.ps1'), "param([switch]`$Relanzado, [switch]`$Autoprueba, [switch]`$DeshacerTodo)`r`n[IO.File]::WriteAllText((Join-Path `$PSScriptRoot 'marca.txt'), ('{0}|{1}|{2}|{3}|{4}' -f [bool]`$Relanzado, [bool]`$Autoprueba, [bool]`$DeshacerTodo, (Get-Process -Id `$PID).Path, [Environment]::CurrentDirectory))`r`nexit $cod", [Text.UTF8Encoding]::new($true))
+                [IO.File]::WriteAllText((Join-Path $d 'ChauriTune.ps1'), "param([switch]`$Autoprueba, [switch]`$DeshacerTodo)`r`n[IO.File]::WriteAllText((Join-Path `$PSScriptRoot 'marca.txt'), ('{0}|{1}|{2}|{3}' -f [bool]`$Autoprueba, [bool]`$DeshacerTodo, (Get-Process -Id `$PID).Path, [Environment]::CurrentDirectory))`r`nexit $cod", [Text.UTF8Encoding]::new($true))
                 $psi = New-Object Diagnostics.ProcessStartInfo; $psi.FileName = "$sis\cmd.exe"; $psi.Arguments = '/c ""' + (Join-Path $d 'x.bat') + '""'; $psi.WorkingDirectory = $d
                 $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.CreateNoWindow = $true
                 [void]$psi.EnvironmentVariables.Remove('NoDefaultCurrentDirectoryInExePath')   # algunas terminales la traen puesta y taparía el problema
@@ -796,23 +801,62 @@ public static class RtAcceso {
             $mal = @(foreach ($x in $lanz) {
                 if (-not $x.P.WaitForExit(30000)) { $x.P.Kill(); '{0}: no terminó' -f $x.N; continue }
                 $m = Join-Path $x.D 'marca.txt'; $v = $(if ([IO.File]::Exists($m)) { [IO.File]::ReadAllText($m) } else { 'corrió otra cosa' })
-                $es = 'True|{0}|{1}|{2}\WindowsPowerShell\v1.0\powershell.exe|{2}' -f ($x.N -eq 'Autoprueba'), ($x.N -eq 'Rescate'), $sis
+                $es = '{0}|{1}|{2}\WindowsPowerShell\v1.0\powershell.exe|{2}' -f ($x.N -eq 'Autoprueba'), ($x.N -eq 'Rescate'), $sis
                 if ($v -ne $es -or $x.P.ExitCode -ne $x.Cod) { '{0} (código {1}): salió {2}, {3}' -f $x.N, $x.Cod, $x.P.ExitCode, $v }
                 if ($x.N -eq 'Rescate' -and $x.Sal.Result -notmatch '(?i)modo seguro|safe mode') { 'Rescate no avisa del Modo seguro' }
             })
             Comprobar ($mal.Count -eq 0) ('con "powershell.exe", "fltmc.exe", "reg.exe" y "cmd.exe" plantados en una carpeta con & % ^ [ ] y ñ, los 3 .bat usan los de Windows y devuelven el código de la app' + $(if ($mal.Count) { ' -> ' + ($mal -join ' / ') }))
-            # Desde un PowerShell de 32 bits: solo el comienzo del script de verdad (parámetros y arranque) y una línea que anota
-            $ps32 = "$win\SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
-            if ([IO.File]::Exists($ps32)) {
-                $fin = $Script:TextoProbado.IndexOf('$Script:SinVentana = [bool]('); $mini = Join-Path $carp 'mini [32] & uno.ps1'
-                [IO.File]::WriteAllText($mini, $Script:TextoProbado.Substring(0, $fin) + "`r`n[IO.File]::WriteAllText('$carp\marca32.txt', ('{0}|{1}|{2}' -f [Environment]::Is64BitProcess, `$Tarea, [Environment]::SystemDirectory)); exit 7", [Text.UTF8Encoding]::new($true))
-                $psi = New-Object Diagnostics.ProcessStartInfo; $psi.FileName = $ps32; $psi.Arguments = '-NoProfile -ExecutionPolicy Bypass -STA -File "{0}" -Relanzado -Tarea "Una tarea\\"' -f $mini; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
-                $p = [Diagnostics.Process]::Start($psi); $ok = $p.WaitForExit(30000); if (-not $ok) { $p.Kill() }
-                $v = $(if ([IO.File]::Exists("$carp\marca32.txt")) { [IO.File]::ReadAllText("$carp\marca32.txt") } else { 'no llegó' })
-                Comprobar ($ok -and $p.ExitCode -eq 7 -and $v -eq ('True|Una tarea\|' + $sis)) ('abierto con el PowerShell de 32 bits sigue en el de 64, con los mismos parámetros y el mismo código de salida ({0})' -f $v)
-            }
         }
     }
+
+    # ---- El pedido de permisos, con el comienzo del script de verdad (parámetros y arranque) y una línea que anota con qué llegó
+    $fin = $Script:TextoProbado.IndexOf('$Script:SinVentana = [bool]('); $cab = $Script:TextoProbado.Substring(0, $fin)
+    $anota = "`r`n[IO.File]::WriteAllText(`$PSCommandPath + '.txt', ('{0}|{1}|{2}|{3}|{4}|{5}|{6}' -f [bool]`$Relanzado, [bool]`$Pausar, `$Tarea, [bool]`$DeshacerTodo, `$Excluir, [Threading.Thread]::CurrentThread.GetApartmentState(), `$env:PSExecutionPolicyPreference)); exit 7"
+    $psReal = "$sis\WindowsPowerShell\v1.0\powershell.exe"
+    # Corre una copia y devuelve qué anotó, con qué código salió y qué mostró. $Cambios: pares de textos exactos que se reemplazan una vez
+    $correr = { param($Nombre, $Cambios, $Args_, $Exe = $psReal)
+        $t = $cab; foreach ($c in $Cambios) { if ($t.IndexOf($c[0]) -lt 0) { throw ('no está en el script: ' + $c[0]) }; $t = $t.Replace($c[0], $c[1]) }
+        $r = Join-Path $carp ($Nombre + ' [v1] & ñ.ps1'); [IO.File]::WriteAllText($r, $t + $anota, [Text.UTF8Encoding]::new($true)); [IO.File]::Delete($r + '.txt')
+        $psi = New-Object Diagnostics.ProcessStartInfo; $psi.FileName = $Exe; $psi.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "{0}" {1}' -f $r, $Args_; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardInput = $true
+        $p = [Diagnostics.Process]::Start($psi); $s = $p.StandardOutput.ReadToEndAsync(); $solo = $(if ($Args_ -eq '-Pausar') { $p.WaitForExit(6000) }); $p.StandardInput.Close(); if (-not $p.WaitForExit(40000)) { $p.Kill(); return 'no terminó' }
+        for ($i = 0; $i -lt 100 -and $Nombre -eq 'pide' -and -not [IO.File]::Exists($r + '.txt'); $i++) { [Threading.Thread]::Sleep(100) }
+        '{0}|{1}|{2}' -f $p.ExitCode, $(if ([IO.File]::Exists($r + '.txt')) { [IO.File]::ReadAllText($r + '.txt') } else { 'no siguió' }), (($s.Result -replace '\s+', ' ').Trim() + $(if ($solo -eq $false) { ' (esperó un Enter)' })) }
+    # Sin permisos: se finge que no los hay y que el pedido (-Verb RunAs) se acepta o no; la copia que abre es la de verdad
+    $sinPermiso = @('$quien.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)', '[bool]$Relanzado'); $runAs = 'Start-Process -FilePath $Script:ExePs -ArgumentList $argumentos -Verb RunAs'
+    $v = & $correr 'pide' @($sinPermiso, @($runAs, 'Start-Process -FilePath $Script:ExePs -ArgumentList $argumentos -WindowStyle Hidden')) '-Tarea "Una tarea\\" -DeshacerTodo -Excluir "a b,c"'
+    Comprobar ($v -eq '0|True|True|Una tarea\|True|a b,c|STA|Bypass|') ('sin permisos, los pide una vez y la copia abre con los mismos parámetros, también con espacios y una barra al final ({0})' -f $v)
+    $v = & $correr 'no quiso' @($sinPermiso, @($runAs, "throw 'cancelado'")) ''
+    Comprobar ($v -match '^1\|no siguió\|(No se dieron los permisos|Administrator permissions were not given)') ('si la persona no da el permiso, lo dice y no hace nada ({0})' -f $v)
+    $w = & $correr 'relanzado' @(, @($sinPermiso[0], '$false')) '-Relanzado -Tarea x'
+    Comprobar ($w -eq '1|no siguió|') ('una tarea de Windows que quedó sin permisos termina sin preguntar nada ({0})' -f $w)
+    $v = & $correr 'red' @($sinPermiso, @("DriveType -eq 'Network'", "DriveType -ne 'Network'"), @($runAs, "throw 'no tenía que pedirlo'")) ''
+    Comprobar ($v -match '^1\|no siguió\|.*(carpeta de red|network folder)') ('desde una unidad de red avisa que hay que copiar la carpeta, antes de pedir permiso ({0})' -f $v)
+    $ps32 = "$win\SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
+    if ([IO.File]::Exists($ps32)) {
+        $v = & $correr 'de 32' @() '' $ps32
+        Comprobar ($v -match '^1\|no siguió\|.*(32 bits|32-bit).*Iniciar-ChauriTune\.bat') ('abierto con el PowerShell de 32 bits, explica cómo abrirlo bien y no hace nada ({0})' -f $v)
+    }
+    # Un error antes de la ventana: se ve, y la consola con permisos espera un Enter antes de cerrarse
+    $roto = @("Preparar-Entorno`r`n`r`n", "Preparar-Entorno`r`nthrow 'prueba de error'`r`n`r`n")
+    $v = & $correr 'roto' @(, $roto) ''; $w = & $correr 'roto y pausa' @(, $roto) '-Pausar'
+    Comprobar ($v -match '^1\|no siguió\|.*prueba de error' -and $v -notmatch 'Enter' -and $w -match '^1\|no siguió\|.*prueba de error.*esperó') ('un error antes de la ventana queda a la vista ({0})' -f $w)
+
+    # ---- La copia que abren las tareas corre con la regla de fábrica de Windows aunque el .zip venga de internet; el original marcado, no
+    . (Traer 'Argumentos-Guion', 'Argumentos-Tarea', 'Copiar-ScriptSeguro'); $dirAntes = $Script:Dir; $rutaAntes = $Script:RutaScript
+    try {
+        $Script:Dir = Join-Path $carp 'instalada'; [void][IO.Directory]::CreateDirectory($Script:Dir); $Script:CopiaVerificada = $false; function Proteger-Carpeta { }
+        $Script:RutaScript = Join-Path $carp 'bajado.ps1'; [IO.File]::WriteAllText($Script:RutaScript, "[IO.File]::WriteAllText(`$PSCommandPath + '.txt', [string]`$args); exit 5", [Text.UTF8Encoding]::new($true))
+        Set-Content -LiteralPath $Script:RutaScript -Stream 'Zone.Identifier' -Value "[ZoneTransfer]`r`nZoneId=3"
+        $abre = { param($Arg_) $psi = New-Object Diagnostics.ProcessStartInfo; $psi.FileName = $psReal; $psi.Arguments = $Arg_; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardError = $true; [void]$psi.EnvironmentVariables.Remove('PSExecutionPolicyPreference')
+            $p = [Diagnostics.Process]::Start($psi); [void]$p.StandardError.ReadToEnd(); $p.WaitForExit(); $p.ExitCode }
+        $copia = Copiar-ScriptSeguro; $v = '{0} {1}' -f (& $abre (Argumentos-Tarea $copia '-Relanzado -VigilarMemoria')), $(if ([IO.File]::Exists($copia + '.txt')) { [IO.File]::ReadAllText($copia + '.txt') })
+        $w = & $abre (Argumentos-Guion $Script:RutaScript)
+        Comprobar ($v -eq '5 -Relanzado -VigilarMemoria' -and $w -ne 5 -and (Get-FileHash -LiteralPath $copia).Hash -eq (Get-FileHash -LiteralPath $Script:RutaScript).Hash) ('la copia de las tareas es idéntica al original y corre con RemoteSigned; el original bajado de internet, no ({0}; {1})' -f $v, $w)
+    } finally { $Script:Dir = $dirAntes; $Script:RutaScript = $rutaAntes; Remove-Item function:Proteger-Carpeta -ErrorAction SilentlyContinue }
+    # Las tareas y los accesos directos: nada que combine esconder la ventana con saltearse la regla de ejecución
+    $tex = @($ast.FindAll({ param($x) $x -is [System.Management.Automation.Language.StringConstantExpressionAst] -or $x -is [System.Management.Automation.Language.ExpandableStringExpressionAst] }, $true) | ForEach-Object { [string]$_.Value } | Where-Object { $_ -match '-ExecutionPolicy' })
+    $mal = @($tex | Where-Object { $_.Length -lt 400 -and $_ -match 'Bypass' -and $_ -match 'WindowStyle|NonInteractive|-Enc|-w h' })
+    Comprobar ($mal.Count -eq 0 -and @($tex | Where-Object { $_.Length -lt 400 -and $_ -match 'Bypass' }).Count -eq 2) ('"Bypass" queda solo en el pedido de permisos y en el acceso directo que lo hace, y nunca junto con una ventana escondida' + $(if ($mal.Count) { ' -> ' + ($mal -join ' / ') }))
 }
 
 # ------------------------------------------------------------------------------------------------ esta PC, antes y después
@@ -865,7 +909,7 @@ Parte 10 'Windows recortado: sin WMI, red, Tienda, Defender ni winget, y con el 
     foreach ($n in 'powercfg', 'Get-NetAdapter', 'Set-DnsClientServerAddress', 'Clear-DnsClientCache', 'Set-NetAdapterPowerManagement') { Remove-Item ('function:' + $n) }
 
     # Sin WMI, el equipo sale del registro: tiene que decir lo mismo que WMI en esta PC
-    $Script:Build = [Environment]::OSVersion.Version.Build
+    $Script:Build = [Environment]::OSVersion.Version.Build; Traer-Nativo
     $mal = @(foreach ($cl in @(@('Win32_Processor', 'Name', 'NumberOfLogicalProcessors'), @('Win32_ComputerSystem', 'Manufacturer', 'Model', 'PartOfDomain'), @('Win32_BaseBoard', 'Manufacturer', 'Product'), @('Win32_BIOS', 'Manufacturer', 'SMBIOSBIOSVersion'), @('Win32_SystemEnclosure', 'ChassisTypes'), @('Win32_OperatingSystem', 'Caption'), @('Win32_VideoController', 'Name', 'DriverVersion'))) {
         $w = $null; try { $w = @(Get-CimInstance $cl[0] -OperationTimeoutSec 20 -ErrorAction Stop) } catch { continue }
         if ($cl[0] -eq 'Win32_VideoController') { $w = @($w | Where-Object { $_.CurrentHorizontalResolution -or $_.Status -eq 'OK' }) }
@@ -944,7 +988,7 @@ Parte 11 'Lecturas rápidas: dan lo mismo que los comandos de Windows' {
     # La ficha del equipo ($Script:Hw), armada con las consultas en paralelo y armada como siempre, una por una
     . (Traer 'Cim-Previa', 'Equipo-DelRegistro', 'Iniciar-Previo', 'Leer-Previo', 'Detectar-Hardware', 'Obtener-VramGB', 'Es-GpuIntegrada', 'Texto-SaludDisco', 'Hay-ClaveReg', 'Leer-SecureBoot', 'Leer-Reg')
     $cvR = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Microsoft\Windows NT\CurrentVersion'); $Script:Build = [int]$cvR.GetValue('CurrentBuildNumber'); $Script:Revision = $cvR.GetValue('UBR'); $Script:VersionWin = $cvR.GetValue('DisplayVersion'); $Script:EsWin10 = $Script:Build -lt 22000; $cvR.Close()
-    $nuevaHw = [scriptblock]::Create($Script:Asig['$Script:Hw'])
+    $nuevaHw = [scriptblock]::Create($Script:Asig['$Script:Hw']); Traer-Nativo
     $ficha = { ($Script:Hw.Keys | Sort-Object | ForEach-Object { '{0} = {1}' -f $_, (ConvertTo-Json $Script:Hw[$_] -Depth 4 -Compress) }) -join "`n" }
     $fichas = foreach ($modo in 'en paralelo', 'como siempre', 'sin WMI') {
         . $nuevaHw; $Script:Previos = @{}; $Script:CimPrevia = @{}; $Script:SecureBoot = $null; $Script:CacheDiscos = $null; $Script:PoolPrevios = $pool
@@ -1005,9 +1049,7 @@ Parte 11 'Lecturas rápidas: dan lo mismo que los comandos de Windows' {
 # ------------------------------------------------------------------------------------------------ Win32, hilos y GDI
 Parte 12 'Win32: archivos en uso, brillo de los monitores, objetos GDI y la autoprueba completa' {
     Add-Type -AssemblyName PresentationCore, WindowsBase, System.Drawing, System.Windows.Forms
-    $cn = $ast.Find({ param($x) $x -is [System.Management.Automation.Language.AssignmentStatementAst] -and $x.Left.Extent.Text -eq '$Script:CodigoNativo' }, $true).Right.Expression.Value
-    . (Traer '$Script:RefsNativo')
-    if (-not ('Nativo.Recursos' -as [type])) { Add-Type -TypeDefinition $cn -ReferencedAssemblies $Script:RefsNativo -IgnoreWarnings }
+    Traer-Nativo
     Add-Type -Namespace Rt -Name Obj -MemberDefinition '[System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetGuiResources(System.IntPtr p, int q); public static int Gdi() { return GetGuiResources(System.Diagnostics.Process.GetCurrentProcess().Handle, 0); }'
     # Restart Manager: qué programa usa un archivo
     $uso = { param($Ruta, $Max = 5000) $rl = [Diagnostics.Stopwatch]::StartNew(); [void][Nativo.Bloqueos]::Empezar($Ruta, $Max); while ([Nativo.Bloqueos]::Andando -and $rl.ElapsedMilliseconds -lt 20000) { Start-Sleep -Milliseconds 15 }; @{ Fin = -not [Nativo.Bloqueos]::Andando; Yo = @([Nativo.Bloqueos]::Resultado() | Where-Object { $_.Pid -eq $PID })[0]; Falta = [Nativo.Bloqueos]::Incompleto; N = [Nativo.Bloqueos]::Revisados } }
@@ -1030,6 +1072,7 @@ Parte 12 'Win32: archivos en uso, brillo de los monitores, objetos GDI y la auto
     while ([Nativo.Brillo]::Ocupado -and $rl.ElapsedMilliseconds -lt 25000) { Start-Sleep -Milliseconds 15 }
     Comprobar ($max -lt 100 -and -not [Nativo.Brillo]::Ocupado -and (Get-Process -Id $PID).HandleCount - $h0 -lt 60) ('pedir el brillo no espera a los monitores ({0:N1} ms en la ventana; contestaron {1} en {2} ms)' -f $max, [Nativo.Brillo]::Leido.Count, $rl.ElapsedMilliseconds)
     # La misma clase con dos monitores inventados: contestan de a uno, y el segundo no acepta cambios. Lo que se puso es lo que se ve.
+    $cn = $Script:CsNativo
     $cl = $cn.Substring($cn.IndexOf('public static class Brillo {')); $cl = $cl.Substring(0, $cl.IndexOf('public static class', 20)); $cl = $cl.Substring(0, $cl.LastIndexOf('}') + 1)
     $cl = [regex]::Replace($cl, '\[DllImport\("(dxva2|user32)\.dll"\)\][^\r\n]*', ''); $i = $cl.IndexOf('static void PorCada(ConMonitor hacer)'); if ($i -lt 0) { throw 'la clase Brillo cambió' }
     $cl = $cl.Substring(0, $i) + 'static void PorCada(ConMonitor hacer) { for (int i = 0; i < Actual.Length; i++) { FISICO f = new FISICO(); f.h = new IntPtr(i); f.desc = "Monitor " + (i + 1); hacer(i, f); } }
@@ -1225,8 +1268,8 @@ Parte 14 'Tareas y pestañas que se abren de a poco, servicios lentos, partidas 
     . (Traer 'Por-Tandas', 'Programar-Tanda', 'Seguir-Tanda', 'Hay-Tanda', 'Terminar-Tandas', 'Mostrar-DeAPoco', 'Pedir-EnFondo', 'Atender-Pedidos', 'Correr-Carga', 'Correr-Tarea', 'Actualizar-UI', 'Mostrar-Instalados', 'Marcar-Sugeridos', 'Resumen-Instalados', 'Armar-ListaPartida', 'Iniciar-ModoPartida', 'Mostrar-MisApps', 'Ir-Arriba',
         '$Script:PatAv', '$Script:PatBloat', '$Script:PatOpt', '$Script:NombresTipoApp', '$Script:NombresCatApps', '$Script:PartidaSinForzar')
     # La lista de la Tienda la contesta otro hilo, 300 ms después
-    $t = [regex]::Replace($Script:Defs['Cargar-Pestana'], "'Get-AppxPackage -ErrorAction Stop[^\r\n]*?InstallLocation'", "'Start-Sleep -Milliseconds 300; 1..4'"); if ($t -ceq $Script:Defs['Cargar-Pestana']) { throw 'la consulta de las apps de la Tienda cambió' }
-    $x = [regex]::Replace($t, "'@\(Get-CimInstance Win32_Service [^\r\n]*?DisplayName\)'", "'Start-Sleep -Milliseconds 200; 1..3'"); if ($x -ceq $t) { throw 'la consulta de los servicios cambió' }
+    $t = [regex]::Replace($Script:Defs['Cargar-Pestana'], "\{\s*Get-AppxPackage -ErrorAction Stop[\s\S]*?InstallLocation\s*\}", '{ Start-Sleep -Milliseconds 300; 1..4 }'); if ($t -ceq $Script:Defs['Cargar-Pestana']) { throw 'la consulta de las apps de la Tienda cambió' }
+    $x = [regex]::Replace($t, "\{\s*@\(Get-CimInstance Win32_Service [\s\S]*?DisplayName\)\s*\}", '{ Start-Sleep -Milliseconds 200; 1..3 }'); if ($x -ceq $t) { throw 'la consulta de los servicios cambió' }
     . ([scriptblock]::Create($x))
     $Script:Tandas = @{}; $Script:Pedidos = @{}; $Script:RelojPedidos = $null; $Script:Retardos = @{}; $Script:EnTandas = $false; $Script:SinBombear = $false; $Script:Ocupado = $false; $Script:MiniMon = $null; $Script:Simulacion = $true
     $Script:InstCache = $null; $Script:InstCargado = $false; $Script:InstProg = $null; $Script:JuegosUIArmada = $false; $Script:TamPendientes = @{}; $Script:PfCongelado = $null; $Script:HistSucio = $false; $Script:EstadoAj = $null; $Script:Tareas = 0
@@ -1434,7 +1477,7 @@ Parte 14 'Tareas y pestañas que se abren de a poco, servicios lentos, partidas 
     Comprobar ($Script:MiraEnMedio -eq $true -and $Script:MiraAlFinal -eq $false) 'el modo se puede cambiar durante la revisión del arranque, y no en la tarea que empieza justo al terminar'
 
     # ---- Reproductor: la tapa que no llegó a tiempo se pide una vez más, y no en cada vuelta
-    . (Traer 'Tick-Reproductor'); function Nombre-AppMedios { 'Música' }; function Tapa-Medios { if (++$Script:Tapas -ge $Script:TapaDesde) { 'la tapa' } }
+    . (Traer 'Tick-Reproductor', 'Poner-Glifo', 'Letra-Glifo', '$Script:GlifosDeFuente'); function Nombre-AppMedios { 'Música' }; function Tapa-Medios { if (++$Script:Tapas -ge $Script:TapaDesde) { 'la tapa' } }
     function Sesion-Medios { [pscustomobject]@{ SourceAppUserModelId = 'app' } | Add-Member -MemberType ScriptMethod -Name GetPlaybackInfo -Value { @{ PlaybackStatus = 'Playing'; Controls = @{ IsNextEnabled = $true; IsPreviousEnabled = $true } } } -PassThru }
     $v = @(foreach ($desde in 1, 2, 99) {
         $Script:TapaDesde = $desde; $Script:Tapas = 0; $Script:Repro = @{ Clave = ''; SinTapa = ''; Pide = $null; PideDe = 'app' }; foreach ($n in 'Titulo', 'Artista', 'App', 'Img', 'Play', 'Sig', 'Ant') { $Script:Repro[$n] = [pscustomobject]@{ Text = ''; TextWrapping = $null; Source = $null; Content = [pscustomobject]@{ Text = '' }; IsEnabled = $false } }
@@ -1740,14 +1783,14 @@ Parte 16 'Energía según el equipo: enchufada y con batería, un solo plan, la 
 
     # ---- El modo juego fijo (el vigía de verdad, con un "juego" que se abre y se cierra, y un corte de luz)
     $rutaPlan = Join-Path $carp 'vigia-plan.txt'
-    $lee = "(Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes' -Name ActiveOverlayAcPowerScheme -ErrorAction SilentlyContinue).ActiveOverlayAcPowerScheme"
-    if (-not $Script:CodigoVigia.Contains($lee) -or -not $Script:CodigoVigia.Contains('Start-Sleep -Seconds 4') -or -not $Script:CodigoVigia.Contains('[System.Diagnostics.Process]::GetProcesses()')) { throw 'el vigía cambió' }
+    $lee = '$valores.ActiveOverlayAcPowerScheme'
+    if (-not $Script:CodigoVigia.Contains($lee) -or -not $Script:CodigoVigia.Contains('[void]$entreVueltas.WaitOne(4000)') -or -not $Script:CodigoVigia.Contains('[System.Diagnostics.Process]::GetProcesses()')) { throw 'el vigía cambió' }
     function Procesos-Vigia { if ($Script:Vueltas[$Script:NumVuelta] -eq 'juego') { [Diagnostics.Process]::GetCurrentProcess() } }
     function Vuelta-Vigia { [void]$Script:EnVuelta.Add("$($Script:PlanAct) $($Script:Overlay)"); $Script:NumVuelta++; if ($Script:NumVuelta -ge $Script:Vueltas.Count) { throw 'FIN' } }
     function Correr-Vigia([string]$PlanV, [string[]]$VueltasV) {
         $Script:Vueltas = $VueltasV; $Script:NumVuelta = 0; $Script:EnVuelta = [System.Collections.ArrayList]::new(); $pathV = $env:Path
         $t = $Script:CodigoVigia.Replace('__EXES__', ("'" + [Diagnostics.Process]::GetCurrentProcess().ProcessName + "'")).Replace('__AFI__', '$False').Replace('__PRI__', '$False').Replace('__PLAN__', $PlanV).Replace('__LOG__', (Join-Path $carp 'vigia-juegos.log'))
-        try { & ([scriptblock]::Create($t.Replace($lee, '$Script:Overlay').Replace('[System.Diagnostics.Process]::GetProcesses()', '(Procesos-Vigia)').Replace('Start-Sleep -Seconds 4', 'Vuelta-Vigia'))) } catch { if ($_.Exception.Message -ne 'FIN') { throw } } finally { $env:Path = $pathV }
+        try { & ([scriptblock]::Create($t.Replace($lee, '$Script:Overlay').Replace('[System.Diagnostics.Process]::GetProcesses()', '(Procesos-Vigia)').Replace('[void]$entreVueltas.WaitOne(4000)', 'Vuelta-Vigia'))) } catch { if ($_.Exception.Message -ne 'FIN') { throw } } finally { $env:Path = $pathV }
         return ($Script:EnVuelta -join ' | ')
     }
     $r = @(foreach ($e in $equipos) {
@@ -1763,6 +1806,20 @@ Parte 16 'Energía según el equipo: enchufada y con batería, un solo plan, la 
         if (-not $ok) { '{0}: {1}' -f $e.N, $a }
     })
     Comprobar ($r.Count -eq 0) ('modo juego fijo: al abrir el juego usa el plan o el modo de energía que corresponde al equipo y al cerrarlo vuelve, también si se cortó la luz{0}' -f $(if ($r.Count) { ' -> ' + ($r -join ' / ') }))
+
+    # ---- El vigía de la batería (el de verdad, con el tiempo, el dispositivo y el aviso inventados): cada vuelta es un minuto
+    $vig = [string]($ast.EndBlock.Statements | Where-Object { $_.Extent.Text.StartsWith('if ($VigilarBateria) {') }).Extent.Text
+    if (-not $vig -or -not $vig.Contains('Esperar-Vuelta 60')) { throw 'el vigía de la batería cambió' }
+    $cfgBat = Join-Path $carp 'config.json'; $anotar = { param($Bat, $Lim) [IO.File]::WriteAllText($cfgBat, ('{{"BatTarea":{0},"BatLimite":{1}}}' -f $Bat, $Lim)); [IO.File]::SetLastWriteTimeUtc($cfgBat, [datetime]::UtcNow.AddSeconds($Script:Minuto)) }
+    . (Traer 'Leer-ConfigVigia'); function Carpeta-Datos { $carp }
+    function Get-PnpDevice { [void]$Script:Anotado.Add("m$($Script:Minuto)"); [pscustomobject]@{ InstanceId = 'BTHENUM\DEV_1'; Status = 'OK'; FriendlyName = 'Mouse Stereo' }; [pscustomobject]@{ InstanceId = 'USB\X'; Status = 'OK'; FriendlyName = 'Otro' } }
+    function Get-PnpDeviceProperty { param($InstanceId, $KeyName) [pscustomobject]@{ Data = $Script:Bateria; Type = 'Byte' } }
+    function Avisar-SinVentana { param([string]$Texto, [int]$Segundos, [switch]$Alerta) [void]$Script:Anotado.Add("aviso $($Script:Bateria)") }
+    function Esperar-Vuelta { param([int]$Segundos) $Script:Minuto += $Segundos / 60; switch ($Script:Minuto) { 3 { & $anotar 'true' 40 } 14 { $Script:Bateria = 30 } 24 { $Script:Bateria = 90 } 34 { $Script:Bateria = 35 } 36 { [IO.File]::WriteAllText($cfgBat, '{"BatTar'); [IO.File]::SetLastWriteTimeUtc($cfgBat, [datetime]::UtcNow.AddDays(1)) } 38 { & $anotar 'false' 40 } 60 { throw 'no se cerró' } } }
+    $Script:Anotado = [System.Collections.ArrayList]::new(); $Script:Minuto = 0; $Script:Bateria = 50; & $anotar 'true' 20; $VigilarBateria = $true
+    try { & ([scriptblock]::Create($vig.Replace('Global\ChauriTuneVigilarBateria', ('Global\CtPruebaBat' + $PID)).Replace('exit 0', "throw 'FIN'"))) } catch { if ($_.Exception.Message -ne 'FIN') { throw } }
+    $v = '{0} · se cierra en el minuto {1}' -f ($Script:Anotado -join ' '), $Script:Minuto
+    Comprobar ($v -eq 'm0 m3 m13 m23 aviso 30 m33 · se cierra en el minuto 38') ('aviso de batería: revisa cada 10 minutos, usa enseguida un límite nuevo, no repite el aviso, aguanta una configuración a medio escribir y se cierra al desactivarlo ({0})' -f $v)
 }
 
 # ------------------------------------------------------------------------------------------------ sonido y soluciones
@@ -1773,8 +1830,8 @@ Parte 17 'Sonido: 48000 Hz, formato fijo, sin salida y volver exacto; y la etiqu
     foreach ($c in @('[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class EnumeradorCom { }', 'class EnumeradorCom : EnumFalso { }'),
         @('[ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")] class PoliticaCom { }', 'class PoliticaCom : PoliticaFalsa { }'),
         @('static void Soltar(object o) { if (o != null && Marshal.IsComObject(o)) Marshal.ReleaseComObject(o); }', 'static void Soltar(object o) { if (o != null) Falso.Suelto(o); }'),
-        @('[DllImport("ole32.dll")] static extern int PropVariantClear(ref ValorAudio pv);', 'static int PropVariantClear(ref ValorAudio pv) { Falso.Liberar(pv.vt != 65 ? pv.p : IntPtr.Size == 8 ? pv.dir64 : new IntPtr(pv.dir32)); return 0; }'),
-        @('Marshal.FreeCoTaskMem(', 'Falso.Liberar('), @('Marshal.AllocCoTaskMem(', 'Falso.Pedir(')) {
+        @('[DllImport("ole32.dll")] static extern int PropVariantClear(ref ValorAudio pv);', 'static int PropVariantClear(ref ValorAudio pv) { Falso.Liberar(pv.vt != 65 ? pv.pwszVal : pv.blob.pBlobData); return 0; }'),
+        @('Marshal.FreeCoTaskMem(', 'Falso.Liberar(')) {
         if (-not $cs.Contains($c[0])) { throw ('el C# de audio cambió: ' + $c[0]) }
         $cs = $cs.Replace($c[0], $c[1])
     }
@@ -1787,12 +1844,16 @@ Parte 17 'Sonido: 48000 Hz, formato fijo, sin salida y volver exacto; y la etiqu
             public static void Reiniciar(byte[] d, byte[] m, string[] acepta) { Hay = true; Explota = false; Estado = 1; HrAcepta = HrPoner = HrAbrir = HrVolver = HrActivar = HrClave = Escrituras = Memoria = 0; Nom = "Auriculares | prueba"; Disp = Original = d; Mezcla = m; Acepta = acepta; AlEscribir = null; vivos.Clear(); }
             public static void Doy(object o) { int n; vivos.TryGetValue(o, out n); vivos[o] = n + 1; }
             public static void Suelto(object o) { int n; vivos.TryGetValue(o, out n); vivos[o] = n - 1; }
-            public static IntPtr Pedir(int n) { Memoria++; return Marshal.AllocCoTaskMem(n); }
-            public static IntPtr Pedir(byte[] b) { IntPtr p = Pedir(b.Length); Marshal.Copy(b, 0, p, b.Length); return p; }
+            public static IntPtr Pedir(byte[] b) { Memoria++; IntPtr p = Marshal.AllocCoTaskMem(b.Length); Marshal.Copy(b, 0, p, b.Length); return p; }
             public static void Liberar(IntPtr p) { if (p == IntPtr.Zero) return; Memoria--; Marshal.FreeCoTaskMem(p); }
-            public static byte[] Copia(IntPtr p) { byte[] b = new byte[18 + Marshal.ReadInt16(p, 16)]; Marshal.Copy(p, b, 0, b.Length); return b; }
-            // Lo que quedó sin soltar (o se soltó de más), también las referencias COM de los clientes de audio
-            public static int Pendiente() { int t = Math.Abs(Memoria); foreach (var v in vivos) { t += Math.Abs(v.Value); if (v.Key is ClienteFalso) t += Marshal.Release(Marshal.GetIUnknownForObject(v.Key)); } return t; }
+            // Los bytes que lee Windows de esa estructura: los 18 de siempre y los que diga cbSize
+            public static byte[] Copia(WAVEFORMATEXTENSIBLE f) {
+                int todo = Marshal.SizeOf(typeof(WAVEFORMATEXTENSIBLE)); if (todo != 40 || f.cbSize > 22) throw new InvalidOperationException("la estructura no mide lo que espera Windows");
+                IntPtr p = Marshal.AllocHGlobal(todo); byte[] b = new byte[18 + f.cbSize];
+                try { Marshal.StructureToPtr(f, p, false); Marshal.Copy(p, b, 0, b.Length); return b; } finally { Marshal.FreeHGlobal(p); }
+            }
+            // Lo que quedó sin soltar (o se soltó de más)
+            public static int Pendiente() { int t = Math.Abs(Memoria); foreach (var v in vivos) t += Math.Abs(v.Value); return t; }
             public static int Entregados { get { return vivos.Count; } }
         }
         class EnumFalso : IMMDeviceEnumerator {
@@ -1804,7 +1865,7 @@ Parte 17 'Sonido: 48000 Hz, formato fijo, sin salida y volver exacto; y la etiqu
             public int UnregisterEndpointNotificationCallback(IntPtr c) { return 1; }
         }
         class DispFalso : IMMDevice {
-            public int Activate(ref Guid iid, int contexto, IntPtr param, out IntPtr p) { p = IntPtr.Zero; if (Falso.HrActivar != 0) return Falso.HrActivar; if (iid != typeof(IAudioClient).GUID) return unchecked((int)0x80004002); var c = new ClienteFalso(); Falso.Doy(c); p = Marshal.GetIUnknownForObject(c); return 0; }
+            public int Activate(ref Guid iid, int contexto, IntPtr param, out object o) { o = null; if (Falso.HrActivar != 0) return Falso.HrActivar; if (iid != typeof(IAudioClient).GUID) return unchecked((int)0x80004002); o = new ClienteFalso(); Falso.Doy(o); return 0; }
             public int OpenPropertyStore(int acceso, out IPropStoreAudio ps) { ps = new PropsFalso(); Falso.Doy(ps); return 0; }
             public int GetId(out string id) { id = Falso.Id; return 0; }
             public int GetState(out int e) { e = Falso.Estado; return 0; }
@@ -1814,19 +1875,19 @@ Parte 17 'Sonido: 48000 Hz, formato fijo, sin salida y volver exacto; y la etiqu
             public int GetAt(uint i, out ClaveAudio k) { k = new ClaveAudio(); return 1; }
             public int GetValue(ref ClaveAudio k, out ValorAudio v) {
                 v = new ValorAudio();
-                if (k.pid == 14) { v.vt = 31; v.p = Marshal.StringToCoTaskMemUni(Falso.Nom); Falso.Memoria++; return 0; }
+                if (k.pid == 14) { v.vt = 31; v.pwszVal = Marshal.StringToCoTaskMemUni(Falso.Nom); Falso.Memoria++; return 0; }
                 if (Falso.HrClave != 0) return Falso.HrClave;
-                v.vt = 65; v.tam = Falso.Disp.Length; IntPtr p = Falso.Pedir(Falso.Disp); if (IntPtr.Size == 8) v.dir64 = p; else v.dir32 = p.ToInt32(); return 0;
+                v.vt = 65; v.blob.cbSize = Falso.Disp.Length; v.blob.pBlobData = Falso.Pedir(Falso.Disp); return 0;
             }
             public int SetValue(ref ClaveAudio k, ref ValorAudio v) { throw new InvalidOperationException("escribe las propiedades del dispositivo"); }
             public int Commit() { throw new InvalidOperationException("escribe las propiedades del dispositivo"); }
         }
         class ClienteFalso : IAudioClient {
-            public int Initialize(int modo, int op, long d, long per, IntPtr f, IntPtr ses) { return modo != 0 ? 1 : Convert.ToBase64String(Falso.Disp) == Convert.ToBase64String(Falso.Original) ? Falso.HrVolver : Falso.HrAbrir; }
+            public int Initialize(int modo, int op, long d, long per, ref WAVEFORMATEXTENSIBLE f, IntPtr ses) { return modo != 0 ? 1 : Convert.ToBase64String(Falso.Disp) == Convert.ToBase64String(Falso.Original) ? Falso.HrVolver : Falso.HrAbrir; }
             public int GetBufferSize(out uint n) { n = 0; return 1; }
             public int GetStreamLatency(out long t) { t = 0; return 1; }
             public int GetCurrentPadding(out uint n) { n = 0; return 1; }
-            public int IsFormatSupported(int modo, IntPtr f, IntPtr cercano) {
+            public int IsFormatSupported(int modo, ref WAVEFORMATEXTENSIBLE f, IntPtr cercano) {
                 if (Falso.Explota) throw new COMException("el driver se colgó", unchecked((int)0x80010105));
                 if (modo != 1 || cercano != IntPtr.Zero) return unchecked((int)0x80070057);
                 if (Falso.HrAcepta != 0) return Falso.HrAcepta;
@@ -1838,7 +1899,7 @@ Parte 17 'Sonido: 48000 Hz, formato fijo, sin salida y volver exacto; y la etiqu
         }
         class PoliticaFalsa : IPolicyConfig {
             public PoliticaFalsa() { Falso.Doy(this); }
-            public int SetDeviceFormat(string id, IntPtr f, IntPtr m) { if (id != Falso.Id) return 1; if (Falso.AlEscribir != null) Falso.AlEscribir(); Falso.Escrituras++; if (Falso.HrPoner != 0) return Falso.HrPoner; Falso.Disp = Falso.Copia(f); Falso.Mezcla = Falso.Copia(m); return 0; }
+            public int SetDeviceFormat(string id, ref WAVEFORMATEXTENSIBLE f, ref WAVEFORMATEXTENSIBLE m) { if (id != Falso.Id) return 1; if (Falso.AlEscribir != null) Falso.AlEscribir(); Falso.Escrituras++; if (Falso.HrPoner != 0) return Falso.HrPoner; Falso.Disp = Falso.Copia(f); Falso.Mezcla = Falso.Copia(m); return 0; }
             public int GetMixFormat(string id, IntPtr f) { return 1; } public int GetDeviceFormat(string id, int p, IntPtr f) { return 1; } public int ResetDeviceFormat(string id) { return 1; }
             public int GetProcessingPeriod(string id, int p, IntPtr a, IntPtr b) { return 1; } public int SetProcessingPeriod(string id, IntPtr p) { return 1; } public int GetShareMode(string id, IntPtr m) { return 1; } public int SetShareMode(string id, IntPtr m) { return 1; }
             public int GetPropertyValue(string id, int e, IntPtr c, IntPtr v) { return 1; } public int SetPropertyValue(string id, int e, IntPtr c, IntPtr v) { return 1; } public int SetDefaultEndpoint(string id, int r) { return 1; } public int SetEndpointVisibility(string id, int v) { return 1; }
@@ -1847,8 +1908,8 @@ Parte 17 'Sonido: 48000 Hz, formato fijo, sin salida y volver exacto; y la etiqu
     if ($cs -match 'new (EnumeradorCom|PoliticaCom)\(\)' -and $cs -match 'class (EnumeradorCom|PoliticaCom) \{') { throw 'el dispositivo de prueba no quedó en su lugar' }
     Add-Type -TypeDefinition ("using System; using System.Runtime.InteropServices;`nnamespace AudioPrueba {`n" + $cs + "`n" + $falso + "`n    }`n}") -Language CSharp -ErrorAction Stop
     $Fa = [AudioPrueba.Audio+Falso]; $id = $Fa::Id
-    $fuente = [string](Traer 'Leer-ValorReg', '$Script:RutaDucking', 'Leer-FormatoAudio', 'Escribir-FormatoAudio', 'Texto-FormatoAudio', 'Juzgar-FormatoAudio', 'Corregir-FormatoAudio', 'Restaurar-FormatoAudio', '$Script:NotaProbar', 'Mostrar-Sonido', 'Pedir-FormatoAudio', 'Volver-FormatoAudio', 'Mostrar-Entorno')
-    $fuente = $fuente.Replace('[Nativo.Audio]', '[AudioPrueba.Audio]').Replace('Start-Sleep -Milliseconds 150', '')
+    $fuente = [string](Traer 'Leer-ValorReg', '$Script:RutaDucking', 'Leer-FormatoAudio', '$Script:CamposFormato', 'Anotar-FormatoAudio', 'Formato-Anotado', 'Escribir-FormatoAudio', 'Texto-FormatoAudio', 'Juzgar-FormatoAudio', 'Corregir-FormatoAudio', 'Restaurar-FormatoAudio', '$Script:NotaProbar', 'Mostrar-Sonido', 'Pedir-FormatoAudio', 'Volver-FormatoAudio', 'Mostrar-Entorno')
+    $fuente = $fuente.Replace('Nativo.Audio', 'AudioPrueba.Audio').Replace('Start-Sleep -Milliseconds 150', '')
     if ($fuente.Contains('Nativo.Audio')) { throw 'algo usaría el audio de verdad' }
     . ([scriptblock]::Create($fuente))
     function Asegurar-Recursos { }; function Correr-Tarea { param($T, $B) & $B }
@@ -1880,11 +1941,12 @@ Parte 17 'Sonido: 48000 Hz, formato fijo, sin salida y volver exacto; y la etiqu
         $Script:Simulacion = $true; Corregir-FormatoAudio $id
         if ((& $foto) -ne $antes -or $Fa::Escrituras -or $Script:Respaldo.Count -or (Con 'SIM') -ne [int]$ofrece) { $p += 'en simulación no debería cambiar nada' }
         $Script:Simulacion = $false; $Script:Log.Clear(); $Script:Instante = ''
-        $Fa::AlEscribir = { if (-not $Script:Instante) { $Script:Instante = [string](@([IO.File]::ReadAllText($Script:RutaRespaldo) | ConvertFrom-Json | ForEach-Object { $_ })[0].Formato) } }
+        # Lo que hay en el disco en el momento de escribir, vuelto a armar: tienen que ser los mismos bytes
+        $Fa::AlEscribir = { if (-not $Script:Instante) { $r = @([IO.File]::ReadAllText($Script:RutaRespaldo) | ConvertFrom-Json | ForEach-Object { $_ })[0]; $Script:Instante = @(foreach ($q in $r.Formato, $r.Mezcla) { [Convert]::ToBase64String($Fa::Copia((Formato-Anotado $q))) }) -join ' ' } }
         Corregir-FormatoAudio $id
         if ($ofrece) {
             if ((Que $Fa::Disp) -ne $c.Q -or [BitConverter]::ToInt32($Fa::Mezcla, 4) -ne 48000 -or $Fa::Mezcla.Length -ne 40 -or (Con 'OK') -ne 1) { $p += 'quedó en ' + (Que $Fa::Disp) }
-            if ($Script:Instante -ne [Convert]::ToBase64String($c.D)) { $p += 'al escribir, el formato original no estaba en el disco' }
+            if ($Script:Instante -ne $antes) { $p += 'al escribir, el formato original no estaba en el disco' }
             $mod = @(Modulos-ConCambios | ForEach-Object { $_.Keys })[0]; Olvidar; Cargar-Respaldo; Deshacer-Modulo $mod 'x'
         } elseif ($Fa::Escrituras) { $p += 'escribió sin que el dispositivo lo aceptara' }
         if ((& $foto) -ne $antes -or $Script:Respaldo.Count -or $Script:FallosDeshacer.Count) { $p += 'no volvió exacto' }
@@ -1921,6 +1983,13 @@ Parte 17 'Sonido: 48000 Hz, formato fijo, sin salida y volver exacto; y la etiqu
     $Fa::Hay = $false; Deshacer-Modulo $mod 'x'; $a = ($Script:Respaldo.Count -eq 1); $Fa::Hay = $true; $Fa::Estado = 8; Deshacer-Modulo $mod 'x'; $a = ($a -and $Script:Respaldo.Count -eq 1 -and $Fa::Escrituras -eq 1); $Fa::Estado = 1
     $Fa::Disp = Onda 96000 24 32 2; $Fa::Mezcla = Onda 96000 32 32 2 -Flota; Corregir-FormatoAudio $id; $b = ($Script:Respaldo.Count -eq 1 -and (Que $Fa::Disp) -eq '48000/16/16/2/3'); Deshacer-Modulo $mod 'x'
     Comprobar ($a -and $b -and (& $foto) -eq $antes -and $Script:Respaldo.Count -eq 0) 'auriculares desenchufados al deshacer: queda pendiente hasta conectarlos; y si en el medio se cambió a mano, vuelve el primero de todos'
+
+    # Un respaldo de la primera 8.0 (los formatos en Base64): vuelve al que dice su texto si el dispositivo lo acepta, y si no, sigue anotado
+    $viejo = { [pscustomobject]@{ Tipo = 'Audio'; Modulo = "entorno-audio:$id"; Id = "AUDIO|$id"; Disp = $id; Nombre = $Fa::Nom; Texto = (Texto-FormatoAudio 24 192000); Formato = [Convert]::ToBase64String((Onda 192000 24 32 2)); Mezcla = [Convert]::ToBase64String((Onda 192000 32 32 2 -Flota)); Aplicado = 'x' } }
+    Empezar; & $conectar (Onda 192000 24 32 2) @('192000/24/32'); $antes = & $foto; $Fa::Disp = Onda 48000 16 16 2; $Fa::Mezcla = Onda 48000 32 32 2 -Flota
+    [void]$Script:Respaldo.Add((& $viejo)); Guardar-Respaldo; Olvidar; Cargar-Respaldo; Deshacer-Modulo "entorno-audio:$id" 'x'; $a = ((& $foto) -eq $antes -and $Script:Respaldo.Count -eq 0 -and $Fa::Pendiente() -eq 0)
+    Empezar; & $conectar (Onda 48000 16 16 2) @(); $antes = & $foto; [void]$Script:Respaldo.Add((& $viejo)); Deshacer-Modulo "entorno-audio:$id" 'x'; $b = ((& $foto) -eq $antes -and $Fa::Escrituras -eq 0 -and $Script:Respaldo.Count -eq 1 -and (Con 'ERROR') -ge 1 -and $Fa::Pendiente() -eq 0)
+    Comprobar ($a -and $b) ('un respaldo de la primera 8.0 también vuelve exacto; si el dispositivo no confirma ese formato no se escribe nada y el respaldo sigue ({0}, {1})' -f $a, $b)
 
     # ---- La tarjeta de Salud: qué botones muestra en cada caso, siempre con la etiqueta en lo que cambia algo
     $etq = '\((probar|try)\)$'
@@ -1978,10 +2047,10 @@ Parte 17 'Sonido: 48000 Hz, formato fijo, sin salida y volver exacto; y la etiqu
 # ------------------------------------------------------------------------------------------------ íconos
 Parte 18 'Íconos: siete tamaños sin fondo, que se ven en una barra clara y en una oscura, y los accesos directos al día' {
     Add-Type -AssemblyName PresentationCore, PresentationFramework, WindowsBase, System.Drawing, System.Windows.Forms
-    . (Traer '$Script:CodigoNativo', '$Script:RefsNativo', '$Script:VersionIcono', '$Script:ColoresLogo', '$Script:TrazosLogo', 'Colores-Logo', 'Nombre-Icono', 'Dibujo-Logo', 'Archivo-Icono', 'Ruta-IconoTema', 'Ruta-IconoReloj', 'Crear-IconoMemoria', 'Icono-Bandeja', 'Iconos-DelAcceso', 'Migrar-Iconos')
+    . (Traer '$Script:CodigoVisual', '$Script:RefsVisual', '$Script:VersionIcono', '$Script:ColoresLogo', '$Script:TrazosLogo', 'Colores-Logo', 'Nombre-Icono', 'Dibujo-Logo', 'Archivo-Icono', 'Ruta-IconoTema', 'Ruta-IconoReloj', 'Crear-IconoMemoria', 'Icono-Bandeja', 'Iconos-DelAcceso', 'Migrar-Iconos')
     $Script:Logos = @{}
-    $ini = $Script:CodigoNativo.IndexOf('    public static class Logo {'); $cs = $Script:CodigoNativo.Substring($ini, $Script:CodigoNativo.IndexOf("`n    }", $ini) - $ini)
-    if (-not ('Nativo.Logo' -as [type])) { Add-Type -TypeDefinition ("using System; using System.Runtime.InteropServices;`nnamespace Nativo {`n" + $cs + "`n    }`n}") -ReferencedAssemblies $Script:RefsNativo }
+    $ini = $Script:CodigoVisual.IndexOf('    public static class Logo {'); $cs = $Script:CodigoVisual.Substring($ini, $Script:CodigoVisual.IndexOf("`n    }", $ini) - $ini)
+    if (-not ('Nativo.Logo' -as [type])) { Add-Type -TypeDefinition ("using System; using System.Runtime.InteropServices;`nnamespace Nativo {`n" + $cs + "`n    }`n}") -ReferencedAssemblies $Script:RefsVisual }
     Add-Type -Namespace RtIco -Name Obj -MemberDefinition '[System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetGuiResources(System.IntPtr p, int q); public static int[] Cuantos() { System.IntPtr p = System.Diagnostics.Process.GetCurrentProcess().Handle; return new int[] { GetGuiResources(p, 0), GetGuiResources(p, 1) }; }'
     $lados = [int[]](256, 64, 48, 32, 24, 20, 16); $temas = @($Script:ColoresLogo.Keys); $tipos = @{ 0 = 'principal'; 1 = 'bandeja'; 2 = 'liberar memoria'; 3 = 'acceso junto al reloj' }
     # Contraste entre dos colores (WCAG), y un píxel del ícono puesto sobre un fondo
@@ -1991,7 +2060,7 @@ Parte 18 'Íconos: siete tamaños sin fondo, que se ven en una barra clara y en 
     $clara = 0xF3, 0xF3, 0xF3; $oscura = 0x1C, 0x1C, 0x1C
     $mal = @(); $peorBorde = 99; $peorCuerpo = 99; $peorAguja = 99; $niveles = 256
     foreach ($t in $temas) {
-        $c = Colores-Logo $t
+        $c = Colores-Logo $t; $filo = [System.Drawing.ColorTranslator]::FromHtml($c[0])
         foreach ($tipo in 0..3) {
             $ms = [IO.MemoryStream]::new([Nativo.Logo]::Ico($tipo, $c, $lados))
             $f = [System.Windows.Media.Imaging.BitmapDecoder]::Create($ms, [System.Windows.Media.Imaging.BitmapCreateOptions]::None, [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad).Frames; $ms.Dispose()
@@ -2004,7 +2073,7 @@ Parte 18 'Íconos: siete tamaños sin fondo, que se ven en una barra clara y en 
                 if ($tipo -gt 1) { continue }
                 foreach ($q in @(0, $m), @($m, 0), @($m, $n)) { $peorBorde = [math]::Min($peorBorde, (& $contraste (& $pixel $p $l $q[0] $q[1] $clara) $clara)) }
                 $g = [int][math]::Floor($l * 0.14); foreach ($q in @($g, $m), @($m, $g), @($m, ($n - $g))) { $peorCuerpo = [math]::Min($peorCuerpo, (& $contraste (& $pixel $p $l $q[0] $q[1] $oscura) $oscura)) }
-                $peorAguja = [math]::Min($peorAguja, (& $contraste (& $pixel $p $l $m ($m - 1) $clara) @((($c[0] -shr 16) -band 255), (($c[0] -shr 8) -band 255), ($c[0] -band 255))))
+                $peorAguja = [math]::Min($peorAguja, (& $contraste (& $pixel $p $l $m ($m - 1) $clara) @($filo.R, $filo.G, $filo.B)))
             }
         }
     }
@@ -2023,7 +2092,7 @@ Parte 18 'Íconos: siete tamaños sin fondo, que se ven en una barra clara y en 
     # Accesos directos de una versión anterior (en una carpeta propia)
     Limpio; $Script:EscPrueba = Join-Path $carp 'Escritorio [1]'; [void][IO.Directory]::CreateDirectory($Script:EscPrueba)
     $t = $Script:Defs['Poner-IconoAccesos']
-    foreach ($q in @("@([Environment]::GetFolderPath('Desktop'), (Join-Path `$env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'), [Environment]::GetFolderPath('Programs'))", '@($Script:EscPrueba)'), @('[Nativo.Logo]::AvisarCambio()', '$Script:Avisos++')) {
+    foreach ($q in @("@([Environment]::GetFolderPath('Desktop'), (Join-Path `$env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'), [Environment]::GetFolderPath('Programs'))", '@($Script:EscPrueba)'), @('Cargar-CodigoVisual; [Nativo.Logo]::AvisarCambio()', '$Script:Avisos++')) {
         if (-not $t.Contains($q[0])) { throw ('Poner-IconoAccesos cambió: ' + $q[0]) }; $t = $t.Replace($q[0], $q[1])
     }
     . ([scriptblock]::Create($t)); function Guardar-Config { $Script:Guardadas++ }

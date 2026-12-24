@@ -133,7 +133,7 @@ Quitar apps preinstaladas, quitar OneDrive y las limpiezas de archivos. Están m
 
 ## Seguridad y transparencia
 
-- Es un único archivo de texto (`.ps1`) que podés leer completo. No está ofuscado ni cifrado. La única parte que se compila es una biblioteca chica (`nativo-....dll`) que se arma en tu PC a partir de ese mismo archivo, para abrir más rápido.
+- Es un único archivo de texto (`.ps1`) que podés leer completo. No está ofuscado ni cifrado. La única parte que se compila son dos bibliotecas chicas (`nativo-....dll`) que se arman en tu PC a partir de ese mismo archivo, para abrir más rápido.
 - No tiene telemetría ni se conecta a ningún servidor por su cuenta. Solo usa internet cuando vos lo pedís: winget al instalar, Windows Update y la prueba de red (Cloudflare, Google y Amazon).
 - Crea un punto de restauración antes del primer cambio real y guarda los valores originales en `C:\ProgramData\ChauriTune` (con una copia de seguridad, por si se corta la luz mientras guarda).
 - No desactiva ni modifica Windows Defender (tampoco le agrega exclusiones), el firewall ni Windows Update.
@@ -146,13 +146,13 @@ Quitar apps preinstaladas, quitar OneDrive y las limpiezas de archivos. Están m
 Huella SHA-256 de `ChauriTune.ps1` (versión 8.0):
 
 ```
-ea04de06aa102e79a3837d9716a6c980f4e760a6e9abd7842ac3b205b83ce14c
+62a6b59aca8192834fa665b1cf0a492e90e925cb740578bc7eeacae7c713f630
 ```
 
 Y la de la versión en inglés (el `ChauriTune.ps1` de `ChauriTune-8.0-English.zip`):
 
 ```
-efd56e43763e0c2c72d87c9976dbfce9829e74ad69fd295a09ce95dedb5606a4
+85050850ba4e415c744b90cbd7b79a99dfece45330dddf8d720a66b69b29daaf
 ```
 
 En la herramienta: pestaña **Configuración > Verificar la integridad de este script (SHA-256)**. O en PowerShell: `Get-FileHash .\ChauriTune.ps1 -Algorithm SHA256`. Si no coincide con la huella publicada por el autor, no lo ejecutes.

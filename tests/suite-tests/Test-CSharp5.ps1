@@ -1,6 +1,6 @@
 ﻿# C# 5 sin advertencias: compila con csc.exe de .NET Framework 4.x (/langversion:5 /warn:4) el código C# de
-# ChauriTune.ps1 y de la versión en inglés ($Script:CodigoNativo, con las mismas referencias que usa Cargar-CodigoNativo)
-# y el de los dos .bat de prueba (si están). No ejecuta nada: compila a una carpeta temporal que después se borra.
+# ChauriTune.ps1 y de la versión en inglés ($Script:CodigoNativo, que no necesita ninguna referencia, y $Script:CodigoVisual, con las
+# de $Script:RefsVisual) y el de los .bat (si alguno trae). No ejecuta nada: compila a una carpeta temporal que después se borra.
 # Uso: powershell -NoProfile -ExecutionPolicy Bypass -File Test-CSharp5.ps1 [-Carpeta ruta\ChauriTune] [-Ingles ruta\ChauriTune-en.ps1]
 # Devuelve 0 si todo da bien y 1 si algo falla.
 param([string]$Carpeta = '', [string]$Ingles = '')
@@ -26,13 +26,13 @@ try {
         if (-not (Test-Path -LiteralPath $r)) { Escribir-Falla ('falta ' + $n); continue }
         $tk = $null; $er = $null
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($r, [ref]$tk, [ref]$er)
-        $a = $ast.Find({ param($x) $x -is [System.Management.Automation.Language.AssignmentStatementAst] -and $x.Left.Extent.Text -eq '$Script:CodigoNativo' }, $true)
-        if (-not $a) { Escribir-Falla ('no está $Script:CodigoNativo en ' + $n); continue }
-        # Las mismas referencias que usa Cargar-CodigoNativo (los íconos y gráficos son elementos de WPF)
-        $rf = $ast.Find({ param($x) $x -is [System.Management.Automation.Language.AssignmentStatementAst] -and $x.Left.Extent.Text -eq '$Script:RefsNativo' }, $true)
-        if (-not $rf) { Escribir-Falla ('no está $Script:RefsNativo en ' + $n); continue }
+        $asig = { param($V) $x = $ast.Find({ param($x) $x -is [System.Management.Automation.Language.AssignmentStatementAst] -and $x.Left.Extent.Text -eq $V }, $true); if (-not $x) { Escribir-Falla ('no está {0} en {1}' -f $V, $n) }; $x }
+        # La base se compila sin referencias, igual que Cargar-CodigoNativo: si algo de adentro necesitara WPF, acá falla
+        $base = & $asig '$Script:CodigoNativo'; $visual = & $asig '$Script:CodigoVisual'; $rf = & $asig '$Script:RefsVisual'
+        if (-not $base -or -not $visual -or -not $rf) { continue }
         $refs = @($rf.Right.FindAll({ param($x) $x -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true) | ForEach-Object { $_.Value + '.dll' })
-        [void]$bloques.Add(@{ N = ('{0} / CodigoNativo' -f $n); C = $a.Right.Expression.Value; Ref = $refs })
+        [void]$bloques.Add(@{ N = ('{0} / CodigoNativo' -f $n); C = $base.Right.Expression.Value; Ref = @() })
+        [void]$bloques.Add(@{ N = ('{0} / CodigoVisual' -f $n); C = $visual.Right.Expression.Value; Ref = $refs })
     }
     foreach ($b in @(Get-ChildItem -LiteralPath $Carpeta -Filter '*.bat' -File)) {
         $txt = [IO.File]::ReadAllText($b.FullName)
