@@ -2288,7 +2288,7 @@ namespace Nativo {
             public Tinta Borde, BordeClaro;               // contorno de la "C", de abajo hacia arriba
             public Tinta Abajo, Medio, Arriba;            // degradado del cuerpo
             public Tinta Blanco;
-            public Tinta TramoBorde, TramoRelleno;        // el tramo que falta recorrer
+            public Tinta Tramo;                           // el tramo que falta recorrer
             public Tinta PlacaDerecha, PlacaIzquierda;    // la placa del módulo de RAM
             public Paleta(string[] tema) {
                 Borde = Color(tema[0]);
@@ -2297,8 +2297,7 @@ namespace Nativo {
                 Medio = Color(tema[3]);
                 Arriba = Color(tema[4]);
                 Blanco = new Tinta(1, 1, 1);
-                TramoBorde = Mezcla(Color("#9FB4CC"), Medio, 0.12);
-                TramoRelleno = Mezcla(Color("#6F88A6"), Abajo, 0.15);
+                Tramo = Mezcla(Color("#6F88A6"), Abajo, 0.15);
                 PlacaDerecha = Mezcla(BordeClaro, Abajo, 0.55);
                 PlacaIzquierda = Mezcla(Mezcla(BordeClaro, Medio, 0.5), Blanco, 0.08);
             }
@@ -2331,15 +2330,16 @@ namespace Nativo {
             public int Tipo;
             public int Muestras;                       // por lado de cada píxel
             public double Lado, CentroX, CentroY, Radio;   // en píxeles; el resto, en radios de la "C"
-            // La "C": hasta dónde llega el hueco, su contorno (por fuera y por dentro), el filo claro y dónde se corta
-            public double Interior, Contorno, ContornoDentro, FiloClaro, CorteAguja, CorteFin, Redondeo;
+            // La "C": hasta dónde llega el hueco, cuánto asoma su base oscura (por fuera y por dentro) y dónde se corta
+            public double Interior, Contorno, ContornoDentro, CorteAguja, CorteFin, Redondeo;
+            public double Luz;                         // en los grandes, cuánto se aclara el cuerpo, de a poco, hacia los bordes
             public bool Esfera;                        // el hueco cerrado, en los más chicos
             // El tramo que falta recorrer
             public bool Tramo;
-            public double TramoAguja, TramoFin;
+            public double TramoAguja, TramoFin, TramoOpaco;
             // La aguja: una gota
             public double AgujaBase, AgujaPunta, AgujaLargo, AgujaContorno;
-            public bool AgujaCaras;                    // con una cara más clara que la otra
+            public double AgujaLuz;                    // cuánto se aclara, de a poco, hacia un costado
             // Hacia dónde apunta la aguja y dónde está el corte de abajo
             public double CosAguja, SenAguja, CosFin, SenFin;
             // Módulo de RAM: esquina, lado largo, lado corto, espesor, borde claro y radio de las muescas
@@ -2362,24 +2362,24 @@ namespace Nativo {
             m.Radio = lado > 64 ? m.Lado * 0.488 : m.Lado / 2;
             m.CorteFin = -0.03;
             m.Tramo = true;
-            m.AgujaCaras = lado >= 32;
+            m.TramoOpaco = lado >= 48 ? 0.5 : 0.62;
+            m.AgujaLuz = lado >= 48 ? 0.42 : lado >= 32 ? 0.25 : 0;
             if (lado >= 48) MedidasGrandes(m, lado, tipo == Bandeja); else MedidasChicas(m, lado, tipo == Bandeja);
             if (tipo == Memoria) { if (lado >= 48) ModuloGrande(m, lado); else ModuloChico(m, lado); }
             return m;
         }
         static void MedidasGrandes(Medidas m, int lado, bool bandeja) {
             m.Angulos(43.5, 46.5);
-            m.Contorno = m.AgujaContorno = lado > 64 ? 0.036 : 0.046;
-            m.ContornoDentro = m.Contorno * 0.9;
-            m.FiloClaro = lado > 64 ? 0.036 : 0.042;
+            m.Contorno = m.ContornoDentro = m.AgujaContorno = 0.05;
             m.Interior = bandeja ? 0.6 : 0.65;
             m.AgujaBase = bandeja ? 0.17 : 0.15;
-            m.AgujaPunta = 0.02;
-            m.AgujaLargo = 0.975;
-            m.CorteAguja = 0.13;
-            m.TramoAguja = 0.15;
-            m.TramoFin = 0.115;
+            m.AgujaPunta = 0.04;
+            m.AgujaLargo = 0.957;
+            m.CorteAguja = 0.14;
+            m.TramoAguja = 0.168;
+            m.TramoFin = 0.12;
             m.Redondeo = 0.055;
+            m.Luz = lado > 64 ? 0.24 : 0;
         }
         // Hasta 47 píxeles las medidas van en píxeles de un ícono de 16, 20, 24 o 32: así los bordes caen justo en la grilla.
         static void MedidasChicas(Medidas m, int lado, bool bandeja) {
@@ -2392,10 +2392,10 @@ namespace Nativo {
                 m.ContornoDentro = 1 * p;
                 m.Interior = (bandeja ? 9 : 9.75) * p;
                 m.AgujaBase = (bandeja ? 2.8 : 2.6) * p;
-                m.AgujaPunta = 0.75 * p;
-                m.AgujaLargo = 14.8 * p;
+                m.AgujaPunta = 0.9 * p;
+                m.AgujaLargo = 14.6 * p;
                 m.AgujaContorno = 1 * p;
-                m.CorteAguja = 3.6 * p;
+                m.CorteAguja = 2.8 * p;
                 m.TramoAguja = 3.6 * p;
                 m.TramoFin = 2.3 * p;
             } else if (lado >= 24) {
@@ -2404,11 +2404,11 @@ namespace Nativo {
                 m.ContornoDentro = 1 * p;
                 m.Interior = (bandeja ? 6.25 : 6.75) * p;
                 m.AgujaBase = 2.1 * p;
-                m.AgujaPunta = 0.8 * p;
+                m.AgujaPunta = 0.85 * p;
                 m.AgujaLargo = 10.8 * p;
                 m.AgujaContorno = 1 * p;
-                m.CorteAguja = 3.4 * p;
-                m.TramoAguja = 3.3 * p;
+                m.CorteAguja = 2.8 * p;
+                m.TramoAguja = 3.4 * p;
                 m.TramoFin = 2.1 * p;
             } else if (lado >= 20) {
                 double p = m.Lado / 20 / m.Radio;
@@ -2419,7 +2419,7 @@ namespace Nativo {
                 m.AgujaPunta = 0.8 * p;
                 m.AgujaLargo = 8.9 * p;
                 m.AgujaContorno = 0.9 * p;
-                m.CorteAguja = 3.2 * p;
+                m.CorteAguja = 2.6 * p;
                 m.TramoAguja = 3.1 * p;
                 m.TramoFin = 2 * p;
             } else {
@@ -2431,7 +2431,7 @@ namespace Nativo {
                 m.AgujaPunta = 0.75 * p;
                 m.AgujaLargo = 7.1 * p;
                 m.AgujaContorno = 0.8 * p;
-                m.CorteAguja = 2.9 * p;
+                m.CorteAguja = 2.35 * p;
                 m.TramoAguja = 2.7 * p;
                 m.TramoFin = 1.7 * p;
             }
@@ -2442,7 +2442,6 @@ namespace Nativo {
             m.CentroX = m.Lado * 0.342;
             m.CentroY = m.Lado * 0.387;
             m.Contorno = m.ContornoDentro = m.AgujaContorno = lado > 64 ? 0.045 : 0.062;
-            m.FiloClaro = lado > 64 ? 0.042 : 0.045;
             m.EsquinaX = -0.84;
             m.EsquinaY = -0.92;
             m.LargoX = 2.06;
@@ -2450,7 +2449,7 @@ namespace Nativo {
             m.CortoX = 0.68;
             m.CortoY = -0.53;
             m.Canto = 0.065;
-            m.PlacaFilo = 0.035;
+            m.PlacaFilo = lado > 64 ? 0.035 : 0;
             m.Muesca = lado > 64 ? 0.1 : 0;
             m.Chips = 4;
             m.Contactos = true;
@@ -2463,7 +2462,6 @@ namespace Nativo {
             m.Contorno = p;
             m.ContornoDentro = 0.8 * p;
             m.Interior = lado >= 32 ? 0.6 : 0.56;
-            m.FiloClaro = 0;
             m.CorteAguja = 0.28;
             m.AgujaContorno = 0.9 * p;
             m.AgujaBase = 0.2;
@@ -2499,19 +2497,13 @@ namespace Nativo {
             if (m.Tipo == Memoria) Modulo(x, y, m, c, s);
             if (m.Tipo == AccesoReloj) Insignia(x * m.Radio + m.CentroX, m.CentroY - y * m.Radio, m, c, s);
         }
-        // Gris azulado y translúcido
+        // Gris azulado y translúcido: un solo relleno, sin borde, tan ancho como el cuerpo de la "C"
         static void TramoQueFalta(double r, double sobreAguja, double sobreFin, Medidas m, Paleta c, Muestra s) {
-            double d = Arco(r, sobreAguja, sobreFin, m.Interior, 1, -m.TramoAguja, m.TramoFin, true, m.Redondeo);
-            if (m.FiloClaro <= 0) {
-                s.Poner(c.TramoRelleno, 0.62 * s.Tapa(d + m.Contorno * 0.75));
-                return;
-            }
-            double borde = s.Tapa(d + m.Contorno), relleno = s.Tapa(d + m.Contorno + m.FiloClaro), a = s.Tapa(d);
-            if (a <= 0) return;
-            double opaco = 0.42 * (1 - borde) + 0.62 * borde * (1 - relleno) + 0.46 * relleno;
-            s.Poner(Mezcla(Mezcla(c.Borde, c.TramoBorde, borde), c.TramoRelleno, relleno), a * opaco);
+            double d = Arco(r, sobreAguja, sobreFin, m.Interior, 1 - m.Contorno, -m.TramoAguja, m.TramoFin, true, m.Redondeo);
+            s.Poner(c.Tramo, m.TramoOpaco * s.Tapa(d));
         }
-        // La "C": borde oscuro (la define también sobre fondos claros), filo iluminado y cuerpo en degradado
+        // La "C": una base oscura apenas más ancha (la define también sobre fondos claros) y, encima, el cuerpo en degradado.
+        // Sin filos claros: a 16 o 40 píxeles miden menos que un píxel y se ven como puntos sueltos.
         static void Cuerpo(double x, double y, double r, double sobreAguja, double sobreFin, Medidas m, Paleta c, Muestra s) {
             double h = m.ContornoDentro;
             double a = s.Tapa(Arco(r, sobreAguja, sobreFin, m.Interior - h, 1, m.CorteAguja - h, m.CorteFin + h, false, m.Redondeo));
@@ -2520,10 +2512,10 @@ namespace Nativo {
             double d = Arco(r, sobreAguja, sobreFin, m.Interior, 1 - m.Contorno, m.CorteAguja, m.CorteFin, false, m.Redondeo * 0.6);
             double t = (0.22 * x + 0.975 * y + 1) / 2;
             Tinta cuerpo = t < 0.68 ? Mezcla(c.Abajo, c.Medio, t / 0.68) : Mezcla(c.Medio, c.Arriba, (t - 0.68) / 0.32);
-            if (m.FiloClaro > 0) s.Poner(Mezcla(cuerpo, c.Blanco, 0.42 + 0.2 * t), s.Tapa(d));
-            s.Poner(cuerpo, s.Tapa(d + m.FiloClaro));
+            double borde = Math.Max(0, 1 + d / 0.12);   // de 1, en el borde, a 0, hacia el medio
+            s.Poner(Mezcla(cuerpo, c.Blanco, m.Luz * borde * borde), s.Tapa(d));
         }
-        // La aguja: una gota con el pivote en el centro y una cara más clara que la otra
+        // La aguja: una gota con el pivote en el centro. Se aclara de a poco hacia la punta y hacia un costado, sin cortes
         static void Aguja(double u, double sobreAguja, Medidas m, Paleta c, Muestra s) {
             double w = Math.Abs(sobreAguja), largo = m.AgujaLargo - m.AgujaPunta;
             double b = (m.AgujaBase - m.AgujaPunta) / largo, k = Math.Sqrt(1 - b * b), q = u * k - w * b;
@@ -2534,14 +2526,9 @@ namespace Nativo {
             s.Poner(c.Borde, s.Tapa(d - m.AgujaContorno));
             double a = s.Tapa(d);
             if (a <= 0) return;
-            double t = Math.Max(0, u / m.AgujaLargo);
-            if (!m.AgujaCaras) {
-                s.Poner(Mezcla(c.Arriba, c.Blanco, 0.2 + 0.3 * t), a);
-                return;
-            }
-            Tinta oscura = Mezcla(Mezcla(c.Abajo, c.Blanco, 0.12), c.Arriba, t);
-            Tinta clara = Mezcla(Mezcla(c.Abajo, c.Blanco, 0.55), Mezcla(c.Arriba, c.Blanco, 0.45), t * 1.25);
-            s.Poner(Mezcla(oscura, clara, s.Tapa(-sobreAguja)), a);
+            double t = Math.Max(0, u / m.AgujaLargo), costado = Math.Max(0, (sobreAguja / m.AgujaBase + 0.5) / 1.5);
+            Tinta pivote = m.AgujaLuz > 0 ? Mezcla(c.Abajo, c.Blanco, 0.25) : c.Medio;   // en los chicos, más vivo
+            s.Poner(Mezcla(Mezcla(pivote, c.Arriba, t / 0.9), c.Blanco, m.AgujaLuz * costado), a);
         }
 
         // Un punto visto desde la placa de RAM: qué parte del lado largo (U) y del corto (V) recorrió, de 0 a 1
@@ -2592,13 +2579,18 @@ namespace Nativo {
             if (m.Contactos) Contactos(p, porU, porV, m, c, s);
             for (int i = 0; i < m.Chips; i++) {
                 if (m.Chips < 4) ChipChico(i, p, porU, porV, m, c, s);
-                else ChipGrande(i, p, Ubicar(m, px, py - 0.05), porU, porV, c, s);
+                else ChipGrande(i, p, Ubicar(m, px, py - 0.05), porU, porV, m.Muesca > 0, c, s);
             }
         }
         static void Contactos(EnPlaca p, double porU, double porV, Medidas m, Paleta c, Muestra s) {
             Tinta claro = Mezcla(c.Arriba, c.Blanco, 0.6);
             if (m.Chips < 4) {   // en los chicos, una sola franja
                 s.Poner(claro, s.Tapa(Caja(p, 0.08, 0.92, 0.72, 0.88, porU, porV)));
+                return;
+            }
+            if (m.Muesca <= 0) {   // en 48 y 64, dos: sueltos medirían un píxel y se verían como puntos
+                double franjas = Math.Min(Caja(p, 0.06, 0.45, 0.76, 0.91, porU, porV), Caja(p, 0.55, 0.94, 0.76, 0.91, porU, porV));
+                s.Poner(claro, s.Tapa(franjas));
                 return;
             }
             const double Paso = 0.0455;
@@ -2614,11 +2606,11 @@ namespace Nativo {
             s.Poner(c.Borde, s.Tapa(Caja(p, centro - medio, centro + medio, desde, hasta, porU, porV)));
         }
         // El chip sobresale de la placa: la cara de arriba va corrida (alto) y el costado, más oscuro
-        static void ChipGrande(int i, EnPlaca p, EnPlaca alto, double porU, double porV, Paleta c, Muestra s) {
+        static void ChipGrande(int i, EnPlaca p, EnPlaca alto, double porU, double porV, bool conPatas, Paleta c, Muestra s) {
             const double Medio = 0.066, Desde = 0.14, Hasta = 0.62;
             double centro = i == 0 ? 0.155 : i == 1 ? 0.35 : i == 2 ? 0.645 : 0.84;
             double pata = (p.V - Desde) / (Hasta - Desde) * 5;   // cinco patas de cada lado
-            if (pata > 0 && pata < 5 && pata - Math.Floor(pata) < 0.55) {
+            if (conPatas && pata > 0 && pata < 5 && pata - Math.Floor(pata) < 0.55) {
                 double patas = Caja(p, centro - Medio - 0.018, centro + Medio + 0.018, Desde, Hasta, porU, porV);
                 s.Poner(Mezcla(c.Arriba, c.Blanco, 0.35), 0.8 * s.Tapa(patas));
             }
@@ -3832,7 +3824,7 @@ if ($VigilarBateria) {
 #region ÍCONOS DE CHAURI TUNE (los dibuja el propio script: sin archivos aparte ni internet)
 # El logo es una "C" que también es un velocímetro. Está en trazos (nítido a cualquier escala) para la pantalla de carga, el
 # encabezado y el panel rápido; los .ico, con sus medidas para cada tamaño, los arma Nativo.Logo en el código en C#.
-$Script:VersionIcono = 7
+$Script:VersionIcono = 8
 # Colores de cada tema: borde, borde claro y el degradado del cuerpo (abajo, medio y arriba). Claro, Oscuro y Medianoche usan el original.
 $Script:ColoresLogo = @{
     Original  = @{ Borde = '#10243E'; BordeClaro = '#1B3B64'; Abajo = '#1E88E5'; Medio = '#00E5FF'; Arriba = '#7CF6FF' }
@@ -3856,20 +3848,59 @@ function Nombre-Icono {
     $sufijo = $(if ($Tema -ne 'Original' -and $Script:ColoresLogo.ContainsKey($Tema)) { '-' + $Tema.ToLowerInvariant() } else { '' })
     return ('chauritune-{0}-{1}{2}.ico' -f $Familia, $Script:VersionIcono, $sufijo)
 }
-# Trazos en un cuadro de 256 x 256 (los mismos del logo de la web). "Chico" es más grueso y sin filo, para 20 a 24 píxeles.
+# Trazos en un cuadro de 256 x 256 (los mismos del logo de la web), un movimiento por renglón. "Chico" es más grueso, para 20 a 24 píxeles.
+# Redondeo, Base y Funda son anchos de lápiz: el que redondea las puntas de la "C" y las bases oscuras que asoman detrás de la "C" y de la
+# aguja. Sin bordes claros: a 40 píxeles miden menos que un píxel y se ven como puntos sueltos.
 $Script:TrazosLogo = @{
     Normal = @{
-        C     = 'M198.99,34.8 A117.16,117.16 0 1 0 204,217.16 L180.91,192.83 A83.68,83.68 0 1 1 174.26,58.27Z'
-        Tramo = 'M230.06,60.42 A122.4,122.4 0 0 1 223.68,204.33 L196.65,175.85 A83.68,83.68 0 0 0 201.33,87.68Z'
-        Aguja = 'M117.07,112.78 L213.07,43.86 A2.5,2.5 0 0 1 216.47,47.45 L142.63,139.71 A18.73,18.73 0 1 1 117.07,112.78Z'
-        Clara = 'M114.41,140.9 A18.73,18.73 0 0 1 117.07,112.78 L213.07,43.86 A2.5,2.5 0 0 1 216.33,44.17Z'
-        Borde = 15.49; Filo = 5; Funda = 10.49; Punta = '216.33,44.17'
+        C = '
+            M194.89,34.88
+            A114.65,114.65 0 1 0 201.12,216.31
+            L180.78,194.88
+            A85.2,85.2 0 1 1 173,55.65 Z'
+        Tramo = '
+            M202.6,86.16
+            L221.79,67.95
+            A6,6 0 0 1 231.13,69.34
+            A118.65,118.65 0 0 1 224.29,197.33
+            A6,6 0 0 1 215.06,197.96
+            L197.14,179.07
+            A6,6 0 0 1 196.43,171.71
+            A81.2,81.2 0 0 0 201.31,93.09
+            A6,6 0 0 1 202.6,86.16 Z'
+        Aguja = '
+            M116.82,112.95
+            L208.07,45.17
+            A5,5 0 0 1 214.91,52.37
+            L142.45,139.95
+            A18.75,18.75 0 1 1 116.82,112.95 Z'
+        Redondeo = 8; Base = 20.5; Funda = 12.5
+        Punta = '214.68,45.74'; Luz = '115.09,114.4'; Sombra = '140.91,141.6'
     }
-    Chico  = @{
-        C     = 'M174.66,26.88 A111.37,111.37 0 1 0 201.74,211.46 L173.69,183.41 A71.82,71.82 0 1 1 143.63,57.9Z'
-        Tramo = 'M236.43,72.56 A121.78,121.78 0 0 1 229.94,194.62 L193.28,157.95 A71.82,71.82 0 0 0 197.82,111.17Z'
-        Aguja = 'M114.68,110.67 L196.53,47.8 A8.33,8.33 0 0 1 208.2,59.47 L145.33,141.32 A21.86,21.86 0 1 1 114.68,110.67Z'
-        Borde = 27.06; Filo = 6.25; Funda = 20.82; Punta = '207.49,48.51'
+    Chico = @{
+        C = '
+            M176.99,29.51
+            A110,110 0 1 0 199.16,211.88
+            L172.15,184.88
+            A72,72 0 1 1 147.74,58.76 Z'
+        Tramo = '
+            M196.41,113.33
+            L224.29,85.45
+            A7,7 0 0 1 235.8,87.96
+            A115,115 0 0 1 230.28,180.58
+            A7,7 0 0 1 219.1,182.33
+            L193.22,156.45
+            A7,7 0 0 1 191.53,149.28
+            A67,67 0 0 0 194.42,119.2
+            A7,7 0 0 1 196.41,113.33 Z'
+        Aguja = '
+            M114.73,111.08
+            L195.99,47.38
+            A9,9 0 0 1 208.62,60.01
+            L144.92,141.27
+            A21.5,21.5 0 1 1 114.73,111.08 Z'
+        Redondeo = 10; Base = 31; Funda = 21
+        Punta = '207.9,48.1'; Luz = '112.8,112.8'; Sombra = '143.2,143.2'
     }
 }
 $Script:Logos = @{}
@@ -3879,7 +3910,7 @@ function Dibujo-Logo {
     $clave = '{0}|{1}' -f $Tema, [bool]$Chico
     if ($Script:Logos[$clave]) { return $Script:Logos[$clave] }
     $t = $Script:TrazosLogo[$(if ($Chico) { 'Chico' } else { 'Normal' })]
-    $c = @((Colores-Logo $Tema) + '#9FB4CC', '#6F88A6', '#FFFFFF' |
+    $c = @((Colores-Logo $Tema) + '#6F88A6', '#FFFFFF' |
         ForEach-Object { [System.Windows.Media.ColorConverter]::ConvertFromString($_) })
     $mezcla = {
         param($A, $B, [double]$K)
@@ -3910,26 +3941,21 @@ function Dibujo-Logo {
     $abajo = '100.52,249.78'; $arriba = '155.48,6.22'; $centro = '128,128'
     $borde = & $degrade $abajo $arriba @($c[0], 0, $c[1], 1)
     $cuerpo = & $degrade $abajo $arriba @($c[2], 0, $c[3], 0.68, $c[4], 1)
-    $filo = $(
-        if ($Chico) {
-            $cuerpo
-        } else {
-            & $degrade $abajo $arriba @(
-                (& $mezcla $c[2] $c[7] 0.42), 0, (& $mezcla $c[3] $c[7] 0.55), 0.68, (& $mezcla $c[4] $c[7] 0.62), 1
-            )
-        }
-    )
+    $funda = [System.Windows.Media.SolidColorBrush]::new($c[0])
+    $tramo = [System.Windows.Media.SolidColorBrush]::new((& $mezcla $c[5] $c[2] 0.15)); $tramo.Opacity = 0.5
     & $poner ([System.Windows.Media.Brushes]::Transparent) $null 'M0,0 H256 V256 H0Z'   # el cuadro completo, para que no se estire
-    $relleno = [System.Windows.Media.SolidColorBrush]::new((& $mezcla $c[6] $c[2] 0.15)); $relleno.Opacity = 0.46
-    $contorno = [System.Windows.Media.SolidColorBrush]::new((& $mezcla $c[5] $c[3] 0.12)); $contorno.Opacity = 0.62
-    & $poner $relleno (& $lapiz $contorno $t.Filo) $t.Tramo
-    & $poner $null (& $lapiz $borde $t.Borde) $t.C
-    & $poner $cuerpo (& $lapiz $filo $t.Filo) $t.C
-    & $poner $null (& $lapiz ([System.Windows.Media.SolidColorBrush]::new($c[0])) $t.Funda) $t.Aguja
-    if ($Chico) { & $poner (& $degrade $centro $t.Punta @((& $mezcla $c[4] $c[7] 0.2), 0, (& $mezcla $c[4] $c[7] 0.5), 1)) $null $t.Aguja }
-    else {
-        & $poner (& $degrade $centro $t.Punta @((& $mezcla $c[2] $c[7] 0.12), 0, $c[4], 1)) $null $t.Aguja
-        & $poner (& $degrade $centro $t.Punta @((& $mezcla $c[2] $c[7] 0.55), 0, (& $mezcla $c[4] $c[7] 0.45), 0.8)) $null $t.Clara
+    & $poner $tramo $null $t.Tramo
+    # La "C": su base oscura, apenas más ancha, y encima el cuerpo
+    & $poner $null (& $lapiz $borde $t.Base) $t.C
+    & $poner $cuerpo (& $lapiz $cuerpo $t.Redondeo) $t.C
+    # La aguja, igual. Se aclara de a poco hacia la punta y, en el logo grande, también hacia un costado
+    & $poner $null (& $lapiz $funda $t.Funda) $t.Aguja
+    $pivote = $(if ($Chico) { $c[3] } else { & $mezcla $c[2] $c[6] 0.25 })
+    & $poner (& $degrade $centro $t.Punta @($pivote, 0, $c[4], 0.9)) $null $t.Aguja
+    if (-not $Chico) {
+        $luz = [System.Windows.Media.Color]::FromArgb(110, 255, 255, 255)
+        $nada = [System.Windows.Media.Color]::FromArgb(0, 255, 255, 255)
+        & $poner (& $degrade $t.Luz $t.Sombra @($luz, 0, $nada, 0.75)) $null $t.Aguja
     }
     $img = [System.Windows.Media.DrawingImage]::new($grupo)
     $img.Freeze()   # congela también los trazos, los pinceles y los lápices
@@ -27269,7 +27295,7 @@ function Revisar-AccesoMemoria {
         if (Test-Path -LiteralPath $lnk) {
             $sh = New-Object -ComObject WScript.Shell
             $a = $sh.CreateShortcut($lnk)
-            if ([string]$a.IconLocation -notmatch 'liberar-memoria-5') { $a.IconLocation = ((Crear-IconoMemoria) + ',0'); $a.Save() }
+            if ([string]$a.IconLocation -notmatch 'liberar-memoria-6') { $a.IconLocation = ((Crear-IconoMemoria) + ',0'); $a.Save() }
             try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($sh) } catch { }
         }
     } catch { }
@@ -34516,7 +34542,7 @@ function Ruta-IconoTema { return (Archivo-Icono (Nombre-Icono $Script:Tema) 0 $S
 # El del acceso directo "junto al reloj" lleva la insignia del panel rápido (cuatro mosaicos), para distinguirlo del común.
 function Ruta-IconoReloj { return (Archivo-Icono (Nombre-Icono $Script:Tema 'reloj') 3 $Script:Tema) }
 # El del acceso directo "Liberar memoria" (la misma "C" con un módulo de RAM) no cambia con el tema.
-function Crear-IconoMemoria { return (Archivo-Icono 'liberar-memoria-5.ico' 2 'Original') }
+function Crear-IconoMemoria { return (Archivo-Icono 'liberar-memoria-6.ico' 2 'Original') }
 # El de la bandeja se dibuja en memoria al tamaño justo de esta pantalla (16, 20, 24 píxeles…). Quien lo usa lo suelta con Dispose.
 function Icono-Bandeja {
     if (-not ('Nativo.Logo' -as [type])) { Cargar-CodigoVisual }
