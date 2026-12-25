@@ -436,22 +436,32 @@ code { font-family: var(--fuente-mono); font-size: .9em; background: var(--campo
 .lead { max-width: 38rem; font-size: clamp(1.08rem, 1rem + .35vw, 1.25rem); line-height: 1.55; }
 .acciones { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
 .nota { max-width: 36rem; margin-top: 20px; color: var(--texto-suave); font-size: .94rem; }
-.hero-visual { position: relative; min-width: 0; }
+/* La ventana y el panel entran siempre enteros: miden una parte de su columna, nunca del ancho de la pantalla. El relleno es el lugar
+   del panel, que asoma por la esquina de abajo sin tapar los botones de la captura. Lo comprueba medicion\web\portada.mjs */
+.hero-visual { position: relative; min-width: 0; padding: 0 4% 11.5% 0; }
 .cap-hero, .cap-panel { background-repeat: no-repeat; background-position: center; background-size: cover; }
-.hero .ventana { border-color: var(--h-borde, var(--v-borde)); }
-.hero .ventana-barra { background: var(--h-barra, var(--v-barra)); color: var(--h-texto, var(--v-texto)); }
-.cap-hero { aspect-ratio: 1248 / 745; }
-.cap-panel { position: absolute; right: 0; bottom: -36px; width: 30%; aspect-ratio: 432 / 577; filter: drop-shadow(0 22px 34px rgb(0 0 0 / .5)); }
-:root[data-tema="claro"] .cap-panel { filter: drop-shadow(0 22px 34px rgb(20 40 70 / .3)); }
-@media (min-width: 1180px) {
-  .hero-in { grid-template-columns: minmax(0, 33rem) minmax(0, 1fr); gap: 44px; align-items: center; }
-  .hero .ventana { width: clamp(780px, 66vw, 1080px); }
-  .cap-panel { width: clamp(220px, 17.5vw, 276px); }
+.hero .ventana { max-width: 100%; container-type: inline-size; border-color: var(--h-borde, var(--v-borde)); }
+/* La barra de título se achica junto con la ventana, como el resto de la captura */
+.hero .ventana-barra {
+  --alto: clamp(22px, 3.5cqi, 32px); gap: calc(var(--alto) * .28); height: var(--alto); padding-left: calc(var(--alto) * .375); font-size: clamp(.6rem, 1.38cqi, .78rem);
+  background: var(--h-barra, var(--v-barra)); color: var(--h-texto, var(--v-texto));
 }
-/* Con lugar de sobra la ventana entra entera: el panel pasa a su esquina */
-@media (min-width: 2200px) { .cap-panel { right: -428px; } }
+.hero .ventana-barra .logo { width: calc(var(--alto) / 2); height: calc(var(--alto) / 2); }
+.hero .controles { width: calc(var(--alto) * 4.3125); height: var(--alto); }
+.cap-hero { aspect-ratio: 1248 / 745; }
+.cap-panel { position: absolute; right: 0; bottom: 0; width: 28.5%; aspect-ratio: 432 / 577; filter: drop-shadow(0 2px 5px rgb(0 0 0 / .38)) drop-shadow(0 22px 34px rgb(0 0 0 / .5)); }
+:root[data-tema="claro"] .cap-panel { filter: drop-shadow(0 2px 5px rgb(20 40 70 / .2)) drop-shadow(0 22px 34px rgb(20 40 70 / .3)); }
+@media (min-width: 1180px) {
+  .hero-in { grid-template-columns: minmax(0, 33rem) minmax(0, 646px); justify-content: space-between; gap: 36px; align-items: center; }
+}
+/* Con más lugar, el menú, el texto, el panel y la tira de abajo usan un contenedor más ancho: comparten los dos bordes y la ventana crece */
+@media (min-width: 1440px) {
+  .barra .contenedor, .hero .contenedor { max-width: clamp(1440px, 81.25%, 1640px); }
+  .hero-in { grid-template-columns: minmax(0, 33rem) minmax(0, 1fr); gap: 48px; }
+}
 @media (max-width: 760px) {
   .hero { padding: 36px 0 56px; }
+  .hero-visual { padding: 0; }
   .cap-panel { display: none; }
 }
 /* La portada y el panel siguen los cinco temas de la página; el navegador baja solo la imagen que usa */
@@ -477,14 +487,14 @@ code { font-family: var(--fuente-mono); font-size: .9em; background: var(--campo
 :root[data-tema="esmeralda"][lang="en"] .cap-panel { background-image: url("assets/panel-rapido-esmeralda-en.webp"); }
 
 /* Ficha técnica */
-.ficha { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 76px 0 0; padding: 6px 0; list-style: none; box-shadow: var(--sombra); }
+.ficha { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 48px 0 0; padding: 6px 0; list-style: none; box-shadow: var(--sombra); }
 .ficha li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 1px 12px; align-content: start; padding: 14px 18px; border-left: 1px solid var(--borde); }
 .ficha li:first-child { border-left: 0; }
 .ficha .ic { grid-row: 1 / 3; width: 24px; height: 24px; margin-top: 1px; color: var(--acento); stroke-width: 1.25; }
 .ficha strong { line-height: 1.35; }
 .ficha span { color: var(--texto-suave); font-size: .88rem; line-height: 1.4; }
 @media (max-width: 1179px) {
-  .ficha { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 64px; }
+  .ficha { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .ficha li { grid-column: span 2; }
   .ficha li:nth-child(n + 4) { grid-column: span 3; border-top: 1px solid var(--borde); }
   .ficha li:nth-child(4) { border-left: 0; }
